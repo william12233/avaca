@@ -5,6 +5,7 @@ import 'package:sqflite/sqflite.dart';
 
 import '../core/database.dart';
 import '../models/scrape_job.dart';
+import '../models/scrape_source_settings.dart';
 import 'scrape_event_sanitizer.dart';
 
 class ScrapeJobRepository {
@@ -116,6 +117,13 @@ class ScrapeJobRepository {
     required String rulesSnapshot,
     List<String> retryTargetCodes = const [],
   }) async {
+    final confirmed = ScrapeSourceSettings.decode(
+      sourceSettingsSnapshot,
+    ).confirmedPerformers;
+    final catalogScope = ([
+      for (final entry in confirmed.entries)
+        '${entry.key.storageValue}:${entry.value}',
+    ]..sort()).join(',');
     final now = DateTime.now().toUtc();
     final job = ScrapeJob(
       id: _newId(actressId),
@@ -136,25 +144,36 @@ class ScrapeJobRepository {
       final rows = await transaction.rawQuery(
         '''
         SELECT * FROM scrape_jobs
-        WHERE actress_id = ? AND state IN (?, ?, ?, ?)
+        WHERE actress_id = ? AND catalog_scope = ? AND state IN (?, ?, ?, ?)
         ORDER BY updated_at DESC, created_at DESC
         LIMIT 1
         ''',
-        [actressId, ...activeStates.map((state) => state.storageValue)],
+        [
+          actressId,
+          catalogScope,
+          ...activeStates.map((state) => state.storageValue),
+        ],
       );
       if (rows.isNotEmpty) return ScrapeJob.fromRow(rows.first);
       try {
-        await transaction.insert('scrape_jobs', job.toRow());
+        await transaction.insert('scrape_jobs', {
+          ...job.toRow(),
+          'catalog_scope': catalogScope,
+        });
       } on DatabaseException catch (error) {
         if (!error.isUniqueConstraintError()) rethrow;
         final concurrent = await transaction.rawQuery(
           '''
           SELECT * FROM scrape_jobs
-          WHERE actress_id = ? AND state IN (?, ?, ?, ?)
+          WHERE actress_id = ? AND catalog_scope = ? AND state IN (?, ?, ?, ?)
           ORDER BY updated_at DESC, created_at DESC
           LIMIT 1
           ''',
-          [actressId, ...activeStates.map((state) => state.storageValue)],
+          [
+            actressId,
+            catalogScope,
+            ...activeStates.map((state) => state.storageValue),
+          ],
         );
         if (concurrent.isNotEmpty) return ScrapeJob.fromRow(concurrent.first);
         rethrow;

@@ -146,6 +146,29 @@ class _HomeViewState extends State<HomeView> {
           icon: const Icon(Icons.add),
           onPressed: goAdd,
         ),
+        PopupMenuButton<String>(
+          key: const Key('home-fc2-menu'),
+          tooltip: AppLocalizations.of(context).attrFc2,
+          icon: const Icon(Icons.manage_search),
+          onSelected: (route) async {
+            _dismissKeyboard();
+            await Navigator.pushNamed(context, route);
+            if (mounted) refreshGallery();
+          },
+          itemBuilder: (context) {
+            final l10n = AppLocalizations.of(context);
+            return [
+              PopupMenuItem(
+                value: '/fc2-lookup',
+                child: Text(l10n.catalogFc2Lookup),
+              ),
+              PopupMenuItem(
+                value: '/unidentified-works',
+                child: Text(l10n.catalogUnidentified),
+              ),
+            ];
+          },
+        ),
         IconButton(
           tooltip: AppLocalizations.of(context).settings,
           icon: const Icon(Icons.settings),

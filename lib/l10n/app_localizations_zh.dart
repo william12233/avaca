@@ -1314,6 +1314,111 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsScrapeJobsSubtitle => '查看佇列、恢復、暫停與失敗重試。';
+
+  @override
+  String get catalogFc2Lookup => 'FC2 番号查询';
+
+  @override
+  String get catalogFc2Number => '输入 FC2 番号';
+
+  @override
+  String get catalogInvalidFc2Number => '请输入有效的 FC2 番号。';
+
+  @override
+  String get catalogCastSelection => '请选择一位出演者。可从两站各选一条属于同一人的资料。';
+
+  @override
+  String get catalogNoCast => '来源没有可确认的出演者。';
+
+  @override
+  String catalogSourceIncomplete(String sources) {
+    return '查询未完成：$sources';
+  }
+
+  @override
+  String get catalogImportWorks => '导入出演作品';
+
+  @override
+  String get catalogChooseCard => '选择女优卡片';
+
+  @override
+  String get catalogSuggestedCard => '符合艺名、别名或已确认的来源';
+
+  @override
+  String get catalogNewCard => '创建女优卡片';
+
+  @override
+  String get catalogBindingFailed => '无法保存艺人对应。请确认卡片名称，以及该来源是否已绑定。';
+
+  @override
+  String get catalogAddProfile => '添加另一站的艺人链接';
+
+  @override
+  String get catalogProfileUrl => 'FC2DB 或 FC2CMADB 女优页链接';
+
+  @override
+  String get catalogUnidentified => '未识别作品';
+
+  @override
+  String get catalogSaveUnidentified => '保存到未识别';
+
+  @override
+  String get catalogUnidentifiedSaved => '作品已保存。';
+
+  @override
+  String get catalogAssignWork => '归到女优卡';
+
+  @override
+  String get catalogStashSearch => 'StashDB 欧美刮削';
+
+  @override
+  String get catalogStashKey => 'StashDB API Key';
+
+  @override
+  String get catalogStashKeyNeeded => '请先在刮削设置中填写 StashDB API Key。';
+
+  @override
+  String get catalogConfirmImport => '确认导入';
+
+  @override
+  String get catalogRetrySources => '重试来源';
+
+  @override
+  String get catalogSave => '保存';
+
+  @override
+  String get catalogFc2Session => 'FC2DB 会话';
+
+  @override
+  String get catalogFc2SessionHelp => '请在浏览器完成 FC2DB 的年龄确认，再粘贴该站的 Cookie。';
+
+  @override
+  String get catalogOpenFc2Db => '在浏览器打开 FC2DB';
+
+  @override
+  String get catalogFc2AgeRequired => 'FC2DB 要求完成年龄确认。';
+
+  @override
+  String get catalogInvalidCookie => '请确认粘贴的是 FC2DB 的 Cookie。';
+
+  @override
+  String get catalogStashCheckKey => '检查 API Key';
+
+  @override
+  String get webVerificationInstructions => '请在下方完成网站验证，再回到 AVACA 继续。';
+
+  @override
+  String get webVerificationExternalInstructions =>
+      '请在浏览器完成网站验证，再粘贴该站的 Cookie。';
+
+  @override
+  String get webVerificationContinue => '验证后继续';
+
+  @override
+  String get webVerificationIncomplete => '网站尚未接受此会话。请完成验证后重试。';
+
+  @override
+  String get webVerificationOpenBrowser => '在浏览器打开';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -2626,6 +2731,111 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get settingsScrapeJobsSubtitle => '查看队列、恢复、暂停与失败重试。';
+
+  @override
+  String get catalogFc2Lookup => 'FC2 番号查询';
+
+  @override
+  String get catalogFc2Number => '输入 FC2 番号';
+
+  @override
+  String get catalogInvalidFc2Number => '请输入有效的 FC2 番号。';
+
+  @override
+  String get catalogCastSelection => '请选择一位出演者。可从两站各选一条属于同一人的资料。';
+
+  @override
+  String get catalogNoCast => '来源没有可确认的出演者。';
+
+  @override
+  String catalogSourceIncomplete(String sources) {
+    return '查询未完成：$sources';
+  }
+
+  @override
+  String get catalogImportWorks => '导入出演作品';
+
+  @override
+  String get catalogChooseCard => '选择女优卡片';
+
+  @override
+  String get catalogSuggestedCard => '符合艺名、别名或已确认的来源';
+
+  @override
+  String get catalogNewCard => '创建女优卡片';
+
+  @override
+  String get catalogBindingFailed => '无法保存艺人对应。请确认卡片名称，以及该来源是否已绑定。';
+
+  @override
+  String get catalogAddProfile => '添加另一站的艺人链接';
+
+  @override
+  String get catalogProfileUrl => 'FC2DB 或 FC2CMADB 女优页链接';
+
+  @override
+  String get catalogUnidentified => '未识别作品';
+
+  @override
+  String get catalogSaveUnidentified => '保存到未识别';
+
+  @override
+  String get catalogUnidentifiedSaved => '作品已保存。';
+
+  @override
+  String get catalogAssignWork => '归到女优卡';
+
+  @override
+  String get catalogStashSearch => 'StashDB 欧美刮削';
+
+  @override
+  String get catalogStashKey => 'StashDB API Key';
+
+  @override
+  String get catalogStashKeyNeeded => '请先在刮削设置中填写 StashDB API Key。';
+
+  @override
+  String get catalogConfirmImport => '确认导入';
+
+  @override
+  String get catalogRetrySources => '重试来源';
+
+  @override
+  String get catalogSave => '保存';
+
+  @override
+  String get catalogFc2Session => 'FC2DB 会话';
+
+  @override
+  String get catalogFc2SessionHelp => '请在浏览器完成 FC2DB 的年龄确认，再粘贴该站的 Cookie。';
+
+  @override
+  String get catalogOpenFc2Db => '在浏览器打开 FC2DB';
+
+  @override
+  String get catalogFc2AgeRequired => 'FC2DB 要求完成年龄确认。';
+
+  @override
+  String get catalogInvalidCookie => '请确认粘贴的是 FC2DB 的 Cookie。';
+
+  @override
+  String get catalogStashCheckKey => '检查 API Key';
+
+  @override
+  String get webVerificationInstructions => '请在下方完成网站验证，再回到 AVACA 继续。';
+
+  @override
+  String get webVerificationExternalInstructions =>
+      '请在浏览器完成网站验证，再粘贴该站的 Cookie。';
+
+  @override
+  String get webVerificationContinue => '验证后继续';
+
+  @override
+  String get webVerificationIncomplete => '网站尚未接受此会话。请完成验证后重试。';
+
+  @override
+  String get webVerificationOpenBrowser => '在浏览器打开';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -3938,4 +4148,109 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get settingsScrapeJobsSubtitle => '查看佇列、恢復、暫停與失敗重試。';
+
+  @override
+  String get catalogFc2Lookup => 'FC2 番號查詢';
+
+  @override
+  String get catalogFc2Number => '輸入 FC2 番號';
+
+  @override
+  String get catalogInvalidFc2Number => '請輸入有效的 FC2 番號。';
+
+  @override
+  String get catalogCastSelection => '請選擇一位出演者。可從兩站各選一個屬於同一人的資料。';
+
+  @override
+  String get catalogNoCast => '來源沒有可確認的出演者。';
+
+  @override
+  String catalogSourceIncomplete(String sources) {
+    return '查詢未完成：$sources';
+  }
+
+  @override
+  String get catalogImportWorks => '匯入出演作品';
+
+  @override
+  String get catalogChooseCard => '選擇女優卡片';
+
+  @override
+  String get catalogSuggestedCard => '符合藝名、別名或已確認的來源';
+
+  @override
+  String get catalogNewCard => '建立女優卡片';
+
+  @override
+  String get catalogBindingFailed => '無法儲存藝人對應。請確認卡片名稱，以及該來源是否已綁定。';
+
+  @override
+  String get catalogAddProfile => '加入另一站的藝人連結';
+
+  @override
+  String get catalogProfileUrl => 'FC2DB 或 FC2CMADB 女優頁連結';
+
+  @override
+  String get catalogUnidentified => '未辨識作品';
+
+  @override
+  String get catalogSaveUnidentified => '存到未辨識';
+
+  @override
+  String get catalogUnidentifiedSaved => '作品已儲存。';
+
+  @override
+  String get catalogAssignWork => '歸到女優卡';
+
+  @override
+  String get catalogStashSearch => 'StashDB 歐美刮削';
+
+  @override
+  String get catalogStashKey => 'StashDB API Key';
+
+  @override
+  String get catalogStashKeyNeeded => '請先在刮削設定中填寫 StashDB API Key。';
+
+  @override
+  String get catalogConfirmImport => '確認匯入';
+
+  @override
+  String get catalogRetrySources => '重試來源';
+
+  @override
+  String get catalogSave => '儲存';
+
+  @override
+  String get catalogFc2Session => 'FC2DB 工作階段';
+
+  @override
+  String get catalogFc2SessionHelp => '請在瀏覽器完成 FC2DB 的年齡確認，再貼上該站的 Cookie。';
+
+  @override
+  String get catalogOpenFc2Db => '在瀏覽器開啟 FC2DB';
+
+  @override
+  String get catalogFc2AgeRequired => 'FC2DB 要求完成年齡確認。';
+
+  @override
+  String get catalogInvalidCookie => '請確認貼上的是 FC2DB 的 Cookie。';
+
+  @override
+  String get catalogStashCheckKey => '檢查 API Key';
+
+  @override
+  String get webVerificationInstructions => '請在下方完成網站驗證，再回到 AVACA 繼續。';
+
+  @override
+  String get webVerificationExternalInstructions =>
+      '請在瀏覽器完成網站驗證，再貼上該站的 Cookie。';
+
+  @override
+  String get webVerificationContinue => '驗證後繼續';
+
+  @override
+  String get webVerificationIncomplete => '網站尚未接受這個工作階段。請完成驗證後重試。';
+
+  @override
+  String get webVerificationOpenBrowser => '在瀏覽器開啟';
 }

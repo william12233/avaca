@@ -1,0 +1,517 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:avaca/core/database.dart';
+import 'package:avaca/models/catalog_identity.dart';
+import 'package:avaca/models/scrape_source_settings.dart';
+import 'package:avaca/models/work.dart';
+import 'package:avaca/models/work_scrape_options.dart';
+import 'package:avaca/models/work_storage.dart';
+import 'package:avaca/services/catalog/confirmed_catalog_source.dart';
+import 'package:avaca/services/catalog/fc2_source.dart';
+import 'package:avaca/services/catalog/stashdb_source.dart';
+import 'package:avaca/services/data_transfer_service.dart';
+import 'package:avaca/services/scrape/scrape_models.dart';
+import 'package:avaca/services/scrape_job_repository.dart';
+import 'package:avaca/services/works_scrape_service.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+const databasePerformer = CatalogPerformer(
+  source: ScrapeSourceId.fc2db,
+  id: '3',
+  name: 'FC2 Alias',
+);
+const communityPerformer = CatalogPerformer(
+  source: ScrapeSourceId.fc2cmadb,
+  id: '7',
+  name: 'Other Alias',
+);
+const stashId = '11111111-0000-0000-0000-000000000001';
+
+void main() {
+  sqfliteFfiInit();
+
+  test(
+    'FC2 lookup can use cast unique to either site and prefers official metadata',
+    () async {
+      final client = Fc2CatalogClient(
+        client: MockClient((request) async {
+          final id = request.url.pathSegments.lastWhere(
+            (part) => part.isNotEmpty,
+          );
+          if (request.url.host == 'fc2db.net' && id == '110001') {
+            return _structuredPage({
+              '@type': 'VideoObject',
+              'url': 'https://fc2db.net/work/$id/',
+              'name': 'Community title',
+              'actor': [
+                {'name': '別名', 'url': 'https://fc2db.net/actress/3/'},
+              ],
+            });
+          }
+          if (request.url.host == 'fc2cmadb.com' && id == '110002') {
+            if (request.headers['x-inertia-partial-data'] == 'actresses') {
+              expect(request.headers['x-inertia-version'], 'test-version');
+              return http.Response(
+                jsonEncode({
+                  'component': 'Articles/Show',
+                  'props': {
+                    'actresses': [
+                      {'id': 7, 'name': 'Other Alias'},
+                      {'id': 8, 'name': 'Co-star'},
+                    ],
+                  },
+                }),
+                200,
+              );
+            }
+            return _inertia('Articles/Show', {
+              'article': {'video_id': id, 'title': 'Secondary title'},
+            });
+          }
+          if (request.url.host == 'adult.contents.fc2.com') {
+            return _structuredPage({
+              '@type': 'Product',
+              'sku': id,
+              'name': 'Publisher title',
+              'brand': {'name': 'Studio'},
+              'image': {
+                'url': 'https://storage202000.contents.fc2.com/file/cover.jpg',
+              },
+            });
+          }
+          return http.Response('', 404);
+        }),
+      );
+      addTearDown(client.close);
+      final primary = await client.lookup('110001');
+      expect(primary.work?.title, 'Publisher title');
+      expect(primary.work?.fieldSources['title']?.source, 'fc2');
+      expect(
+        primary.work?.imageUris.single.host,
+        'storage202000.contents.fc2.com',
+      );
+      expect(primary.performers.single.name, '別名');
+      expect(primary.performers.single.source, ScrapeSourceId.fc2db);
+      expect(primary.unavailableSources, isEmpty);
+      final secondary = await client.lookup('110002');
+      expect(secondary.work?.code, 'FC2-PPV-110002');
+      expect(secondary.performers.map((person) => person.id), ['7', '8']);
+      expect(secondary.unavailableSources, isEmpty);
+      final uncredited = await client.lookup('110003');
+      expect(uncredited.work?.title, 'Publisher title');
+      expect(uncredited.performers, isEmpty);
+      expect(uncredited.unavailableSources, isEmpty);
+    },
+  );
+
+  test(
+    'FC2DB age confirmation is actionable and its session stays on that site',
+    () async {
+      final transport = MockClient((request) async {
+        final cookie = request.headers['cookie'];
+        if (request.url.host == 'fc2db.net') {
+          if (cookie == null) {
+            return http.Response('<form action="/__verify_age__"></form>', 200);
+          }
+          expect(cookie, 'fc2db_age=session-test');
+          if (request.url.path == '/actress/') {
+            return http.Response(
+              '<main><a href="/actress/3/">Confirmed profile</a></main>',
+              200,
+            );
+          }
+          if (request.url.path == '/actress/3/') {
+            return http.Response(
+              '<main><h1>Confirmed profile</h1></main>',
+              200,
+            );
+          }
+          return _structuredPage({
+            '@type': 'VideoObject',
+            'url': 'https://fc2db.net/work/110001/',
+            'name': 'Title',
+          });
+        }
+        expect(cookie, isNull);
+        return http.Response('', 404);
+      });
+      addTearDown(transport.close);
+      final gated = Fc2CatalogClient(client: transport);
+      final verified = Fc2CatalogClient(
+        client: transport,
+        fc2DbCookieHeader: 'fc2db_age=session-test',
+      );
+      addTearDown(gated.close);
+      addTearDown(verified.close);
+      final blocked = await gated.lookup('110001');
+      expect(blocked.needsAgeConfirmation, isTrue);
+      expect(blocked.unavailableSources, ['FC2DB']);
+      final available = await verified.lookup('110001');
+      expect(available.needsAgeConfirmation, isFalse);
+      expect(available.work?.title, 'Title');
+      await expectLater(
+        gated.checkConnection(ScrapeSourceId.fc2db),
+        throwsA(isA<Fc2DbAgeConfirmationRequired>()),
+      );
+      await verified.checkConnection(ScrapeSourceId.fc2db);
+    },
+  );
+
+  test(
+    'FC2CMADB connection checks the performer catalog when the homepage works',
+    () async {
+      final transport = MockClient((request) async {
+        return switch (request.url.path) {
+          '/' => _inertia('Home', {
+            'ranking': [
+              {'video_id': '110001'},
+            ],
+          }),
+          '/articles/110001'
+              when request.headers['x-inertia-partial-data'] != null =>
+            _inertia('Articles/Show', {
+              'actresses': [
+                {'id': 7, 'name': 'A performer'},
+              ],
+            }),
+          '/articles/110001' => _inertia('Articles/Show', {
+            'article': {'video_id': '110001'},
+          }),
+          '/actresses/7' => http.Response('', 403),
+          _ => http.Response('', 404),
+        };
+      });
+      addTearDown(transport.close);
+      final client = Fc2CatalogClient(client: transport);
+      addTearDown(client.close);
+      await expectLater(
+        client.checkConnection(ScrapeSourceId.fc2cmadb),
+        throwsA(
+          isA<CatalogSourceException>().having(
+            (error) => error.status,
+            'status',
+            403,
+          ),
+        ),
+      );
+    },
+  );
+
+  test(
+    'StashDB connection requires an authenticated account on HTTP 200',
+    () async {
+      final transport = MockClient((request) async {
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        expect(body['query'], contains('me { id }'));
+        return _graphql({
+          'me': request.headers['apikey'] == 'test-valid'
+              ? {'id': 'account'}
+              : null,
+        });
+      });
+      addTearDown(transport.close);
+      final valid = StashDbClient('test-valid', client: transport);
+      final invalid = StashDbClient('test-invalid', client: transport);
+      addTearDown(valid.close);
+      addTearDown(invalid.close);
+      await valid.checkConnection();
+      await expectLater(
+        invalid.checkConnection(),
+        throwsA(
+          isA<CatalogSourceException>().having(
+            (error) => error.status,
+            'status',
+            401,
+          ),
+        ),
+      );
+    },
+  );
+
+  test(
+    'FC2 catalog unions both sites, keeps the legacy work, and retries partial pages',
+    () async {
+      final db = await _database();
+      await db.addActress(name: 'Studio Name', mainType: '有碼');
+      final id = (await db.getAllActresses()).single['id'] as int;
+      await db.replaceActressAliases(actressId: id, aliases: ['FC2 Alias']);
+      expect(await db.findCatalogCardCandidates(['FC2 Alias']), {id});
+      await db.confirmCatalogPerformers(
+        actressId: id,
+        actressName: 'Studio Name',
+        performers: [databasePerformer, communityPerformer],
+      );
+      expect(await db.getActressAliases(id), ['FC2 Alias', 'Other Alias']);
+      expect((await db.getActressById(id))?['main_type'], '有碼,FC2');
+      final legacyId = await db.upsertActressWork(
+        actressId: id,
+        work: const Work(code: 'FC2-110002', title: 'Saved legacy work'),
+      );
+      await db.upsertActressWork(
+        actressId: id,
+        work: const Work(code: 'ABC-123', title: 'Studio catalog entry'),
+      );
+
+      var block = true;
+      final transport = MockClient((request) async {
+        final url = request.url;
+        if (url.host == 'fc2db.net') {
+          final ids = url.queryParameters['wpage'] == '2'
+              ? ['110003']
+              : ['110001', '110002'];
+          return http.Response('''
+          <main><h1>FC2 Alias</h1>
+          ${ids.map((id) => '<a href="/work/$id/"><span class="line-clamp-2">Title $id</span></a>').join()}
+          ${url.queryParameters['wpage'] == '2' ? '' : '<a class="page-numbers" href="/actress/3/?wpage=2">2</a>'}
+          </main>
+        ''', 200);
+        }
+        if (url.host == 'fc2cmadb.com') {
+          final second = url.queryParameters['page'] == '2';
+          if (second && block) return http.Response('', 403);
+          return _inertia('Actresses/Show', {
+            'actress': {'id': 7, 'name': 'Other Alias'},
+            'articles': {
+              'last_page': 2,
+              'data': [
+                for (final id in second ? ['110005'] : ['110002', '110004'])
+                  {'video_id': id, 'title': 'Title $id'},
+              ],
+            },
+          });
+        }
+        return http.Response('', 404);
+      });
+      addTearDown(transport.close);
+      Future<WorksScrapeResult> run() async {
+        final service = WorksScrapeService(
+          db: db,
+          sources: {
+            for (final performer in [databasePerformer, communityPerformer])
+              performer.source: Fc2Source(
+                Fc2CatalogClient(client: transport),
+                performer.source,
+                performer.id,
+              ),
+          },
+          javBusDetailDelay: Duration.zero,
+        );
+        try {
+          return await service.scrape(
+            actressId: id,
+            actressName: 'Studio Name',
+            options: const WorkScrapeOptions(syncDetails: false),
+            sourceSettings: const ScrapeSourceSettings(
+              worksSources: fc2CatalogSources,
+              confirmedPerformers: {
+                ScrapeSourceId.fc2db: '3',
+                ScrapeSourceId.fc2cmadb: '7',
+              },
+            ),
+          );
+        } finally {
+          service.close();
+        }
+      }
+
+      final first = await run();
+      expect(first.partialSuccess, isTrue);
+      expect(
+        first.sourceResults[ScrapeSourceId.fc2cmadb]?.state,
+        ScrapeSourceRunState.partial,
+      );
+      expect(first.saved, 4);
+      expect(await db.getWorkCountForActress(id), 5);
+      block = false;
+      final retry = await run();
+      expect(retry.partialSuccess, isFalse);
+      final works = await db.getWorksForActress(id);
+      expect(
+        works.map((work) => work['code']),
+        unorderedEquals([
+          'ABC-123',
+          'FC2-110002',
+          'FC2-PPV-110001',
+          'FC2-PPV-110003',
+          'FC2-PPV-110004',
+          'FC2-PPV-110005',
+        ]),
+      );
+      expect((await db.getWorkById(legacyId))?['title'], 'Saved legacy work');
+    },
+  );
+
+  test(
+    'unidentified works and confirmed profiles survive backup and reassignment',
+    () async {
+      final source = await _database();
+      final target = await _database();
+      final id = await source.confirmCatalogPerformers(
+        actressName: 'Studio Name',
+        performers: [databasePerformer],
+      );
+      final workId = await source.upsertUnidentifiedFc2Work(
+        work: const Work(code: 'FC2-PPV-110001', title: 'Uncredited work'),
+      );
+      await source.updateWorkStorage(
+        workId: workId,
+        record: const WorkStorageRecord(
+          storageOptions: {WorkStorageOption.original},
+        ),
+      );
+      await source.setSetting(stashDbApiKeySetting, 'private-test-token');
+      final exported = await DataTransferService(db: source).buildExport();
+      final imported = await DataTransferService(
+        db: target,
+      ).importArchive(bytes: exported.bytes);
+      expect(imported.succeeded, isTrue);
+      final actressId = (await target.getAllActresses()).single['id'] as int;
+      expect(
+        await target.getCatalogPerformerOwner(databasePerformer),
+        actressId,
+      );
+      expect(await target.getSetting(stashDbApiKeySetting), isNull);
+      final unresolved = (await target.getUnidentifiedWorks()).single;
+      final assigned = unresolved['id'] as int;
+      await target.assignUnidentifiedWork(assigned, actressId);
+      expect(await target.getUnidentifiedWorks(), isEmpty);
+      final work = (await target.getWorksForActress(actressId)).single;
+      expect(work['id'], assigned);
+      expect(work['storage_original'], 1);
+      await source.assignUnidentifiedWork(workId, id);
+      expect(await source.getUnidentifiedWorks(), isEmpty);
+    },
+  );
+
+  test(
+    'StashDB authenticates search and paginates by the selected UUID',
+    () async {
+      final requests = <Map<String, dynamic>>[];
+      final transport = MockClient((request) async {
+        expect(request.url, Uri.https('stashdb.org', '/graphql'));
+        expect(request.headers['apikey'], 'sample-token');
+        final payload = jsonDecode(request.body) as Map<String, dynamic>;
+        final variables = payload['variables'] as Map<String, dynamic>;
+        requests.add(variables);
+        if (variables.containsKey('term')) {
+          return _graphql({
+            'searchPerformers': {
+              'performers': [
+                {
+                  'id': stashId,
+                  'name': 'Stage Name',
+                  'aliases': ['Alias'],
+                },
+              ],
+            },
+          });
+        }
+        final page = variables['page'] as int;
+        return _graphql({
+          'queryScenes': {
+            'count': 51,
+            'scenes': [
+              for (
+                var index = page == 1 ? 1 : 51;
+                index <= (page == 1 ? 50 : 51);
+                index++
+              )
+                {
+                  'id':
+                      '22222222-0000-0000-0000-${index.toString().padLeft(12, '0')}',
+                  'title': 'Scene $index',
+                  'duration': 720,
+                },
+            ],
+          },
+        });
+      });
+      addTearDown(transport.close);
+      final client = StashDbClient('sample-token', client: transport);
+      final cast = await client.search('Alias');
+      expect(cast.single.aliases, ['Alias']);
+      final source = StashDbSource(client, cast.single.id);
+      addTearDown(source.close);
+      final confirmed = (await source.searchActresses('Local name')).single;
+      final works = await source.fetchActressWorks(
+        confirmed,
+        firstPage: await source.fetchActressPage(confirmed),
+      );
+      expect(works, hasLength(51));
+      expect((await source.fetchWorkDetails(works.last)).durationMinutes, 12);
+      expect(requests, [
+        {'term': 'Alias'},
+        {'performer': stashId, 'page': 1},
+        {'performer': stashId, 'page': 2},
+      ]);
+    },
+  );
+
+  test(
+    'catalog and Japanese jobs have independent active queue entries',
+    () async {
+      final db = await _database();
+      await db.addActress(name: 'Studio Name');
+      final id = (await db.getAllActresses()).single['id'] as int;
+      final repository = ScrapeJobRepository(db: db);
+      Future<String> create(ScrapeSourceSettings settings) async {
+        final job = await repository.create(
+          actressId: id,
+          actressName: 'Studio Name',
+          optionsSnapshot: '{}',
+          sourceSettingsSnapshot: settings.encode(),
+          rulesVersionSnapshot: 'test',
+          rulesSnapshot: '{}',
+        );
+        return job.id;
+      }
+
+      final japanese = await create(const ScrapeSourceSettings());
+      const settings = ScrapeSourceSettings(
+        worksSources: [ScrapeSourceId.fc2db],
+        confirmedPerformers: {ScrapeSourceId.fc2db: '3'},
+      );
+      final fc2 = await create(settings);
+      expect(fc2, isNot(japanese));
+      expect(await create(settings), fc2);
+    },
+  );
+}
+
+Future<AppDatabase> _database() async {
+  final folder = await Directory.systemTemp.createTemp('avaca_catalog_');
+  final db = AppDatabase.forTesting(
+    baseDir: folder.path,
+    databaseFactory: databaseFactoryFfi,
+  );
+  await db.init();
+  addTearDown(() async {
+    await db.close();
+    await folder.delete(recursive: true);
+  });
+  return db;
+}
+
+http.Response _structuredPage(Map<String, Object?> value) =>
+    http.Response.bytes(
+      utf8.encode(
+        '<script type="application/ld+json">${jsonEncode(value)}</script>',
+      ),
+      200,
+      headers: {'Content-Type': 'text/html; charset=utf-8'},
+    );
+
+http.Response _inertia(
+  String component,
+  Map<String, Object?> props,
+) => http.Response(
+  '<script type="application/json" data-page="app">${jsonEncode({'component': component, 'version': 'test-version', 'props': props})}</script>',
+  200,
+);
+
+http.Response _graphql(Map<String, Object?> data) =>
+    http.Response(jsonEncode({'data': data}), 200);

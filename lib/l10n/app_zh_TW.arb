@@ -490,5 +490,46 @@
   "settingsDataHealthTitle": "資料健康度",
   "settingsDataHealthSubtitle": "查看資料完整性與刮削可觀測性。",
   "settingsScrapeJobsTitle": "刮削工作",
-  "settingsScrapeJobsSubtitle": "查看佇列、恢復、暫停與失敗重試。"
+  "settingsScrapeJobsSubtitle": "查看佇列、恢復、暫停與失敗重試。",
+  "catalogFc2Lookup": "FC2 番號查詢",
+  "catalogFc2Number": "輸入 FC2 番號",
+  "catalogInvalidFc2Number": "請輸入有效的 FC2 番號。",
+  "catalogCastSelection": "請選擇一位出演者。可從兩站各選一個屬於同一人的資料。",
+  "catalogNoCast": "來源沒有可確認的出演者。",
+  "catalogSourceIncomplete": "查詢未完成：{sources}",
+  "catalogImportWorks": "匯入出演作品",
+  "catalogChooseCard": "選擇女優卡片",
+  "catalogSuggestedCard": "符合藝名、別名或已確認的來源",
+  "catalogNewCard": "建立女優卡片",
+  "catalogBindingFailed": "無法儲存藝人對應。請確認卡片名稱，以及該來源是否已綁定。",
+  "catalogAddProfile": "加入另一站的藝人連結",
+  "catalogProfileUrl": "FC2DB 或 FC2CMADB 女優頁連結",
+  "catalogUnidentified": "未辨識作品",
+  "catalogSaveUnidentified": "存到未辨識",
+  "catalogUnidentifiedSaved": "作品已儲存。",
+  "catalogAssignWork": "歸到女優卡",
+  "catalogStashSearch": "StashDB 歐美刮削",
+  "catalogStashKey": "StashDB API Key",
+  "catalogStashKeyNeeded": "請先在刮削設定中填寫 StashDB API Key。",
+  "catalogConfirmImport": "確認匯入",
+  "catalogRetrySources": "重試來源",
+  "catalogSave": "儲存",
+  "@catalogSourceIncomplete": {
+    "placeholders": {
+      "sources": {
+        "type": "String"
+      }
+    }
+  },
+  "catalogFc2Session": "FC2DB 工作階段",
+  "catalogFc2SessionHelp": "請在瀏覽器完成 FC2DB 的年齡確認，再貼上該站的 Cookie。",
+  "catalogOpenFc2Db": "在瀏覽器開啟 FC2DB",
+  "catalogFc2AgeRequired": "FC2DB 要求完成年齡確認。",
+  "catalogInvalidCookie": "請確認貼上的是 FC2DB 的 Cookie。",
+  "catalogStashCheckKey": "檢查 API Key",
+  "webVerificationInstructions": "請在下方完成網站驗證，再回到 AVACA 繼續。",
+  "webVerificationExternalInstructions": "請在瀏覽器完成網站驗證，再貼上該站的 Cookie。",
+  "webVerificationContinue": "驗證後繼續",
+  "webVerificationIncomplete": "網站尚未接受這個工作階段。請完成驗證後重試。",
+  "webVerificationOpenBrowser": "在瀏覽器開啟"
 }

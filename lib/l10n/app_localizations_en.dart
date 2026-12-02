@@ -1360,4 +1360,116 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsScrapeJobsSubtitle =>
       'Inspect queue, recovery, pause, and failed-work retry.';
+
+  @override
+  String get catalogFc2Lookup => 'Look up FC2 number';
+
+  @override
+  String get catalogFc2Number => 'FC2 product number';
+
+  @override
+  String get catalogInvalidFc2Number => 'Enter a valid FC2 product number.';
+
+  @override
+  String get catalogCastSelection =>
+      'Choose a performer. Select one profile per site for the same person.';
+
+  @override
+  String get catalogNoCast => 'No confirmed performer was found.';
+
+  @override
+  String catalogSourceIncomplete(String sources) {
+    return 'Lookup incomplete: $sources';
+  }
+
+  @override
+  String get catalogImportWorks => 'Import credited works';
+
+  @override
+  String get catalogChooseCard => 'Choose a performer card';
+
+  @override
+  String get catalogSuggestedCard =>
+      'Matches a name, alias, or confirmed profile';
+
+  @override
+  String get catalogNewCard => 'Create performer card';
+
+  @override
+  String get catalogBindingFailed =>
+      'Could not save the profile. Check the card name and any existing source link.';
+
+  @override
+  String get catalogAddProfile => 'Add a profile from another source';
+
+  @override
+  String get catalogProfileUrl => 'FC2DB or FC2CMADB performer page URL';
+
+  @override
+  String get catalogUnidentified => 'Unidentified works';
+
+  @override
+  String get catalogSaveUnidentified => 'Save as unidentified';
+
+  @override
+  String get catalogUnidentifiedSaved => 'Work saved.';
+
+  @override
+  String get catalogAssignWork => 'Assign to performer card';
+
+  @override
+  String get catalogStashSearch => 'Scrape with StashDB';
+
+  @override
+  String get catalogStashKey => 'StashDB API Key';
+
+  @override
+  String get catalogStashKeyNeeded =>
+      'Enter a StashDB API key in scrape settings first.';
+
+  @override
+  String get catalogConfirmImport => 'Confirm import';
+
+  @override
+  String get catalogRetrySources => 'Retry sources';
+
+  @override
+  String get catalogSave => 'Save';
+
+  @override
+  String get catalogFc2Session => 'FC2DB session';
+
+  @override
+  String get catalogFc2SessionHelp =>
+      'Complete age confirmation on FC2DB in your browser, then paste the site’s Cookie header.';
+
+  @override
+  String get catalogOpenFc2Db => 'Open FC2DB in browser';
+
+  @override
+  String get catalogFc2AgeRequired => 'FC2DB requires age confirmation.';
+
+  @override
+  String get catalogInvalidCookie => 'Paste a valid FC2DB Cookie header.';
+
+  @override
+  String get catalogStashCheckKey => 'Check API key';
+
+  @override
+  String get webVerificationInstructions =>
+      'Complete the website’s verification, then continue in AVACA.';
+
+  @override
+  String get webVerificationExternalInstructions =>
+      'Complete verification in your browser, then paste the site’s Cookie header.';
+
+  @override
+  String get webVerificationContinue => 'Continue after verification';
+
+  @override
+  String get webVerificationIncomplete =>
+      'The website hasn’t accepted this session yet. Finish verification and try again.';
+
+  @override
+  String get webVerificationOpenBrowser => 'Open in browser';
 }

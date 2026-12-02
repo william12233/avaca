@@ -10,9 +10,12 @@ import '../models/scrape_source_settings.dart';
 import '../models/scrape_exclusion_policy.dart';
 import '../models/scrape_work_category.dart';
 import '../models/scraped_actress_details.dart';
+import '../models/work.dart';
 import '../models/work_scrape_options.dart';
 import 'avbase/avbase_models.dart';
 import 'avwiki/avwiki_models.dart';
+import 'catalog/confirmed_catalog_source.dart';
+import 'catalog/fc2_source.dart';
 import 'javbus/javbus_client.dart';
 import 'javbus/javbus_scrape_source.dart';
 import 'javbus/javbus_verification.dart';
@@ -27,6 +30,7 @@ import 'scrape_run_observer.dart';
 import 'scrape/scrape_source.dart';
 import 'scrape/scrape_source_registry.dart';
 import 'scrape/work_identity.dart';
+import 'website_verification.dart';
 
 abstract interface class ActressImageDownloader {
   Future<String> download(Uri uri, String targetPath);
@@ -979,7 +983,12 @@ class WorksScrapeService {
         .toList(growable: false);
     final cancelled = _isCancelled(cancellationToken);
     final partial =
-        sourceResults.values.any((result) => !result.succeeded) ||
+        sourceResults.values.any(
+          (result) =>
+              !result.succeeded ||
+              (result.source.usesConfirmedPerformer &&
+                  result.state == ScrapeSourceRunState.partial),
+        ) ||
         failed > 0 ||
         imageFailures.isNotEmpty ||
         resolvedGroups.any((group) => group.hadSourceFailure);
@@ -1193,6 +1202,10 @@ class WorksScrapeService {
   }
 
   ScrapeSourceRunState _sourceStateForError(Object? error) {
+    if (error is WebsiteVerificationRequiredException) {
+      return ScrapeSourceRunState.verificationRequired;
+    }
+    if (error is CatalogSourceException) return error.state;
     if (error is JavBusVerificationRequiredException) {
       return ScrapeSourceRunState.verificationRequired;
     }
@@ -1949,7 +1962,8 @@ class WorksScrapeService {
         sourceId: _SourceDetailScheduler(
           delay:
               sourceId == ScrapeSourceId.javbus ||
-                  sourceId == ScrapeSourceId.avbase
+                  sourceId == ScrapeSourceId.avbase ||
+                  sourceId.isFc2
               ? javBusDetailDelay
               : Duration.zero,
         ),
@@ -2542,8 +2556,19 @@ class WorksScrapeService {
     );
   }
 
+  Future<void> saveFc2Work(ScrapeWorkDetails details, {int? actressId}) async {
+    if (!details.source.isFc2) {
+      throw ArgumentError('An FC2 work is required.');
+    }
+    await _saveWorkUnlocked(
+      actressId: actressId,
+      details: details,
+      missingOnly: true,
+    );
+  }
+
   Future<_WorkImageSaveResult> _saveWorkUnlocked({
-    required int actressId,
+    required int? actressId,
     required ScrapeWorkDetails details,
     required bool missingOnly,
     WorksScrapeCancellationToken? cancellationToken,
@@ -2568,19 +2593,27 @@ class WorksScrapeService {
         fallbackReleaseDate: details.releaseDate,
       );
     }
-    final performerSource = details.source == ScrapeSourceId.javbus
+    final performerSource =
+        details.source == ScrapeSourceId.javbus ||
+            details.source.usesConfirmedPerformer
         ? details.source.storageValue
         : null;
     final performers = performerSource == null ? null : details.performers;
+    Future<int> upsert(Work work) => actressId == null
+        ? db.upsertUnidentifiedFc2Work(
+            work: work,
+            provenance: details.provenanceFor(0),
+          )
+        : db.upsertActressWork(
+            actressId: actressId,
+            work: work,
+            missingOnly: missingOnly,
+            performerSource: performerSource,
+            performers: performers,
+            provenance: details.provenanceFor(0),
+          );
     final prepared = await db.runManagedImageLifecycle(() async {
-      final workId = await db.upsertActressWork(
-        actressId: actressId,
-        work: details.toWork(),
-        missingOnly: missingOnly,
-        performerSource: performerSource,
-        performers: performers,
-        provenance: details.provenanceFor(0),
-      );
+      final workId = await upsert(details.toWork());
       final current = await db.getWorkById(workId);
       return _PreparedWorkImage(
         details: details,
@@ -2632,16 +2665,7 @@ class WorksScrapeService {
       cardImagePath: cardPath.path,
       detailImagePath: detailPath.path,
     );
-    await db.runManagedImageLifecycle(
-      () => db.upsertActressWork(
-        actressId: actressId,
-        work: work,
-        missingOnly: missingOnly,
-        performerSource: performerSource,
-        performers: performers,
-        provenance: details.provenanceFor(0),
-      ),
-    );
+    await db.runManagedImageLifecycle(() => upsert(work));
     return _WorkImageSaveResult(
       failedVariants: {
         if (cardPath.failed) WorkImageVariant.card,
@@ -2662,6 +2686,34 @@ class WorksScrapeService {
         currentPath.isNotEmpty &&
         File(currentPath).existsSync()) {
       return _WorkImageResult(path: currentPath);
+    }
+    if (details.source.usesConfirmedPerformer) {
+      final urls = details.imageUris.where(
+        (uri) => _acceptsCatalogCover(details.source, uri),
+      );
+      for (final uri in urls) {
+        onImageDownload?.call(details.code, variant);
+        final downloader =
+            imageUriDownloader ??
+            HttpScrapeImageUriDownloader(
+              isAllowed: (uri) => _acceptsCatalogCover(details.source, uri),
+              transport: HttpBinaryTransport(allowedHosts: {uri.host}),
+            );
+        try {
+          final saved = await _imageSemaphore.withPermit(
+            () => downloader.download(uri: uri, targetPath: targetPath),
+          );
+          return _WorkImageResult(path: saved);
+        } on Exception {
+          continue;
+        } finally {
+          if (imageUriDownloader == null) downloader.close();
+        }
+      }
+      return _WorkImageResult(
+        path: currentPath.isEmpty ? null : currentPath,
+        failed: urls.isNotEmpty,
+      );
     }
     onImageDownload?.call(details.code, variant);
     // Work images must come only from the explicit WorkImagePolicy hosts
@@ -2685,6 +2737,13 @@ class WorksScrapeService {
         failed: true,
       );
     }
+  }
+
+  bool _acceptsCatalogCover(ScrapeSourceId source, Uri uri) {
+    if (source.isFc2) return acceptsFc2Cover(uri);
+    return sources[source]?.acceptsImageUri(uri) == true &&
+        uri.userInfo.isEmpty &&
+        (!uri.hasPort || uri.port == 443);
   }
 
   ScrapeWorkDetails _withScrapeCode(

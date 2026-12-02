@@ -1,4 +1,5 @@
 import '../core/database.dart';
+import '../models/catalog_identity.dart';
 import '../models/scrape_job.dart';
 import '../models/scrape_exclusion_policy.dart';
 import '../models/scrape_source_settings.dart';
@@ -9,12 +10,16 @@ import 'avbase/avbase_transport.dart';
 import 'avwiki/avwiki_client.dart';
 import 'avwiki/avwiki_scrape_source.dart';
 import 'avwiki/avwiki_transport.dart';
+import 'catalog/fc2_source.dart';
+import 'catalog/stashdb_source.dart';
 import 'javbus/javbus_client.dart';
 import 'javbus/javbus_scrape_source.dart';
 import 'javbus/javbus_verification.dart';
 import 'javbus/work_image_downloader.dart';
 import 'scrape/scrape_source.dart';
 import 'scrape/scrape_source_registry.dart';
+import 'website_session_manager.dart';
+import 'website_verification.dart';
 import 'works_scrape_service.dart';
 
 class WorksScrapeSession {
@@ -51,6 +56,7 @@ class WorksScrapeSessionFactory {
     final categoryEvidenceSources = options.selectedCategories.isEmpty
         ? const <ScrapeSourceId>[]
         : ScrapeSourceRegistry.categoryEvidenceSources;
+    final confirmedPerformers = sourceSettings.confirmedPerformers;
     final requestedSourceIds = <ScrapeSourceId>{
       sourceSettings.actressDetailsSource,
       ...ScrapeSourceRegistry.resolveWorksSources(sourceSettings.worksSources),
@@ -60,6 +66,7 @@ class WorksScrapeSessionFactory {
       requestedSourceIds.add(sourceSettings.aliasSource);
     }
     final configuredSources = <ScrapeSourceId, ScrapeSource>{};
+    final websiteAccess = WebsiteSessionManager.forDatabase(db).forSite;
     HttpJavBusTransport? javBusTransport;
     HttpAvBaseTransport? avbaseTransport;
     AvBaseClient? avbaseClient;
@@ -69,13 +76,16 @@ class WorksScrapeSessionFactory {
       javBusTransport = HttpJavBusTransport(
         initialCookieHeader: await db.getSetting('javbus_cookies'),
         verificationHandler: verificationHandler,
+        websiteAccess: websiteAccess(WebsiteVerificationSite.javbus),
       );
       configuredSources[ScrapeSourceId.javbus] = JavBusScrapeSource(
         JavBusClient(transport: javBusTransport),
       );
     }
     if (requestedSourceIds.contains(ScrapeSourceId.avbase)) {
-      avbaseTransport = HttpAvBaseTransport();
+      avbaseTransport = HttpAvBaseTransport(
+        websiteAccess: websiteAccess(WebsiteVerificationSite.avbase),
+      );
       avbaseClient = AvBaseClient(transport: avbaseTransport);
       configuredSources[ScrapeSourceId.avbase] = AvBaseScrapeSource(
         avbaseClient,
@@ -86,9 +96,33 @@ class WorksScrapeSessionFactory {
       );
     }
     if (requestedSourceIds.contains(ScrapeSourceId.avwiki)) {
-      final transport = HttpAvWikiTransport();
+      final transport = HttpAvWikiTransport(
+        websiteAccess: websiteAccess(WebsiteVerificationSite.avwiki),
+      );
       final client = AvWikiClient(transport: transport);
       configuredSources[ScrapeSourceId.avwiki] = AvWikiScrapeSource(client);
+    }
+    for (final source in requestedSourceIds.where((source) => source.isFc2)) {
+      final id = confirmedPerformers[source];
+      if (id != null && CatalogPerformer.validId(source, id)) {
+        configuredSources[source] = Fc2Source(
+          Fc2CatalogClient(websiteAccess: websiteAccess),
+          source,
+          id,
+        );
+      }
+    }
+    final stashId = confirmedPerformers[ScrapeSourceId.stashdb];
+    if (requestedSourceIds.contains(ScrapeSourceId.stashdb) &&
+        stashId != null &&
+        catalogUuid.hasMatch(stashId)) {
+      final key = (await db.getSetting(stashDbApiKeySetting))?.trim() ?? '';
+      if (key.isNotEmpty) {
+        configuredSources[ScrapeSourceId.stashdb] = StashDbSource(
+          StashDbClient(key),
+          stashId,
+        );
+      }
     }
 
     final detailsImageDownloader =
@@ -105,6 +139,9 @@ class WorksScrapeSessionFactory {
               maxBytes: 5 * 1024 * 1024,
             ),
           ),
+          ScrapeSourceId.fc2db ||
+          ScrapeSourceId.fc2cmadb ||
+          ScrapeSourceId.stashdb => HttpActressImageDownloader(),
         };
     final service = WorksScrapeService(
       db: db,

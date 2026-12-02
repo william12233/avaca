@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 
 import '../core/database.dart';
+import '../models/catalog_identity.dart';
 import '../models/scrape_job.dart';
 import '../models/scrape_exclusion_policy.dart';
 import '../models/scrape_source_settings.dart';
@@ -359,6 +360,33 @@ class ScrapeJobCoordinator extends ChangeNotifier {
     return job;
   }
 
+  Future<ScrapeJob> enqueueCatalog({
+    required int actressId,
+    required String actressName,
+    required List<CatalogPerformer> performers,
+  }) async {
+    if (performers.isEmpty) {
+      throw ArgumentError('A confirmed catalog performer is required.');
+    }
+    final original = WorkScrapeOptions.decode(
+      await db.getSetting('works_scrape_options'),
+    );
+    return enqueue(
+      actressId: actressId,
+      actressName: actressName,
+      options: WorkScrapeOptions(
+        syncDetails: false,
+        fillMissingOnly: original.fillMissingOnly,
+      ),
+      sourceSettings: ScrapeSourceSettings(
+        worksSources: [for (final performer in performers) performer.source],
+        confirmedPerformers: {
+          for (final performer in performers) performer.source: performer.id,
+        },
+      ),
+    );
+  }
+
   Future<void> pause(String jobId) async {
     _tokens[jobId]?.pause();
     _emitChanged();
@@ -429,8 +457,15 @@ class ScrapeJobCoordinator extends ChangeNotifier {
           .map((item) => item.canonicalCode)
           .toList(growable: false);
       final job = await repository.get(jobId);
+      final retryCatalog =
+          job != null &&
+          ScrapeSourceSettings.decode(
+            job.sourceSettingsSnapshot,
+          ).confirmedPerformers.isNotEmpty &&
+          (job.state == ScrapeJobState.partial ||
+              job.state == ScrapeJobState.failed);
       if (job == null ||
-          retryCodes.isEmpty ||
+          (retryCodes.isEmpty && !retryCatalog) ||
           job.state == ScrapeJobState.queued ||
           job.state == ScrapeJobState.running) {
         return;
@@ -439,7 +474,7 @@ class ScrapeJobCoordinator extends ChangeNotifier {
         jobId,
         state: ScrapeJobState.queued,
         phase: ScrapeJobPhase.queued,
-        retryTargetCodes: retryCodes,
+        retryTargetCodes: retryCatalog ? const [] : retryCodes,
         clearError: true,
         clearFinishedAt: true,
       );
@@ -465,7 +500,7 @@ class ScrapeJobCoordinator extends ChangeNotifier {
         jobId,
         severity: ScrapeJobEventSeverity.info,
         stage: ScrapeJobPhase.queued,
-        message: '只重試失敗作品',
+        message: retryCatalog ? '重新查詢作品來源' : '只重試失敗作品',
         metadata: {'count': retryCodes.length},
       );
       _emitChanged();

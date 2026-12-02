@@ -6,6 +6,8 @@ import 'package:avaca/models/scrape_job.dart';
 import 'package:avaca/models/scrape_source_settings.dart';
 import 'package:avaca/models/scrape_work_category.dart';
 import 'package:avaca/models/work_scrape_options.dart';
+import 'package:avaca/services/catalog/confirmed_catalog_source.dart';
+import 'package:avaca/services/catalog/fc2_source.dart';
 import 'package:avaca/services/javbus/prefix_route_repository.dart';
 import 'package:avaca/services/javbus/javbus_verification.dart';
 import 'package:avaca/services/javbus/work_image_route_resolver.dart';
@@ -349,8 +351,26 @@ void main() {
       tester,
       scrapeSourceConnectionTester: (source) async {
         testedSources.add(source);
-        if (source == ScrapeSourceId.javbus) {
-          throw const JavBusVerificationCancelledException();
+        switch (source) {
+          case ScrapeSourceId.javbus:
+            throw const JavBusVerificationCancelledException();
+          case ScrapeSourceId.fc2db:
+            throw const Fc2DbAgeConfirmationRequired();
+          case ScrapeSourceId.fc2cmadb:
+            throw const CatalogSourceException(
+              ScrapeSourceId.fc2cmadb,
+              'Profile blocked.',
+              status: 403,
+            );
+          case ScrapeSourceId.stashdb:
+            throw const CatalogSourceException(
+              ScrapeSourceId.stashdb,
+              'API key required.',
+              status: 401,
+            );
+          case ScrapeSourceId.avbase:
+          case ScrapeSourceId.avwiki:
+            return;
         }
       },
     );
@@ -382,18 +402,26 @@ void main() {
       find.byKey(const ValueKey('scrape-source-status-avwiki')),
       findsOneWidget,
     );
-    expect(find.text('Not tested'), findsNWidgets(3));
+    expect(find.text('Not tested'), findsNWidgets(6));
 
-    await tester.tap(find.byKey(const ValueKey('scrape-source-retest-button')));
+    final retest = find.byKey(const ValueKey('scrape-source-retest-button'));
+    await tester.ensureVisible(retest);
+    await tester.pumpAndSettle();
+    await tester.tap(retest);
     await tester.pumpAndSettle();
 
     expect(testedSources, [
       ScrapeSourceId.avwiki,
       ScrapeSourceId.avbase,
       ScrapeSourceId.javbus,
+      ScrapeSourceId.fc2db,
+      ScrapeSourceId.fc2cmadb,
+      ScrapeSourceId.stashdb,
     ]);
     expect(find.text('Connected'), findsNWidgets(2));
-    expect(find.text('Verification required'), findsOneWidget);
+    expect(find.text('Verification required'), findsNWidgets(2));
+    expect(find.text('Page blocked'), findsOneWidget);
+    expect(find.text('Check API key'), findsOneWidget);
   });
 
   testWidgets(

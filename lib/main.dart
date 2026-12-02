@@ -3,10 +3,13 @@ import 'dart:convert';
 
 import 'package:avaca/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as path;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app/app_providers.dart';
+import 'components/website_verification_dialog.dart';
 import 'controllers/data_transfer_controller.dart';
 import 'controllers/software_update_controller.dart';
 import 'core/config.dart';
@@ -18,9 +21,12 @@ import 'services/scrape_background_controller.dart';
 import 'services/scrape_job_coordinator.dart';
 import 'services/update_cache_service.dart';
 import 'services/update_startup_marker.dart';
+import 'services/website_session_manager.dart';
+import 'services/website_verification.dart';
 import 'views/add_view.dart';
 import 'views/data_health_view.dart';
 import 'views/detail_view.dart';
+import 'views/fc2_lookup_view.dart';
 import 'views/home_view.dart';
 import 'views/scrape_job_detail_view.dart';
 import 'views/scrape_jobs_view.dart';
@@ -100,6 +106,8 @@ class _AvacaAppState extends ConsumerState<_AvacaAppContent> {
   late final ScrapeJobCoordinator _scrapeJobCoordinator;
   late final ScrapeBackgroundController _scrapeBackgroundController;
   late final UpdateCacheService _updateCacheService;
+  late final WebsiteSessionManager _websiteSessions;
+  Future<WebViewEnvironment>? _verificationEnvironment;
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
   bool _automaticUpdateStarted = false;
   String? _pendingScrapeNotificationJobId;
@@ -119,8 +127,52 @@ class _AvacaAppState extends ConsumerState<_AvacaAppContent> {
       onNotificationTap: _handleScrapeNotificationTap,
     );
     _updateCacheService = ref.read(updateCacheServiceProvider);
-    unawaited(_initializeScrapeCoordinator());
+    _websiteSessions = WebsiteSessionManager.forDatabase(widget.db);
+    _websiteSessions.handler = _showWebsiteVerification;
     unawaited(_restoreThemeState());
+  }
+
+  Future<WebsiteSession?> _showWebsiteVerification(
+    WebsiteVerification verification,
+  ) async {
+    if (!mounted) return null;
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    if (lifecycle == AppLifecycleState.hidden ||
+        lifecycle == AppLifecycleState.paused ||
+        lifecycle == AppLifecycleState.detached) {
+      return null;
+    }
+
+    WebViewEnvironment? environment;
+    if (PlatformAdapter.isWindows) {
+      try {
+        environment = await (_verificationEnvironment ??=
+            WebViewEnvironment.create(
+              settings: WebViewEnvironmentSettings(
+                userDataFolder: path.join(
+                  path.dirname(widget.db.dbPath),
+                  'website-verification',
+                ),
+              ),
+            ));
+      } on Exception {
+        _verificationEnvironment = null;
+      }
+    }
+    final dialogContext = _navigatorKey.currentState?.overlay?.context;
+    if (!mounted || dialogContext == null || !dialogContext.mounted) {
+      return null;
+    }
+    return showWebsiteVerificationDialog(
+      dialogContext,
+      verification,
+      embedded:
+          environment != null ||
+          PlatformAdapter.isAndroid ||
+          PlatformAdapter.isIOS ||
+          PlatformAdapter.isMacOS,
+      environment: environment,
+    );
   }
 
   Future<void> _initializeScrapeCoordinator() async {
@@ -179,6 +231,8 @@ class _AvacaAppState extends ConsumerState<_AvacaAppContent> {
     });
     _scrapeBackgroundController.setLocale(_locale);
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(_initializeScrapeCoordinator());
       _openPendingScrapeNotification();
     });
 
@@ -327,6 +381,16 @@ class _AvacaAppState extends ConsumerState<_AvacaAppContent> {
       return _page(AddView(db: widget.db));
     }
 
+    if (name == '/fc2-lookup') {
+      return _page(
+        Fc2LookupView(db: widget.db, coordinator: _scrapeJobCoordinator),
+      );
+    }
+
+    if (name == '/unidentified-works') {
+      return _page(UnidentifiedWorksView(db: widget.db));
+    }
+
     if (name == '/settings') {
       return _page(
         SettingsView(
@@ -438,6 +502,12 @@ class _AvacaAppState extends ConsumerState<_AvacaAppContent> {
 
   @override
   void dispose() {
+    if (_websiteSessions.handler == _showWebsiteVerification) {
+      _websiteSessions.handler = null;
+    }
+    unawaited(
+      _verificationEnvironment?.then((environment) => environment.dispose()),
+    );
     _scrapeBackgroundController.dispose();
     super.dispose();
   }

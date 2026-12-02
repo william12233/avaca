@@ -1325,6 +1325,112 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsScrapeJobsSubtitle => 'キュー、復旧、一時停止、失敗再試行を確認します。';
+
+  @override
+  String get catalogFc2Lookup => 'FC2 品番検索';
+
+  @override
+  String get catalogFc2Number => 'FC2 品番を入力';
+
+  @override
+  String get catalogInvalidFc2Number => '有効な FC2 品番を入力してください。';
+
+  @override
+  String get catalogCastSelection => '出演者を選択してください。両サイトで同一人物のプロフィールを選べます。';
+
+  @override
+  String get catalogNoCast => '確認できる出演者の情報がありません。';
+
+  @override
+  String catalogSourceIncomplete(String sources) {
+    return '検索が未完了：$sources';
+  }
+
+  @override
+  String get catalogImportWorks => '出演作品をインポート';
+
+  @override
+  String get catalogChooseCard => '女優カードを選択';
+
+  @override
+  String get catalogSuggestedCard => '芸名、別名、または確認済みプロフィールに一致';
+
+  @override
+  String get catalogNewCard => '女優カードを作成';
+
+  @override
+  String get catalogBindingFailed => 'プロフィールを保存できません。カード名と既存の関連付けを確認してください。';
+
+  @override
+  String get catalogAddProfile => '別サイトの出演者リンクを追加';
+
+  @override
+  String get catalogProfileUrl => 'FC2DB または FC2CMADB の女優ページ URL';
+
+  @override
+  String get catalogUnidentified => '出演者未確認の作品';
+
+  @override
+  String get catalogSaveUnidentified => '未確認の作品として保存';
+
+  @override
+  String get catalogUnidentifiedSaved => '作品を保存しました。';
+
+  @override
+  String get catalogAssignWork => '女優カードに追加';
+
+  @override
+  String get catalogStashSearch => 'StashDB 作品取得';
+
+  @override
+  String get catalogStashKey => 'StashDB API キー';
+
+  @override
+  String get catalogStashKeyNeeded => '設定で StashDB API キーを入力してください。';
+
+  @override
+  String get catalogConfirmImport => 'インポートを確認';
+
+  @override
+  String get catalogRetrySources => '取得元を再試行';
+
+  @override
+  String get catalogSave => '保存';
+
+  @override
+  String get catalogFc2Session => 'FC2DB セッション';
+
+  @override
+  String get catalogFc2SessionHelp =>
+      'ブラウザーで FC2DB の年齢確認を済ませ、サイトの Cookie を貼り付けてください。';
+
+  @override
+  String get catalogOpenFc2Db => 'ブラウザーで FC2DB を開く';
+
+  @override
+  String get catalogFc2AgeRequired => 'FC2DB で年齢確認が必要です。';
+
+  @override
+  String get catalogInvalidCookie => 'FC2DB の Cookie を貼り付けてください。';
+
+  @override
+  String get catalogStashCheckKey => 'API キーを確認';
+
+  @override
+  String get webVerificationInstructions => 'サイトの認証を完了してから、AVACA で続行してください。';
+
+  @override
+  String get webVerificationExternalInstructions =>
+      'ブラウザーで認証を完了し、サイトの Cookie ヘッダーを貼り付けてください。';
+
+  @override
+  String get webVerificationContinue => '認証後に続行';
+
+  @override
+  String get webVerificationIncomplete => 'サイトでセッションが確認できません。認証を完了して再試行してください。';
+
+  @override
+  String get webVerificationOpenBrowser => 'ブラウザーで開く';
 }
 
 /// The translations for Japanese, as used in Japan (`ja_JP`).
@@ -2648,4 +2754,110 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get settingsScrapeJobsSubtitle => 'キュー、復旧、一時停止、失敗再試行を確認します。';
+
+  @override
+  String get catalogFc2Lookup => 'FC2 品番検索';
+
+  @override
+  String get catalogFc2Number => 'FC2 品番を入力';
+
+  @override
+  String get catalogInvalidFc2Number => '有効な FC2 品番を入力してください。';
+
+  @override
+  String get catalogCastSelection => '出演者を選択してください。両サイトで同一人物のプロフィールを選べます。';
+
+  @override
+  String get catalogNoCast => '確認できる出演者の情報がありません。';
+
+  @override
+  String catalogSourceIncomplete(String sources) {
+    return '検索が未完了：$sources';
+  }
+
+  @override
+  String get catalogImportWorks => '出演作品をインポート';
+
+  @override
+  String get catalogChooseCard => '女優カードを選択';
+
+  @override
+  String get catalogSuggestedCard => '芸名、別名、または確認済みプロフィールに一致';
+
+  @override
+  String get catalogNewCard => '女優カードを作成';
+
+  @override
+  String get catalogBindingFailed => 'プロフィールを保存できません。カード名と既存の関連付けを確認してください。';
+
+  @override
+  String get catalogAddProfile => '別サイトの出演者リンクを追加';
+
+  @override
+  String get catalogProfileUrl => 'FC2DB または FC2CMADB の女優ページ URL';
+
+  @override
+  String get catalogUnidentified => '出演者未確認の作品';
+
+  @override
+  String get catalogSaveUnidentified => '未確認の作品として保存';
+
+  @override
+  String get catalogUnidentifiedSaved => '作品を保存しました。';
+
+  @override
+  String get catalogAssignWork => '女優カードに追加';
+
+  @override
+  String get catalogStashSearch => 'StashDB 作品取得';
+
+  @override
+  String get catalogStashKey => 'StashDB API キー';
+
+  @override
+  String get catalogStashKeyNeeded => '設定で StashDB API キーを入力してください。';
+
+  @override
+  String get catalogConfirmImport => 'インポートを確認';
+
+  @override
+  String get catalogRetrySources => '取得元を再試行';
+
+  @override
+  String get catalogSave => '保存';
+
+  @override
+  String get catalogFc2Session => 'FC2DB セッション';
+
+  @override
+  String get catalogFc2SessionHelp =>
+      'ブラウザーで FC2DB の年齢確認を済ませ、サイトの Cookie を貼り付けてください。';
+
+  @override
+  String get catalogOpenFc2Db => 'ブラウザーで FC2DB を開く';
+
+  @override
+  String get catalogFc2AgeRequired => 'FC2DB で年齢確認が必要です。';
+
+  @override
+  String get catalogInvalidCookie => 'FC2DB の Cookie を貼り付けてください。';
+
+  @override
+  String get catalogStashCheckKey => 'API キーを確認';
+
+  @override
+  String get webVerificationInstructions => 'サイトの認証を完了してから、AVACA で続行してください。';
+
+  @override
+  String get webVerificationExternalInstructions =>
+      'ブラウザーで認証を完了し、サイトの Cookie ヘッダーを貼り付けてください。';
+
+  @override
+  String get webVerificationContinue => '認証後に続行';
+
+  @override
+  String get webVerificationIncomplete => 'サイトでセッションが確認できません。認証を完了して再試行してください。';
+
+  @override
+  String get webVerificationOpenBrowser => 'ブラウザーで開く';
 }

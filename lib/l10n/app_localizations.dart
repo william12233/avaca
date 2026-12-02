@@ -2557,6 +2557,210 @@ abstract class AppLocalizations {
   /// In zh_TW, this message translates to:
   /// **'查看佇列、恢復、暫停與失敗重試。'**
   String get settingsScrapeJobsSubtitle;
+
+  /// No description provided for @catalogFc2Lookup.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'FC2 番號查詢'**
+  String get catalogFc2Lookup;
+
+  /// No description provided for @catalogFc2Number.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'輸入 FC2 番號'**
+  String get catalogFc2Number;
+
+  /// No description provided for @catalogInvalidFc2Number.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'請輸入有效的 FC2 番號。'**
+  String get catalogInvalidFc2Number;
+
+  /// No description provided for @catalogCastSelection.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'請選擇一位出演者。可從兩站各選一個屬於同一人的資料。'**
+  String get catalogCastSelection;
+
+  /// No description provided for @catalogNoCast.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'來源沒有可確認的出演者。'**
+  String get catalogNoCast;
+
+  /// No description provided for @catalogSourceIncomplete.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'查詢未完成：{sources}'**
+  String catalogSourceIncomplete(String sources);
+
+  /// No description provided for @catalogImportWorks.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'匯入出演作品'**
+  String get catalogImportWorks;
+
+  /// No description provided for @catalogChooseCard.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'選擇女優卡片'**
+  String get catalogChooseCard;
+
+  /// No description provided for @catalogSuggestedCard.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'符合藝名、別名或已確認的來源'**
+  String get catalogSuggestedCard;
+
+  /// No description provided for @catalogNewCard.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'建立女優卡片'**
+  String get catalogNewCard;
+
+  /// No description provided for @catalogBindingFailed.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'無法儲存藝人對應。請確認卡片名稱，以及該來源是否已綁定。'**
+  String get catalogBindingFailed;
+
+  /// No description provided for @catalogAddProfile.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'加入另一站的藝人連結'**
+  String get catalogAddProfile;
+
+  /// No description provided for @catalogProfileUrl.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'FC2DB 或 FC2CMADB 女優頁連結'**
+  String get catalogProfileUrl;
+
+  /// No description provided for @catalogUnidentified.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'未辨識作品'**
+  String get catalogUnidentified;
+
+  /// No description provided for @catalogSaveUnidentified.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'存到未辨識'**
+  String get catalogSaveUnidentified;
+
+  /// No description provided for @catalogUnidentifiedSaved.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'作品已儲存。'**
+  String get catalogUnidentifiedSaved;
+
+  /// No description provided for @catalogAssignWork.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'歸到女優卡'**
+  String get catalogAssignWork;
+
+  /// No description provided for @catalogStashSearch.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'StashDB 歐美刮削'**
+  String get catalogStashSearch;
+
+  /// No description provided for @catalogStashKey.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'StashDB API Key'**
+  String get catalogStashKey;
+
+  /// No description provided for @catalogStashKeyNeeded.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'請先在刮削設定中填寫 StashDB API Key。'**
+  String get catalogStashKeyNeeded;
+
+  /// No description provided for @catalogConfirmImport.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'確認匯入'**
+  String get catalogConfirmImport;
+
+  /// No description provided for @catalogRetrySources.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'重試來源'**
+  String get catalogRetrySources;
+
+  /// No description provided for @catalogSave.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'儲存'**
+  String get catalogSave;
+
+  /// No description provided for @catalogFc2Session.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'FC2DB 工作階段'**
+  String get catalogFc2Session;
+
+  /// No description provided for @catalogFc2SessionHelp.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'請在瀏覽器完成 FC2DB 的年齡確認，再貼上該站的 Cookie。'**
+  String get catalogFc2SessionHelp;
+
+  /// No description provided for @catalogOpenFc2Db.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'在瀏覽器開啟 FC2DB'**
+  String get catalogOpenFc2Db;
+
+  /// No description provided for @catalogFc2AgeRequired.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'FC2DB 要求完成年齡確認。'**
+  String get catalogFc2AgeRequired;
+
+  /// No description provided for @catalogInvalidCookie.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'請確認貼上的是 FC2DB 的 Cookie。'**
+  String get catalogInvalidCookie;
+
+  /// No description provided for @catalogStashCheckKey.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'檢查 API Key'**
+  String get catalogStashCheckKey;
+
+  /// No description provided for @webVerificationInstructions.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'請在下方完成網站驗證，再回到 AVACA 繼續。'**
+  String get webVerificationInstructions;
+
+  /// No description provided for @webVerificationExternalInstructions.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'請在瀏覽器完成網站驗證，再貼上該站的 Cookie。'**
+  String get webVerificationExternalInstructions;
+
+  /// No description provided for @webVerificationContinue.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'驗證後繼續'**
+  String get webVerificationContinue;
+
+  /// No description provided for @webVerificationIncomplete.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'網站尚未接受這個工作階段。請完成驗證後重試。'**
+  String get webVerificationIncomplete;
+
+  /// No description provided for @webVerificationOpenBrowser.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'在瀏覽器開啟'**
+  String get webVerificationOpenBrowser;
 }
 
 class _AppLocalizationsDelegate

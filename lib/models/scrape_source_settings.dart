@@ -1,15 +1,30 @@
 import 'dart:convert';
 
 const String scrapeSourceSettingsKey = 'scrape_source_settings';
+const String stashDbApiKeySetting = 'stashdb_api_key';
+const String fc2DbCookieSetting = 'fc2db_cookie';
 
 enum ScrapeSourceId {
   javbus('javbus'),
   avbase('avbase'),
-  avwiki('avwiki');
+  avwiki('avwiki'),
+  fc2db('fc2db'),
+  fc2cmadb('fc2cmadb'),
+  stashdb('stashdb');
 
   const ScrapeSourceId(this.storageValue);
 
   final String storageValue;
+
+  bool get isFc2 => this == fc2db || this == fc2cmadb;
+  bool get usesConfirmedPerformer => isFc2 || this == stashdb;
+
+  String? get catalogLabel => switch (this) {
+    fc2db => 'FC2DB',
+    fc2cmadb => 'FC2CMADB',
+    stashdb => 'StashDB',
+    _ => null,
+  };
 
   static ScrapeSourceId? fromStorage(String? value) {
     // Migrate the removed legacy source to the current Av-Wiki actress and
@@ -29,11 +44,13 @@ final class ScrapeSourceSettings {
     this.actressDetailsSource = ScrapeSourceId.avwiki,
     this.worksSources = const [ScrapeSourceId.javbus],
     this.aliasSource = ScrapeSourceId.avwiki,
+    this.confirmedPerformers = const {},
   });
 
   final ScrapeSourceId actressDetailsSource;
   final List<ScrapeSourceId> worksSources;
   final ScrapeSourceId aliasSource;
+  final Map<ScrapeSourceId, String> confirmedPerformers;
 
   String encode() {
     return jsonEncode({
@@ -42,6 +59,10 @@ final class ScrapeSourceSettings {
           .map((source) => source.storageValue)
           .toList(growable: false),
       'aliasSource': aliasSource.storageValue,
+      if (confirmedPerformers.isNotEmpty)
+        'confirmedPerformers': confirmedPerformers.map(
+          (source, performerId) => MapEntry(source.storageValue, performerId),
+        ),
     });
   }
 
@@ -54,6 +75,7 @@ final class ScrapeSourceSettings {
       actressDetailsSource: actressDetailsSource ?? this.actressDetailsSource,
       worksSources: List.unmodifiable(worksSources ?? this.worksSources),
       aliasSource: aliasSource ?? this.aliasSource,
+      confirmedPerformers: confirmedPerformers,
     );
   }
 
@@ -71,7 +93,19 @@ final class ScrapeSourceSettings {
         decoded['actressDetailsSource']?.toString(),
       );
       final details = _isDetailsSource(decodedDetails) ? decodedDetails : null;
-      final works = _decodeWorksSources(decoded);
+      final performers = <ScrapeSourceId, String>{};
+      final rawPerformers = decoded['confirmedPerformers'];
+      if (rawPerformers is Map) {
+        for (final entry in rawPerformers.entries) {
+          final source = ScrapeSourceId.fromStorage(entry.key.toString());
+          if (source?.usesConfirmedPerformer == true &&
+              entry.value is String &&
+              (entry.value as String).trim().isNotEmpty) {
+            performers[source!] = (entry.value as String).trim();
+          }
+        }
+      }
+      final works = _decodeWorksSources(decoded, performers);
       final decodedAliases = ScrapeSourceId.fromStorage(
         decoded['aliasSource']?.toString(),
       );
@@ -80,19 +114,24 @@ final class ScrapeSourceSettings {
         actressDetailsSource: details ?? ScrapeSourceId.avwiki,
         worksSources: works,
         aliasSource: aliases ?? ScrapeSourceId.avwiki,
+        confirmedPerformers: Map.unmodifiable(performers),
       );
     } on Object {
       return const ScrapeSourceSettings();
     }
   }
 
-  static List<ScrapeSourceId> _decodeWorksSources(Map<dynamic, dynamic> json) {
+  static List<ScrapeSourceId> _decodeWorksSources(
+    Map<dynamic, dynamic> json,
+    Map<ScrapeSourceId, String> performers,
+  ) {
     final decoded = <ScrapeSourceId>[];
     final rawSources = json['worksSources'];
     if (rawSources is Iterable) {
       for (final raw in rawSources) {
         final source = ScrapeSourceId.fromStorage(raw?.toString());
-        if (_isWorksSource(source) && !decoded.contains(source)) {
+        if ((_isWorksSource(source) || performers.containsKey(source)) &&
+            !decoded.contains(source)) {
           decoded.add(source!);
         }
       }

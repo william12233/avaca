@@ -29,14 +29,21 @@ import '../services/avbase/avbase_client.dart';
 import '../services/avbase/avbase_transport.dart';
 import '../services/avwiki/avwiki_client.dart';
 import '../services/avwiki/avwiki_transport.dart';
+import '../services/catalog/confirmed_catalog_source.dart';
+import '../services/catalog/fc2_source.dart';
+import '../services/catalog/stashdb_source.dart';
 import '../services/javbus/javbus_client.dart';
 import '../services/javbus/javbus_verification.dart';
 import '../services/javbus/prefix_route_repository.dart';
 import '../services/scrape/scrape_source_registry.dart';
+import '../services/website_session_manager.dart';
+import '../services/website_verification.dart';
 import 'software_update_view.dart';
 import 'prefix_route_rules_view.dart';
 import 'data_health_view.dart';
 import 'scrape_jobs_view.dart';
+import 'fc2_lookup_view.dart';
+import 'stashdb_lookup_view.dart';
 
 typedef ExternalUrlLauncher = Future<bool> Function(Uri uri);
 typedef ScrapeSourceConnectionTester =
@@ -48,6 +55,9 @@ enum _ScrapeSourceConnectionStatus {
   connected,
   failed,
   verificationRequired,
+  apiKeyRequired,
+  blocked,
+  rateLimited,
 }
 
 Future<bool> _launchExternalUrl(Uri uri) {
@@ -715,6 +725,7 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
   }
 
   Future<void> _checkScrapeSourceConnection(ScrapeSourceId source) async {
+    final websiteAccess = WebsiteSessionManager.forDatabase(widget.db).forSite;
     switch (source) {
       case ScrapeSourceId.javbus:
         String? initialCookies;
@@ -727,6 +738,7 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
         final transport = HttpJavBusTransport(
           initialCookieHeader: initialCookies,
           verificationHandler: _showJavBusVerification,
+          websiteAccess: websiteAccess(WebsiteVerificationSite.javbus),
         );
         final client = JavBusClient(transport: transport);
         try {
@@ -745,14 +757,46 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
           client.close();
         }
       case ScrapeSourceId.avbase:
-        final client = AvBaseClient(transport: HttpAvBaseTransport());
+        final client = AvBaseClient(
+          transport: HttpAvBaseTransport(
+            websiteAccess: websiteAccess(WebsiteVerificationSite.avbase),
+          ),
+        );
         try {
           await client.checkConnection();
         } finally {
           client.close();
         }
       case ScrapeSourceId.avwiki:
-        final client = AvWikiClient(transport: HttpAvWikiTransport());
+        final client = AvWikiClient(
+          transport: HttpAvWikiTransport(
+            websiteAccess: websiteAccess(WebsiteVerificationSite.avwiki),
+          ),
+        );
+        try {
+          await client.checkConnection();
+        } finally {
+          client.close();
+        }
+      case ScrapeSourceId.fc2db:
+      case ScrapeSourceId.fc2cmadb:
+        final client = Fc2CatalogClient(websiteAccess: websiteAccess);
+        try {
+          await client.checkConnection(source);
+        } finally {
+          client.close();
+        }
+      case ScrapeSourceId.stashdb:
+        final key =
+            (await widget.db.getSetting(stashDbApiKeySetting))?.trim() ?? '';
+        if (key.isEmpty) {
+          throw const CatalogSourceException(
+            ScrapeSourceId.stashdb,
+            'An API key is required.',
+            status: 401,
+          );
+        }
+        final client = StashDbClient(key);
         try {
           await client.checkConnection();
         } finally {
@@ -1445,7 +1489,7 @@ class _ScrapeSourcesSettingsBodyState
   Future<void> _saveQueue = Future<void>.value();
   int _selectionVersion = 0;
   final _connectionStatuses = <ScrapeSourceId, _ScrapeSourceConnectionStatus>{
-    for (final source in ScrapeSourceRegistry.aggregatePriority)
+    for (final source in ScrapeSourceRegistry.connectionSources)
       source: _ScrapeSourceConnectionStatus.notTested,
   };
   bool _isTestingConnections = false;
@@ -1519,41 +1563,50 @@ class _ScrapeSourcesSettingsBodyState
     });
 
     try {
-      for (final source in ScrapeSourceRegistry.aggregatePriority) {
+      for (final source in ScrapeSourceRegistry.connectionSources) {
         if (!mounted) {
           return;
         }
 
+        var status = _ScrapeSourceConnectionStatus.connected;
         try {
           await widget.connectionTester(source);
-          if (!mounted) {
-            return;
-          }
-          setState(() {
-            _connectionStatuses[source] =
-                _ScrapeSourceConnectionStatus.connected;
-          });
         } on JavBusVerificationCancelledException {
-          if (!mounted) {
-            return;
-          }
-          setState(() {
-            _connectionStatuses[source] =
-                _ScrapeSourceConnectionStatus.verificationRequired;
-          });
+          status = _ScrapeSourceConnectionStatus.verificationRequired;
+        } on Fc2DbAgeConfirmationRequired {
+          status = _ScrapeSourceConnectionStatus.verificationRequired;
+        } on WebsiteVerificationRequiredException {
+          status = _ScrapeSourceConnectionStatus.verificationRequired;
+        } on CatalogSourceException catch (error) {
+          status = switch (error.status) {
+            401 || 403 when source == ScrapeSourceId.stashdb =>
+              _ScrapeSourceConnectionStatus.apiKeyRequired,
+            401 || 403 => _ScrapeSourceConnectionStatus.blocked,
+            429 => _ScrapeSourceConnectionStatus.rateLimited,
+            _ => _ScrapeSourceConnectionStatus.failed,
+          };
         } on Object {
-          if (!mounted) {
-            return;
-          }
-          setState(() {
-            _connectionStatuses[source] = _ScrapeSourceConnectionStatus.failed;
-          });
+          status = _ScrapeSourceConnectionStatus.failed;
         }
+        if (!mounted) return;
+        setState(() => _connectionStatuses[source] = status);
       }
     } finally {
       if (mounted) {
         setState(() => _isTestingConnections = false);
       }
+    }
+  }
+
+  Future<void> _editCatalogCredential(ScrapeSourceId source) async {
+    final saved = source == ScrapeSourceId.stashdb
+        ? await editStashDbKey(context, widget.database)
+        : await editFc2DbSession(context, widget.database);
+    if (saved && mounted) {
+      setState(
+        () => _connectionStatuses[source] =
+            _ScrapeSourceConnectionStatus.notTested,
+      );
     }
   }
 
@@ -1611,6 +1664,31 @@ class _ScrapeSourcesSettingsBodyState
               ],
               onChanged: (value) => unawaited(_select(aliasSource: value)),
             ),
+            const SizedBox(height: 12),
+            Card(
+              margin: EdgeInsets.zero,
+              elevation: 0,
+              child: Column(
+                children: [
+                  ListTile(
+                    key: const Key('settings-stashdb-api-key'),
+                    leading: const Icon(Icons.key_outlined),
+                    title: Text(localizations.catalogStashKey),
+                    onTap: _isTestingConnections
+                        ? null
+                        : () => _editCatalogCredential(ScrapeSourceId.stashdb),
+                  ),
+                  ListTile(
+                    key: const Key('settings-fc2db-session'),
+                    leading: const Icon(Icons.key_outlined),
+                    title: Text(localizations.catalogFc2Session),
+                    onTap: _isTestingConnections
+                        ? null
+                        : () => _editCatalogCredential(ScrapeSourceId.fc2db),
+                  ),
+                ],
+              ),
+            ),
           ],
         );
       },
@@ -1644,7 +1722,7 @@ class _ScrapeSourcesSettingsBodyState
           collapsedShape: const Border(),
           clipBehavior: Clip.antiAlias,
           children: [
-            for (final source in ScrapeSourceRegistry.aggregatePriority)
+            for (final source in ScrapeSourceRegistry.connectionSources)
               _connectionStatusTile(context, source, tokens),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
@@ -1679,6 +1757,7 @@ class _ScrapeSourcesSettingsBodyState
     AppLayoutTokens tokens,
   ) {
     final localizations = AppLocalizations.of(context);
+    final colorScheme = Theme.of(context).colorScheme;
     final status =
         _connectionStatuses[source] ?? _ScrapeSourceConnectionStatus.notTested;
     final (label, icon, color) = switch (status) {
@@ -1707,6 +1786,21 @@ class _ScrapeSourcesSettingsBodyState
         Icons.verified_user_outlined,
         Theme.of(context).colorScheme.primary,
       ),
+      _ScrapeSourceConnectionStatus.apiKeyRequired => (
+        localizations.catalogStashCheckKey,
+        Icons.key_outlined,
+        colorScheme.primary,
+      ),
+      _ScrapeSourceConnectionStatus.blocked => (
+        localizations.scrapeStatusBlocked,
+        Icons.block_outlined,
+        colorScheme.error,
+      ),
+      _ScrapeSourceConnectionStatus.rateLimited => (
+        localizations.scrapeStatusRateLimited,
+        Icons.schedule_outlined,
+        colorScheme.error,
+      ),
     };
 
     return ListTile(
@@ -1729,6 +1823,9 @@ class _ScrapeSourcesSettingsBodyState
       ScrapeSourceId.javbus => localizations.scrapeSourceJavBus,
       ScrapeSourceId.avbase => localizations.scrapeSourceAvBase,
       ScrapeSourceId.avwiki => localizations.scrapeSourceAvWiki,
+      ScrapeSourceId.fc2db ||
+      ScrapeSourceId.fc2cmadb ||
+      ScrapeSourceId.stashdb => source.catalogLabel!,
     };
   }
 

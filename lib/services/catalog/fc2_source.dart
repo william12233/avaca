@@ -1,0 +1,692 @@
+import 'dart:convert';
+
+import 'package:html/dom.dart';
+import 'package:html/parser.dart' as html;
+import 'package:http/http.dart' as http;
+
+import '../../models/catalog_identity.dart';
+import '../../models/scrape_source_settings.dart';
+import '../../models/work.dart';
+import '../http_safety.dart';
+import '../scrape/scrape_models.dart';
+import '../website_verification.dart';
+import 'confirmed_catalog_source.dart';
+
+const fc2CatalogSources = [ScrapeSourceId.fc2db, ScrapeSourceId.fc2cmadb];
+
+final class Fc2Lookup {
+  const Fc2Lookup({
+    required this.work,
+    required this.performers,
+    required this.unavailableSources,
+    this.needsAgeConfirmation = false,
+  });
+
+  final ScrapeWorkDetails? work;
+  final List<CatalogPerformer> performers;
+  final List<String> unavailableSources;
+  final bool needsAgeConfirmation;
+}
+
+final class Fc2DbAgeConfirmationRequired extends CatalogSourceException {
+  const Fc2DbAgeConfirmationRequired()
+    : super(
+        ScrapeSourceId.fc2db,
+        'FC2DB age confirmation is required.',
+        status: 403,
+      );
+}
+
+final class Fc2CatalogClient {
+  Fc2CatalogClient({
+    http.Client? client,
+    String? fc2DbCookieHeader,
+    WebsiteAccess Function(WebsiteVerificationSite)? websiteAccess,
+  }) : _database = _fetcher(
+         WebsiteVerificationSite.fc2db,
+         client,
+         cookie: fc2DbCookieHeader,
+         websiteAccess: websiteAccess,
+       ),
+       _community = _fetcher(
+         WebsiteVerificationSite.fc2cmadb,
+         client,
+         websiteAccess: websiteAccess,
+       ),
+       _official = _fetcher(
+         WebsiteVerificationSite.fc2,
+         client,
+         websiteAccess: websiteAccess,
+       );
+
+  final SafeHttpFetcher _database;
+  final SafeHttpFetcher _community;
+  final SafeHttpFetcher _official;
+
+  static SafeHttpFetcher _fetcher(
+    WebsiteVerificationSite site,
+    http.Client? client, {
+    String? cookie,
+    WebsiteAccess Function(WebsiteVerificationSite)? websiteAccess,
+  }) => SafeHttpFetcher(
+    allowedHosts: site.hosts,
+    client: client,
+    maxBytes: 3 * 1024 * 1024,
+    initialCookieHeader: cookie,
+    websiteAccess: websiteAccess?.call(site),
+    defaultHeaders: const {'Accept': 'text/html, application/xhtml+xml'},
+  );
+
+  static Uri workUri(ScrapeSourceId source, String id) => switch (source) {
+    ScrapeSourceId.fc2db => Uri.https('fc2db.net', '/work/$id/'),
+    ScrapeSourceId.fc2cmadb => Uri.https('fc2cmadb.com', '/articles/$id'),
+    _ => throw ArgumentError.value(source),
+  };
+
+  static Uri performerUri(ScrapeSourceId source, String id) => switch (source) {
+    ScrapeSourceId.fc2db => Uri.https('fc2db.net', '/actress/$id/'),
+    ScrapeSourceId.fc2cmadb => Uri.https('fc2cmadb.com', '/actresses/$id'),
+    _ => throw ArgumentError.value(source),
+  };
+
+  static (ScrapeSourceId, String)? readPerformerUrl(String input) {
+    final uri = Uri.tryParse(input.trim());
+    if (uri == null ||
+        uri.scheme != 'https' ||
+        uri.userInfo.isNotEmpty ||
+        (uri.hasPort && uri.port != 443)) {
+      return null;
+    }
+    for (final source in fc2CatalogSources) {
+      if (performerUri(source, '1').host != uri.host) continue;
+      final id = _pathId(
+        uri.path,
+        source == ScrapeSourceId.fc2db ? 'actress' : 'actresses',
+      );
+      if (id != null) return (source, id);
+    }
+    return null;
+  }
+
+  Future<void> checkConnection(ScrapeSourceId source) async {
+    if (source == ScrapeSourceId.fc2db) {
+      final directoryUri = Uri.https('fc2db.net', '/actress/');
+      final directory = _databasePage(await _database.get(directoryUri));
+      final links = directory.querySelectorAll('main a[href]');
+      for (final link in links) {
+        final profileUrl = directoryUri.resolve(link.attributes['href']!);
+        final performer = readPerformerUrl(profileUrl.toString());
+        if (performer?.$1 != source) continue;
+        await profile(source, performer!.$2, 1);
+        return;
+      }
+    } else if (source == ScrapeSourceId.fc2cmadb) {
+      final home = await _community.get(Uri.https('fc2cmadb.com', '/'));
+      final data = _inertia(home, component: 'Home');
+      final ranked = catalogRows(catalogMap(data?['props'])['ranking']);
+      final ids = ranked
+          .map((row) => _validId(row['video_id']))
+          .whereType<String>()
+          .toSet();
+      for (final id in ids.take(3)) {
+        final article = await _communityArticle(id);
+        if (article == null) continue;
+        final cast = await _communityCast(article.uri, article.data);
+        if (cast.isEmpty) continue;
+        await profile(source, cast.first.id, 1);
+        return;
+      }
+    } else {
+      throw ArgumentError.value(source, 'source');
+    }
+    throw CatalogSourceException(
+      source,
+      'Could not verify a performer catalog.',
+    );
+  }
+
+  Future<Fc2Lookup> lookup(String productId) async {
+    final failed = <String>[];
+    var needsAgeConfirmation = false;
+    Future<T?> attempt<T>(String label, Future<T?> Function() fetch) async {
+      try {
+        return await fetch();
+      } on Exception catch (error) {
+        if (error is Fc2DbAgeConfirmationRequired ||
+            (error is WebsiteVerificationRequiredException &&
+                error.site == WebsiteVerificationSite.fc2db)) {
+          needsAgeConfirmation = true;
+        }
+        failed.add(label);
+        return null;
+      }
+    }
+
+    final results = await Future.wait([
+      attempt('FC2DB', () => _databaseWork(productId)),
+      attempt('FC2CMADB', () async {
+        final article = await _communityArticle(productId);
+        if (article == null) return null;
+        final work = _communityWork(productId, article.work);
+        final cast = await attempt(
+          'FC2CMADB',
+          () => _communityCast(article.uri, article.data),
+        );
+        return (work, cast ?? const <CatalogPerformer>[]);
+      }),
+      attempt('FC2', () async {
+        final work = await officialWork(productId, ScrapeSourceId.fc2db);
+        if (work == null) return null;
+        return (work, const <CatalogPerformer>[]);
+      }),
+    ]);
+    final db = results[0];
+    final cm = results[1];
+    final official = results[2]?.$1;
+    final base = db?.$1 ?? cm?.$1;
+    return Fc2Lookup(
+      work: base == null
+          ? official
+          : _mergeWork(cm == null ? base : _mergeWork(cm.$1, base), official),
+      performers: [...?db?.$2, ...?cm?.$2],
+      unavailableSources: [
+        for (final label in ['FC2DB', 'FC2CMADB', 'FC2'])
+          if (failed.contains(label)) label,
+      ],
+      needsAgeConfirmation: needsAgeConfirmation,
+    );
+  }
+
+  Future<({Uri uri, Map<String, dynamic> data, Map<String, dynamic> work})?>
+  _communityArticle(String id) async {
+    const source = ScrapeSourceId.fc2cmadb;
+    final response = await _community.get(workUri(source, id));
+    final data = _inertia(
+      response,
+      component: 'Articles/Show',
+      allowMissing: true,
+    );
+    if (data == null) return null;
+    final article = catalogMap(catalogMap(data['props'])['article']);
+    if (article['video_id']?.toString() != id) {
+      throw const CatalogSourceException(
+        source,
+        'The product number did not match.',
+      );
+    }
+    return (uri: response.finalUri, data: data, work: article);
+  }
+
+  Future<(ScrapeWorkDetails, List<CatalogPerformer>)?> _databaseWork(
+    String productId,
+  ) async {
+    const source = ScrapeSourceId.fc2db;
+    final uri = workUri(source, productId);
+    final response = await _database.get(uri);
+    if (response.statusCode == 404 || response.statusCode == 410) return null;
+    final doc = _databasePage(response);
+    final video = _schema(doc, 'VideoObject');
+    final pageUri = Uri.tryParse(catalogText(video['url']) ?? '');
+    if (pageUri == null ||
+        pageUri.host != uri.host ||
+        _pathId(pageUri.path, 'work') != productId) {
+      throw const CatalogSourceException(source, 'Invalid product page.');
+    }
+    final cast = <CatalogPerformer>[];
+    for (final row in catalogRows(video['actor'])) {
+      final profile = readPerformerUrl(catalogText(row['url']) ?? '');
+      final name = catalogText(row['name']);
+      if (profile?.$1 == source && name != null) {
+        cast.add(CatalogPerformer(source: source, id: profile!.$2, name: name));
+      }
+    }
+    return (
+      ScrapeWorkDetails(
+        source: source,
+        code: fc2WorkCode(productId),
+        title: catalogText(video['name']) ?? fc2WorkCode(productId),
+        releaseDate: catalogDate(video['uploadDate']),
+        studio: catalogText(catalogMap(video['publisher'])['name']),
+        durationMinutes: _duration(video['duration']),
+        performers: [
+          for (final person in cast)
+            WorkPerformer(
+              name: person.name,
+              sourceUri: performerUri(source, person.id),
+            ),
+        ],
+        imageUris: _images(video['thumbnailUrl'], uri),
+        sourceUri: uri,
+      ),
+      cast,
+    );
+  }
+
+  Future<List<CatalogPerformer>> _communityCast(
+    Uri uri,
+    Map<String, dynamic> data,
+  ) async {
+    const source = ScrapeSourceId.fc2cmadb;
+    final version = catalogText(data['version']);
+    if (version == null) {
+      throw const CatalogSourceException(
+        source,
+        'The cast panel was unavailable.',
+      );
+    }
+    final response = await _community.get(
+      uri,
+      headers: {
+        'X-Inertia': 'true',
+        'X-Inertia-Version': version,
+        'X-Inertia-Partial-Component': 'Articles/Show',
+        'X-Inertia-Partial-Data': 'actresses',
+      },
+    );
+    final partial = _inertia(response, component: 'Articles/Show');
+    final people = catalogMap(partial?['props'])['actresses'];
+    if (people is! List) {
+      throw const CatalogSourceException(
+        source,
+        'The cast panel was unavailable.',
+      );
+    }
+    return [
+      for (final person in catalogRows(people))
+        if (CatalogPerformer.validId(source, person['id']?.toString() ?? '') &&
+            catalogText(person['name']) != null)
+          CatalogPerformer(
+            source: source,
+            id: person['id'].toString(),
+            name: catalogText(person['name'])!,
+          ),
+    ];
+  }
+
+  Future<ScrapeWorkDetails?> officialWork(
+    String productId,
+    ScrapeSourceId source,
+  ) async {
+    final uri = Uri.https('adult.contents.fc2.com', '/article/$productId/');
+    final response = await _official.get(uri);
+    if (response.statusCode == 404 || response.statusCode == 410) return null;
+    _check(response, source);
+    final doc = html.parse(
+      utf8.decode(response.bodyBytes, allowMalformed: true),
+    );
+    final product = _schema(doc, 'Product');
+    if (product['sku']?.toString() != productId) return null;
+    final date =
+        catalogDate(product['releaseDate']) ??
+        _labeledValue(doc, const {'販売日', '公開日'}, _japaneseDate) ??
+        _japaneseDate(
+          RegExp(
+            r'販売日\s*[:：]\s*(\d{4}/\d{2}/\d{2})',
+          ).firstMatch(doc.body?.text ?? '')?.group(1),
+        );
+    final duration =
+        _duration(product['duration']) ??
+        _labeledValue(doc, const {'再生時間', '収録時間', '時間'}, _duration) ??
+        _clockDuration(doc.querySelector('p.items_article_info')?.text);
+    return ScrapeWorkDetails(
+      source: source,
+      code: fc2WorkCode(productId),
+      title: catalogText(product['name']) ?? fc2WorkCode(productId),
+      studio: catalogText(catalogMap(product['brand'])['name']),
+      releaseDate: date,
+      durationMinutes: duration,
+      imageUris: _images(product['image'], uri),
+      sourceUri: uri,
+      fieldSources: {
+        for (final field in [
+          'title',
+          'studio',
+          'release_date',
+          'duration_minutes',
+        ])
+          field: WorkFieldSourceEvidence(source: 'fc2', sourceUri: uri),
+      },
+    );
+  }
+
+  Future<
+    ({String? name, CatalogWorksPage page, List<ScrapeWorkDetails> details})
+  >
+  profile(ScrapeSourceId source, String performerId, int page) async {
+    if (!CatalogPerformer.validId(source, performerId)) {
+      throw CatalogSourceException(source, 'Invalid performer ID.');
+    }
+    final uri = performerUri(source, performerId);
+    if (source == ScrapeSourceId.fc2db) {
+      final response = await _database.get(
+        uri.replace(queryParameters: {if (page > 1) 'wpage': '$page'}),
+      );
+      final doc = _databasePage(response);
+      final main = doc.querySelector('main');
+      final name = catalogText(main?.querySelector('h1')?.text);
+      if (main == null || name == null || response.finalUri.path != uri.path) {
+        throw CatalogSourceException(source, 'Invalid performer page.');
+      }
+      final details = <ScrapeWorkDetails>[];
+      final seen = <String>{};
+      for (final link in main.querySelectorAll('a[href]')) {
+        final work = uri.resolve(link.attributes['href']!);
+        final id = _pathId(work.path, 'work');
+        final title =
+            catalogText(link.querySelector('.line-clamp-2')?.text) ??
+            catalogText(link.querySelector('img')?.attributes['alt']);
+        if (work.host != uri.host ||
+            id == null ||
+            title == null ||
+            !seen.add(id)) {
+          continue;
+        }
+        final info = link.querySelector('.justify-between')?.text;
+        final date = _japaneseDate(info);
+        details.add(
+          ScrapeWorkDetails(
+            source: source,
+            code: fc2WorkCode(id),
+            title: title,
+            releaseDate: date,
+            durationMinutes: _clockDuration(info),
+            imageUris: _images(
+              link.querySelector('img')?.attributes['src'],
+              uri,
+            ),
+            sourceUri: workUri(source, id),
+          ),
+        );
+      }
+      final pageLinks = <int>[];
+      for (final link in main.querySelectorAll('a.page-numbers[href]')) {
+        final candidate = uri.resolve(link.attributes['href']!);
+        if (candidate.host != uri.host || candidate.path != uri.path) continue;
+        final number = int.tryParse(candidate.queryParameters['wpage'] ?? '');
+        if (number != null && number > page) pageLinks.add(number);
+      }
+      pageLinks.sort();
+      return (
+        name: name,
+        details: details,
+        page: CatalogWorksPage(
+          _summaries(details),
+          nextPage: pageLinks.firstOrNull,
+          lastPage: pageLinks.lastOrNull ?? page,
+        ),
+      );
+    }
+
+    final response = await _community.get(
+      uri.replace(queryParameters: {'page': '$page'}),
+    );
+    final payload = _inertia(response);
+    final props = catalogMap(payload?['props']);
+    final person = catalogMap(props['actress']);
+    final paginator = catalogMap(props['articles']);
+    if (person['id']?.toString() != performerId || paginator['data'] is! List) {
+      throw CatalogSourceException(source, 'Invalid performer page.');
+    }
+    final details = [
+      for (final row in catalogRows(paginator['data']))
+        if (_validId(row['video_id']) case final String id)
+          _communityWork(id, row),
+    ];
+    final last = catalogInt(paginator['last_page']) ?? page;
+    return (
+      name: catalogText(person['name']),
+      details: details,
+      page: CatalogWorksPage(
+        _summaries(details),
+        nextPage: page < last ? page + 1 : null,
+        lastPage: last,
+      ),
+    );
+  }
+
+  void close() {
+    _database.close();
+    _community.close();
+    _official.close();
+  }
+
+  static Document _databasePage(SafeHttpResponse response) {
+    _check(response, ScrapeSourceId.fc2db);
+    final doc = html.parse(
+      utf8.decode(response.bodyBytes, allowMalformed: true),
+    );
+    if (doc.querySelector('form[action="/__verify_age__"]') != null) {
+      throw const Fc2DbAgeConfirmationRequired();
+    }
+    return doc;
+  }
+
+  static void _check(SafeHttpResponse response, ScrapeSourceId source) {
+    if (response.statusCode != 200) {
+      throw CatalogSourceException(
+        source,
+        'HTTP ${response.statusCode}.',
+        status: response.statusCode,
+      );
+    }
+  }
+
+  static Map<String, dynamic>? _inertia(
+    SafeHttpResponse response, {
+    String? component,
+    bool allowMissing = false,
+  }) {
+    const source = ScrapeSourceId.fc2cmadb;
+    if (allowMissing && [404, 410].contains(response.statusCode)) return null;
+    _check(response, source);
+    final body = utf8.decode(response.bodyBytes, allowMalformed: true);
+    final doc = body.trimLeft().startsWith('{') ? null : html.parse(body);
+    final raw =
+        doc?.querySelector('script[data-page="app"]')?.text ??
+        doc?.querySelector('[data-page]')?.attributes['data-page'] ??
+        body;
+    try {
+      final data = catalogMap(jsonDecode(raw));
+      final status = catalogInt(catalogMap(data['props'])['status']);
+      if (allowMissing && (status == 404 || status == 410)) return null;
+      if ((component == null || data['component'] == component) &&
+          data['props'] is Map) {
+        return data;
+      }
+    } on FormatException {
+      // Changed site pages and access gates are reported as unavailable.
+    }
+    throw const CatalogSourceException(source, 'Unexpected page response.');
+  }
+}
+
+final class Fc2Source extends ConfirmedCatalogSource {
+  Fc2Source(this.client, ScrapeSourceId source, this.performerId)
+    : super(source, Fc2CatalogClient.performerUri(source, performerId));
+
+  final Fc2CatalogClient client;
+  final String performerId;
+  final _details = <Uri, ScrapeWorkDetails>{};
+
+  @override
+  Future<CatalogWorksPage> readWorksPage(int page) async {
+    final result = await client.profile(id, performerId, page);
+    for (final work in result.details) {
+      _details[work.sourceUri!] = work;
+    }
+    return result.page;
+  }
+
+  @override
+  Future<ScrapeWorkDetails> fetchWorkDetails(ScrapeWorkSummary work) async {
+    final details = _details[work.detailUri];
+    final productId = fc2ProductId(work.code ?? '');
+    if (details == null || productId == null) {
+      throw CatalogSourceException(id, 'Missing catalog work details.');
+    }
+    try {
+      return _mergeWork(details, await client.officialWork(productId, id));
+    } on Exception {
+      // Catalog data stays useful when the publisher removes or blocks a page.
+      return details;
+    }
+  }
+
+  @override
+  bool acceptsImageUri(Uri uri) => acceptsFc2Cover(uri);
+
+  @override
+  void close() => client.close();
+}
+
+bool acceptsFc2Cover(Uri uri) =>
+    uri.scheme == 'https' &&
+    uri.userInfo.isEmpty &&
+    (!uri.hasPort || uri.port == 443) &&
+    (uri.host == 'img.fc2db.net' ||
+        RegExp(r'^storage\d+\.contents\.fc2\.com$').hasMatch(uri.host));
+
+String? _validId(Object? value) =>
+    fc2ProductId(value?.toString() ?? '', allowBare: true);
+
+String? _pathId(String path, String section) {
+  final match = RegExp('^/$section/([0-9]+)/*\$').firstMatch(path);
+  return _validId(match?.group(1));
+}
+
+Map<String, dynamic> _schema(Document doc, String type) {
+  for (final script in doc.querySelectorAll(
+    'script[type="application/ld+json"]',
+  )) {
+    try {
+      final value = catalogMap(jsonDecode(script.text));
+      if (value['@type'] == type) return value;
+    } on FormatException {
+      continue;
+    }
+  }
+  return const {};
+}
+
+List<Uri> _images(Object? source, Uri base) => [
+  for (final value in source is List ? source : [source])
+    if (catalogText(value) ?? catalogText(catalogMap(value)['url'])
+        case final String path)
+      if (Uri.tryParse(path) case final Uri relative)
+        if (base.resolveUri(relative) case final Uri uri)
+          if (acceptsFc2Cover(uri)) uri,
+];
+
+String? _japaneseDate(Object? value) {
+  final text = catalogText(value);
+  if (text == null) return null;
+  final match = RegExp(
+    r'(\d{4})[年/.-]\s*(\d{1,2})[月/.-]\s*(\d{1,2})',
+  ).firstMatch(text);
+  if (match == null) return catalogDate(text);
+  return '${match[1]}-${match[2]!.padLeft(2, '0')}-${match[3]!.padLeft(2, '0')}';
+}
+
+int? _duration(Object? value) {
+  final seconds = catalogInt(value);
+  if (seconds != null) return catalogMinutes(seconds);
+  final text = catalogText(value);
+  if (text == null) return null;
+  final jp = RegExp(r'(\d+)\s*分').firstMatch(text);
+  if (jp != null) return int.tryParse(jp[1]!);
+  final iso = RegExp(r'^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$').firstMatch(text);
+  if (iso != null) {
+    return catalogMinutes(
+      (int.tryParse(iso[1] ?? '') ?? 0) * 3600 +
+          (int.tryParse(iso[2] ?? '') ?? 0) * 60 +
+          (int.tryParse(iso[3] ?? '') ?? 0),
+    );
+  }
+  final clock = RegExp(r'^(?:(\d+):)?(\d+):(\d\d)$').firstMatch(text);
+  if (clock == null) return null;
+  return catalogMinutes(
+    (int.tryParse(clock[1] ?? '') ?? 0) * 3600 +
+        int.parse(clock[2]!) * 60 +
+        int.parse(clock[3]!),
+  );
+}
+
+int? _clockDuration(String? text) => _duration(
+  RegExp(r'\b(?:\d{1,2}:)?\d{1,2}:\d{2}\b').firstMatch(text ?? '')?.group(0),
+);
+
+T? _labeledValue<T>(
+  Document doc,
+  Set<String> labels,
+  T? Function(Object? value) parse,
+) {
+  for (final label in doc.querySelectorAll('dt, th')) {
+    if (!labels.contains(label.text.trim())) continue;
+    final next = label.nextElementSibling?.text;
+    final value = parse(next);
+    if (value != null) return value;
+  }
+  return null;
+}
+
+ScrapeWorkDetails _communityWork(String id, Map<String, dynamic> row) {
+  const source = ScrapeSourceId.fc2cmadb;
+  final uri = Fc2CatalogClient.workUri(source, id);
+  return ScrapeWorkDetails(
+    source: source,
+    code: fc2WorkCode(id),
+    title: catalogText(row['title']) ?? fc2WorkCode(id),
+    releaseDate: catalogDate(row['release_date']),
+    studio: catalogText(catalogMap(row['writer'])['name']),
+    durationMinutes: _duration(row['duration']),
+    imageUris: _images(row['image_url'], uri),
+    sourceUri: uri,
+  );
+}
+
+List<ScrapeWorkSummary> _summaries(List<ScrapeWorkDetails> details) => [
+  for (final work in details)
+    ScrapeWorkSummary(
+      source: work.source,
+      code: work.code,
+      title: work.title,
+      detailUri: work.sourceUri!,
+      releaseDate: work.releaseDate,
+    ),
+];
+
+ScrapeWorkDetails _mergeWork(
+  ScrapeWorkDetails base,
+  ScrapeWorkDetails? preferred,
+) {
+  if (preferred == null) return base;
+  final title = preferred.title != preferred.code
+      ? preferred.title
+      : base.title;
+  return ScrapeWorkDetails(
+    source: preferred.source,
+    code: base.code,
+    title: title,
+    releaseDate: preferred.releaseDate ?? base.releaseDate,
+    durationMinutes: preferred.durationMinutes ?? base.durationMinutes,
+    studio: preferred.studio ?? base.studio,
+    performers: preferred.performers ?? base.performers,
+    imageUris: {...preferred.imageUris, ...base.imageUris}.toList(),
+    sourceUri: base.sourceUri,
+    fieldSources: {
+      ...base.fieldSources,
+      for (final field in {
+        if (preferred.title != preferred.code) 'title',
+        if (preferred.releaseDate != null) 'release_date',
+        if (preferred.durationMinutes != null) 'duration_minutes',
+        if (preferred.studio != null) 'studio',
+      })
+        field:
+            preferred.fieldSources[field] ??
+            WorkFieldSourceEvidence(
+              source: preferred.source.storageValue,
+              sourceUri: preferred.sourceUri,
+            ),
+    },
+  );
+}

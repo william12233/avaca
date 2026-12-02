@@ -386,7 +386,13 @@ class _ScrapeJobDetailViewState extends State<ScrapeJobDetailView> {
                 : () =>
                       _runAction(() => widget.coordinator.retryFailed(job.id)),
             icon: const Icon(Icons.replay),
-            label: Text(AppLocalizations.of(context).scrapeJobRetryFailed),
+            label: Text(
+              ScrapeSourceSettings.decode(
+                    job.sourceSettingsSnapshot,
+                  ).confirmedPerformers.isEmpty
+                  ? AppLocalizations.of(context).scrapeJobRetryFailed
+                  : AppLocalizations.of(context).catalogRetrySources,
+            ),
           ),
       ],
     );
@@ -436,6 +442,9 @@ class _ScrapeJobDetailViewState extends State<ScrapeJobDetailView> {
       ScrapeSourceId.javbus => l10n.scrapeSourceJavBus,
       ScrapeSourceId.avbase => l10n.scrapeSourceAvBase,
       ScrapeSourceId.avwiki => l10n.scrapeSourceAvWiki,
+      ScrapeSourceId.fc2db ||
+      ScrapeSourceId.fc2cmadb ||
+      ScrapeSourceId.stashdb => progress.source.catalogLabel!,
     };
     final pages = progress.totalKnown
         ? '${progress.current}/${progress.total}'

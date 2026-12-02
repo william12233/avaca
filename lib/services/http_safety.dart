@@ -1,7 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
+
+import 'website_verification.dart';
 
 class SafeHttpResponse {
   const SafeHttpResponse({
@@ -45,6 +48,7 @@ class SafeHttpFetcher {
     this.maxRedirects = 3,
     Map<String, String> defaultHeaders = const {},
     String? initialCookieHeader,
+    this.websiteAccess,
   }) : _client = client ?? http.Client(),
        _ownsClient = client == null,
        _allowedHosts = allowedHosts
@@ -62,21 +66,168 @@ class SafeHttpFetcher {
   final Duration timeout;
   final int maxBytes;
   final int maxRedirects;
+  final WebsiteAccess? websiteAccess;
+  Future<void>? _websiteSessionLoad;
+  Future<WebsiteSession?>? _websiteVerification;
+  bool _websiteVerificationDeclined = false;
+  WebsiteSession? _websiteSession;
 
   String get cookieHeader =>
       _cookies.entries.map((entry) => '${entry.key}=${entry.value}').join('; ');
 
-  Future<SafeHttpResponse> get(Uri uri, {Uri? referer}) =>
-      _request('GET', uri, referer: referer);
+  Future<SafeHttpResponse> get(
+    Uri uri, {
+    Uri? referer,
+    Map<String, String> headers = const {},
+  }) async {
+    final access = websiteAccess;
+    if (access == null) {
+      return _request('GET', uri, referer: referer, headers: headers);
+    }
+    await (_websiteSessionLoad ??= _loadWebsiteSession(access));
+    final response = await _request(
+      'GET',
+      uri,
+      referer: referer,
+      headers: headers,
+    );
+    if (!_requiresWebsiteVerification(response, access.site)) {
+      await _saveUpdatedWebsiteSession(access, response);
+      return response;
+    }
+    if (_websiteVerificationDeclined) {
+      throw WebsiteVerificationRequiredException(access.site);
+    }
+
+    final task = _websiteVerification ??= access.verify(
+      WebsiteVerification(
+        site: access.site,
+        uri: response.finalUri,
+        testSession: (session) =>
+            _testWebsiteSession(session, access.site, uri, referer, headers),
+      ),
+    );
+    final session = await task;
+    if (identical(_websiteVerification, task)) _websiteVerification = null;
+    if (session == null || !session.usable) {
+      _websiteVerificationDeclined = true;
+      throw WebsiteVerificationRequiredException(access.site);
+    }
+    _applyWebsiteSession(session);
+    final retry = await _request(
+      'GET',
+      uri,
+      referer: referer,
+      headers: headers,
+    );
+    if (_requiresWebsiteVerification(retry, access.site)) {
+      _websiteVerificationDeclined = true;
+      throw WebsiteVerificationRequiredException(access.site);
+    }
+    await _saveUpdatedWebsiteSession(access, retry);
+    return retry;
+  }
+
+  Future<void> _loadWebsiteSession(WebsiteAccess access) async {
+    final session = await access.loadSession();
+    if (session != null && session.usable) _applyWebsiteSession(session);
+  }
+
+  void _applyWebsiteSession(WebsiteSession session) {
+    _cookies.clear();
+    _importCookies(session.cookieHeader);
+    _websiteSession = session;
+  }
+
+  Future<void> _saveUpdatedWebsiteSession(
+    WebsiteAccess access,
+    SafeHttpResponse response,
+  ) async {
+    final session = _websiteSession;
+    if (session == null ||
+        response.statusCode < 200 ||
+        response.statusCode >= 300) {
+      return;
+    }
+    final updated = WebsiteSession(
+      cookieHeader: cookieHeader,
+      userAgent: session.userAgent,
+    );
+    if (updated.cookieHeader != session.cookieHeader && updated.usable) {
+      await access.saveSession(updated);
+      if (identical(_websiteSession, session)) _websiteSession = updated;
+    }
+  }
+
+  Future<WebsiteSession?> _testWebsiteSession(
+    WebsiteSession session,
+    WebsiteVerificationSite site,
+    Uri uri,
+    Uri? referer,
+    Map<String, String> headers,
+  ) async {
+    if (!session.usable) return null;
+    final probe = SafeHttpFetcher(
+      client: _client,
+      allowedHosts: site.hosts,
+      timeout: timeout,
+      maxBytes: maxBytes,
+      maxRedirects: maxRedirects,
+      defaultHeaders: _defaultHeaders,
+    ).._applyWebsiteSession(session);
+    try {
+      final response = await probe.get(uri, referer: referer, headers: headers);
+      final status = response.statusCode;
+      final reachedSite =
+          (status >= 200 && status < 300) || status == 404 || status == 410;
+      if (!reachedSite || _requiresWebsiteVerification(response, site)) {
+        return null;
+      }
+      final verified = WebsiteSession(
+        cookieHeader: probe.cookieHeader,
+        userAgent: session.userAgent,
+      );
+      return verified.usable ? verified : null;
+    } on Exception {
+      return null;
+    }
+  }
+
+  static bool _requiresWebsiteVerification(
+    SafeHttpResponse response,
+    WebsiteVerificationSite site,
+  ) {
+    if (response.headers['cf-mitigated']?.toLowerCase() == 'challenge') {
+      return true;
+    }
+    final type = response.headers['content-type']?.toLowerCase();
+    if (type != null && !type.contains('html')) return false;
+    final bytes = response.bodyBytes;
+    final prefix = bytes.length <= 65536
+        ? bytes
+        : Uint8List.sublistView(bytes, 0, 65536);
+    final html = utf8.decode(prefix, allowMalformed: true).toLowerCase();
+    return ((site == WebsiteVerificationSite.fc2db ||
+                site == WebsiteVerificationSite.fc2) &&
+            html.contains('/__verify_age__')) ||
+        html.contains('window._cf_chl_opt') ||
+        html.contains('id="challenge-form"') ||
+        html.contains('<title>just a moment');
+  }
 
   Future<SafeHttpResponse> postForm(Uri uri, Map<String, String> fields) =>
       _request('POST', uri, fields: fields);
+
+  Future<SafeHttpResponse> postJson(Uri uri, Map<String, Object?> body) =>
+      _request('POST', uri, jsonBody: jsonEncode(body));
 
   Future<SafeHttpResponse> _request(
     String initialMethod,
     Uri uri, {
     Map<String, String>? fields,
     Uri? referer,
+    Map<String, String> headers = const {},
+    String? jsonBody,
   }) async {
     final stopwatch = Stopwatch()..start();
     var current = uri;
@@ -88,6 +239,11 @@ class SafeHttpFetcher {
       if (_defaultHeaders.isNotEmpty) {
         request.headers.addAll(_defaultHeaders);
       }
+      request.headers.addAll(headers);
+      final agent = _websiteSession?.userAgent;
+      if (agent != null && agent.isNotEmpty) {
+        request.headers['user-agent'] = agent;
+      }
       if (referer != null) {
         _validate(referer);
         request.headers['referer'] = referer.toString();
@@ -97,6 +253,10 @@ class SafeHttpFetcher {
       }
       if (method == 'POST' && currentFields != null) {
         request.bodyFields = currentFields;
+      }
+      if (method == 'POST' && jsonBody != null) {
+        request.headers['content-type'] = 'application/json';
+        request.body = jsonBody;
       }
       final response = await _client
           .send(request)
@@ -203,7 +363,8 @@ class SafeHttpFetcher {
     if (uri.scheme != 'https' ||
         uri.userInfo.isNotEmpty ||
         (uri.hasPort && uri.port != 443) ||
-        !_allowedHosts.contains(host)) {
+        !_allowedHosts.contains(host) ||
+        websiteAccess?.site.allows(uri) == false) {
       throw UnsafeHttpUriException(uri);
     }
   }
