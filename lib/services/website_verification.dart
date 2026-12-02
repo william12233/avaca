@@ -6,7 +6,8 @@ enum WebsiteVerificationSite {
   avwiki('AV-Wiki', {'av-wiki.net', 'www.av-wiki.net'}),
   fc2db('FC2DB', {'fc2db.net'}),
   fc2cmadb('FC2CMADB', {'fc2cmadb.com'}),
-  fc2('FC2', {'adult.contents.fc2.com'});
+  fc2('FC2', {'adult.contents.fc2.com'}),
+  stashdb('StashDB', {'stashdb.org'});
 
   const WebsiteVerificationSite(this.label, this.hosts);
 
@@ -74,11 +75,13 @@ final class WebsiteVerification {
     required this.site,
     required this.uri,
     required this.testSession,
+    this.accessDenied = false,
   });
 
   final WebsiteVerificationSite site;
   final Uri uri;
   final TestWebsiteSession testSession;
+  final bool accessDenied;
 }
 
 typedef WebsiteVerificationHandler =

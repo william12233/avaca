@@ -1432,6 +1432,44 @@ class AppLocalizationsZh extends AppLocalizations {
   String get catalogStashCheckKey => '检查 API Key';
 
   @override
+  String get catalogStashSetKey => '设置 API Key';
+
+  @override
+  String get catalogStashRemoveKey => '移除 API Key';
+
+  @override
+  String get catalogStashManageKey => '管理 API Key';
+
+  @override
+  String get catalogStashKeyInstructions =>
+      '登录 StashDB，点击上方的用户名，复制 API Key 后粘贴到下方。';
+
+  @override
+  String get catalogStashVerifyAndSave => '验证并保存';
+
+  @override
+  String get catalogStashKeyRejected =>
+      'StashDB 拒绝了这个 API Key，请从账户页面重新复制完整的密钥。';
+
+  @override
+  String get catalogStashBrowserUnavailable =>
+      '此设备无法打开内置浏览器，仍可在下方粘贴已有的 API Key。';
+
+  @override
+  String catalogFc2WorksDenied(int status) {
+    return '作品列表被拒绝（$status）';
+  }
+
+  @override
+  String get webAccessDeniedInstructions => '网站拒绝访问此页面。如果网站提供验证，请先完成，再重新测试。';
+
+  @override
+  String get webAccessStillDenied => '目前仍无法读取作品列表，网站可能仍拒绝访问。';
+
+  @override
+  String get webAccessRetest => '重新测试';
+
+  @override
   String get webVerificationInstructions => '请在下方完成网站验证，再回到 AVACA 继续。';
 
   @override
@@ -2881,6 +2919,44 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get catalogStashCheckKey => '检查 API Key';
 
   @override
+  String get catalogStashSetKey => '设置 API Key';
+
+  @override
+  String get catalogStashRemoveKey => '移除 API Key';
+
+  @override
+  String get catalogStashManageKey => '管理 API Key';
+
+  @override
+  String get catalogStashKeyInstructions =>
+      '登录 StashDB，点击上方的用户名，复制 API Key 后粘贴到下方。';
+
+  @override
+  String get catalogStashVerifyAndSave => '验证并保存';
+
+  @override
+  String get catalogStashKeyRejected =>
+      'StashDB 拒绝了这个 API Key，请从账户页面重新复制完整的密钥。';
+
+  @override
+  String get catalogStashBrowserUnavailable =>
+      '此设备无法打开内置浏览器，仍可在下方粘贴已有的 API Key。';
+
+  @override
+  String catalogFc2WorksDenied(int status) {
+    return '作品列表被拒绝（$status）';
+  }
+
+  @override
+  String get webAccessDeniedInstructions => '网站拒绝访问此页面。如果网站提供验证，请先完成，再重新测试。';
+
+  @override
+  String get webAccessStillDenied => '目前仍无法读取作品列表，网站可能仍拒绝访问。';
+
+  @override
+  String get webAccessRetest => '重新测试';
+
+  @override
   String get webVerificationInstructions => '请在下方完成网站验证，再回到 AVACA 继续。';
 
   @override
@@ -4328,6 +4404,43 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get catalogStashCheckKey => '檢查 API Key';
+
+  @override
+  String get catalogStashSetKey => '設定 API Key';
+
+  @override
+  String get catalogStashRemoveKey => '移除 API Key';
+
+  @override
+  String get catalogStashManageKey => '管理 API Key';
+
+  @override
+  String get catalogStashKeyInstructions =>
+      '登入 StashDB，點上方的使用者名稱，複製 API Key 後貼到下方。';
+
+  @override
+  String get catalogStashVerifyAndSave => '驗證並儲存';
+
+  @override
+  String get catalogStashKeyRejected => 'StashDB 拒絕了這把 API Key，請從帳號頁重新複製完整的金鑰。';
+
+  @override
+  String get catalogStashBrowserUnavailable =>
+      '此裝置無法開啟內建瀏覽器，仍可在下方貼上已有的 API Key。';
+
+  @override
+  String catalogFc2WorksDenied(int status) {
+    return '作品清單遭拒（$status）';
+  }
+
+  @override
+  String get webAccessDeniedInstructions => '網站拒絕存取這一頁。如果網站提供驗證，請先完成，再重新測試。';
+
+  @override
+  String get webAccessStillDenied => '目前仍無法讀取作品清單，網站可能仍拒絕存取。';
+
+  @override
+  String get webAccessRetest => '重新測試';
 
   @override
   String get webVerificationInstructions => '請在下方完成網站驗證，再回到 AVACA 繼續。';

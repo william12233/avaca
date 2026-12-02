@@ -42,13 +42,18 @@ final class WebsiteSessionManager {
   Future<WebsiteSession?> _verify(WebsiteVerification verification) {
     final source = verification.site;
     final pending = _pending[source];
-    if (pending != null) return pending;
+    if (pending != null) {
+      return verification.accessDenied
+          ? pending.then((_) => _verify(verification))
+          : pending;
+    }
     final result = _queue.then((_) async {
       WebsiteSession? tested;
       final confirmed = await handler?.call(
         WebsiteVerification(
           site: source,
           uri: verification.uri,
+          accessDenied: verification.accessDenied,
           testSession: (candidate) async =>
               tested = await verification.testSession(candidate),
         ),

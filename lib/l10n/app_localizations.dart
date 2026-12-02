@@ -2786,6 +2786,72 @@ abstract class AppLocalizations {
   /// **'檢查 API Key'**
   String get catalogStashCheckKey;
 
+  /// No description provided for @catalogStashSetKey.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'設定 API Key'**
+  String get catalogStashSetKey;
+
+  /// No description provided for @catalogStashRemoveKey.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'移除 API Key'**
+  String get catalogStashRemoveKey;
+
+  /// No description provided for @catalogStashManageKey.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'管理 API Key'**
+  String get catalogStashManageKey;
+
+  /// No description provided for @catalogStashKeyInstructions.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'登入 StashDB，點上方的使用者名稱，複製 API Key 後貼到下方。'**
+  String get catalogStashKeyInstructions;
+
+  /// No description provided for @catalogStashVerifyAndSave.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'驗證並儲存'**
+  String get catalogStashVerifyAndSave;
+
+  /// No description provided for @catalogStashKeyRejected.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'StashDB 拒絕了這把 API Key，請從帳號頁重新複製完整的金鑰。'**
+  String get catalogStashKeyRejected;
+
+  /// No description provided for @catalogStashBrowserUnavailable.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'此裝置無法開啟內建瀏覽器，仍可在下方貼上已有的 API Key。'**
+  String get catalogStashBrowserUnavailable;
+
+  /// No description provided for @catalogFc2WorksDenied.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'作品清單遭拒（{status}）'**
+  String catalogFc2WorksDenied(int status);
+
+  /// No description provided for @webAccessDeniedInstructions.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'網站拒絕存取這一頁。如果網站提供驗證，請先完成，再重新測試。'**
+  String get webAccessDeniedInstructions;
+
+  /// No description provided for @webAccessStillDenied.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'目前仍無法讀取作品清單，網站可能仍拒絕存取。'**
+  String get webAccessStillDenied;
+
+  /// No description provided for @webAccessRetest.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'重新測試'**
+  String get webAccessRetest;
+
   /// No description provided for @webVerificationInstructions.
   ///
   /// In zh_TW, this message translates to:

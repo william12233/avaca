@@ -1443,6 +1443,46 @@ class AppLocalizationsJa extends AppLocalizations {
   String get catalogStashCheckKey => 'API キーを確認';
 
   @override
+  String get catalogStashSetKey => 'API キーを設定';
+
+  @override
+  String get catalogStashRemoveKey => 'API キーを削除';
+
+  @override
+  String get catalogStashManageKey => 'API キーを管理';
+
+  @override
+  String get catalogStashKeyInstructions =>
+      'StashDB にログインし、上部のユーザー名を選び、API キーをコピーして下に貼り付けてください。';
+
+  @override
+  String get catalogStashVerifyAndSave => '確認して保存';
+
+  @override
+  String get catalogStashKeyRejected =>
+      'StashDB がこの API キーを拒否しました。アカウントからキー全体をコピーしてください。';
+
+  @override
+  String get catalogStashBrowserUnavailable =>
+      'この端末では内蔵ブラウザーを開けません。取得済みの API キーは貼り付けられます。';
+
+  @override
+  String catalogFc2WorksDenied(int status) {
+    return '作品一覧にアクセスできません（$status）';
+  }
+
+  @override
+  String get webAccessDeniedInstructions =>
+      'サイトがこのページへのアクセスを拒否しました。認証が表示された場合は完了してから再テストしてください。';
+
+  @override
+  String get webAccessStillDenied =>
+      '作品一覧を取得できませんでした。サイトが引き続きアクセスを拒否している可能性があります。';
+
+  @override
+  String get webAccessRetest => 'アクセスを再テスト';
+
+  @override
   String get webVerificationInstructions => 'サイトの認証を完了してから、AVACA で続行してください。';
 
   @override
@@ -2901,6 +2941,46 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get catalogStashCheckKey => 'API キーを確認';
+
+  @override
+  String get catalogStashSetKey => 'API キーを設定';
+
+  @override
+  String get catalogStashRemoveKey => 'API キーを削除';
+
+  @override
+  String get catalogStashManageKey => 'API キーを管理';
+
+  @override
+  String get catalogStashKeyInstructions =>
+      'StashDB にログインし、上部のユーザー名を選び、API キーをコピーして下に貼り付けてください。';
+
+  @override
+  String get catalogStashVerifyAndSave => '確認して保存';
+
+  @override
+  String get catalogStashKeyRejected =>
+      'StashDB がこの API キーを拒否しました。アカウントからキー全体をコピーしてください。';
+
+  @override
+  String get catalogStashBrowserUnavailable =>
+      'この端末では内蔵ブラウザーを開けません。取得済みの API キーは貼り付けられます。';
+
+  @override
+  String catalogFc2WorksDenied(int status) {
+    return '作品一覧にアクセスできません（$status）';
+  }
+
+  @override
+  String get webAccessDeniedInstructions =>
+      'サイトがこのページへのアクセスを拒否しました。認証が表示された場合は完了してから再テストしてください。';
+
+  @override
+  String get webAccessStillDenied =>
+      '作品一覧を取得できませんでした。サイトが引き続きアクセスを拒否している可能性があります。';
+
+  @override
+  String get webAccessRetest => 'アクセスを再テスト';
 
   @override
   String get webVerificationInstructions => 'サイトの認証を完了してから、AVACA で続行してください。';

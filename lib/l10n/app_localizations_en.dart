@@ -1486,6 +1486,46 @@ class AppLocalizationsEn extends AppLocalizations {
   String get catalogStashCheckKey => 'Check API key';
 
   @override
+  String get catalogStashSetKey => 'Set up API key';
+
+  @override
+  String get catalogStashRemoveKey => 'Remove API key';
+
+  @override
+  String get catalogStashManageKey => 'Manage API key';
+
+  @override
+  String get catalogStashKeyInstructions =>
+      'Sign in to StashDB, select your username at the top, then copy and paste the API key here.';
+
+  @override
+  String get catalogStashVerifyAndSave => 'Verify and save';
+
+  @override
+  String get catalogStashKeyRejected =>
+      'StashDB rejected this API key. Copy the full key from your account.';
+
+  @override
+  String get catalogStashBrowserUnavailable =>
+      'The in-app browser is unavailable on this device. You can still paste an existing API key.';
+
+  @override
+  String catalogFc2WorksDenied(int status) {
+    return 'Works list denied ($status)';
+  }
+
+  @override
+  String get webAccessDeniedInstructions =>
+      'The website denied access to this page. Complete any verification it offers, then retest access.';
+
+  @override
+  String get webAccessStillDenied =>
+      'The works list is still unavailable. The website may still be denying access.';
+
+  @override
+  String get webAccessRetest => 'Retest access';
+
+  @override
   String get webVerificationInstructions =>
       'Complete the website’s verification, then continue in AVACA.';
 

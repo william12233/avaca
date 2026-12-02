@@ -13,6 +13,8 @@ import 'package:avaca/services/catalog/stashdb_source.dart';
 import 'package:avaca/services/data_transfer_service.dart';
 import 'package:avaca/services/scrape/scrape_models.dart';
 import 'package:avaca/services/scrape_job_repository.dart';
+import 'package:avaca/services/website_session_manager.dart';
+import 'package:avaca/services/website_verification.dart';
 import 'package:avaca/services/works_scrape_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -172,8 +174,13 @@ void main() {
   );
 
   test(
-    'FC2CMADB connection checks the performer catalog when the homepage works',
+    'FC2CMADB opens the denied works page and saves only a session that can read it',
     () async {
+      final db = await _database();
+      final manager = WebsiteSessionManager.forDatabase(db);
+      const site = WebsiteVerificationSite.fc2cmadb;
+      final worksUri = Uri.https('fc2cmadb.com', '/actresses/7', {'page': '1'});
+      var publiclyReadable = false;
       final transport = MockClient((request) async {
         return switch (request.url.path) {
           '/' => _inertia('Home', {
@@ -191,23 +198,88 @@ void main() {
           '/articles/110001' => _inertia('Articles/Show', {
             'article': {'video_id': '110001'},
           }),
-          '/actresses/7' => http.Response('', 403),
+          '/actresses/7' => () {
+            expect(request.url, worksUri);
+            final cookie = request.headers['cookie'];
+            if (cookie == 'access=allowed' ||
+                (cookie == null && publiclyReadable)) {
+              return _inertia('Actresses/Show', {
+                'actress': {'id': 7},
+                'articles': {'data': []},
+              });
+            }
+            if (cookie == 'access=other-page') return _inertia('Home', {});
+            return http.Response('', 403);
+          }(),
           _ => http.Response('', 404),
         };
       });
       addTearDown(transport.close);
-      final client = Fc2CatalogClient(client: transport);
-      addTearDown(client.close);
-      await expectLater(
-        client.checkConnection(ScrapeSourceId.fc2cmadb),
-        throwsA(
-          isA<CatalogSourceException>().having(
-            (error) => error.status,
-            'status',
-            403,
-          ),
-        ),
+      final client = Fc2CatalogClient(
+        client: transport,
+        websiteAccess: manager.forSite,
       );
+      addTearDown(client.close);
+      var prompts = 0;
+      var allow = false;
+      manager.handler = (verification) async {
+        prompts++;
+        expect(verification.site, site);
+        expect(verification.uri, worksUri);
+        expect(verification.accessDenied, isTrue);
+        if (publiclyReadable) return null;
+        for (final cookie in ['access=denied', 'access=other-page']) {
+          expect(
+            await verification.testSession(
+              WebsiteSession(cookieHeader: cookie),
+            ),
+            isNull,
+          );
+        }
+        return allow
+            ? verification.testSession(
+                const WebsiteSession(cookieHeader: 'access=allowed'),
+              )
+            : null;
+      };
+
+      final denial = await client
+          .checkConnection(ScrapeSourceId.fc2cmadb)
+          .then<Fc2CommunityWorksDenied>(
+            (_) => fail('The performer works request should be denied.'),
+            onError: (Object error) => error as Fc2CommunityWorksDenied,
+          );
+      expect(denial.status, 403);
+      expect(denial.uri, worksUri);
+      expect(prompts, 0);
+      await expectLater(
+        client.recheckCommunityWorks(denial),
+        throwsA(same(denial)),
+      );
+      expect(await db.getSetting(site.settingKey), isNull);
+
+      publiclyReadable = true;
+      await client.recheckCommunityWorks(denial);
+      expect(await db.getSetting(site.settingKey), isNull);
+      publiclyReadable = false;
+
+      allow = true;
+      await client.recheckCommunityWorks(denial);
+      expect(prompts, 3);
+      expect(
+        WebsiteSession.decode(
+          await db.getSetting(site.settingKey),
+        )?.cookieHeader,
+        'access=allowed',
+      );
+
+      final fresh = Fc2CatalogClient(
+        client: transport,
+        websiteAccess: manager.forSite,
+      );
+      addTearDown(fresh.close);
+      await fresh.checkConnection(ScrapeSourceId.fc2cmadb);
+      expect(prompts, 3);
     },
   );
 

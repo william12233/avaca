@@ -37,6 +37,23 @@ final class Fc2DbAgeConfirmationRequired extends CatalogSourceException {
       );
 }
 
+final class Fc2CommunityWorksDenied extends CatalogSourceException {
+  Fc2CommunityWorksDenied._(
+    this._requestUri,
+    this.uri,
+    this._performerId,
+    int code,
+  ) : super(
+        ScrapeSourceId.fc2cmadb,
+        'Performer works HTTP $code.',
+        status: code,
+      );
+
+  final Uri _requestUri;
+  final Uri uri;
+  final String _performerId;
+}
+
 final class Fc2CatalogClient {
   Fc2CatalogClient({
     http.Client? client,
@@ -143,6 +160,18 @@ final class Fc2CatalogClient {
       source,
       'Could not verify a performer catalog.',
     );
+  }
+
+  Future<void> recheckCommunityWorks(Fc2CommunityWorksDenied denial) async {
+    final verified = await _community.openDeniedPage(
+      uri: denial.uri,
+      requestUri: denial._requestUri,
+      isExpectedPage: (response) {
+        _communityPerformerWorks(response, denial._performerId);
+        return true;
+      },
+    );
+    if (!verified) throw denial;
   }
 
   Future<Fc2Lookup> lookup(
@@ -426,16 +455,17 @@ final class Fc2CatalogClient {
       );
     }
 
-    final response = await _community.get(
-      uri.replace(queryParameters: {'page': '$page'}),
-    );
-    final payload = _inertia(response);
-    final props = catalogMap(payload?['props']);
-    final person = catalogMap(props['actress']);
-    final paginator = catalogMap(props['articles']);
-    if (person['id']?.toString() != performerId || paginator['data'] is! List) {
-      throw CatalogSourceException(source, 'Invalid performer page.');
+    final requestUri = uri.replace(queryParameters: {'page': '$page'});
+    final response = await _community.get(requestUri);
+    if (response.statusCode == 401 || response.statusCode == 403) {
+      throw Fc2CommunityWorksDenied._(
+        requestUri,
+        response.finalUri,
+        performerId,
+        response.statusCode,
+      );
     }
+    final (person, paginator) = _communityPerformerWorks(response, performerId);
     final details = [
       for (final row in catalogRows(paginator['data']))
         if (_validId(row['video_id']) case final String id)
@@ -451,6 +481,22 @@ final class Fc2CatalogClient {
         lastPage: last,
       ),
     );
+  }
+
+  static (Map<String, dynamic>, Map<String, dynamic>) _communityPerformerWorks(
+    SafeHttpResponse response,
+    String performerId,
+  ) {
+    final props = catalogMap(_inertia(response)?['props']);
+    final person = catalogMap(props['actress']);
+    final paginator = catalogMap(props['articles']);
+    if (person['id']?.toString() != performerId || paginator['data'] is! List) {
+      throw const CatalogSourceException(
+        ScrapeSourceId.fc2cmadb,
+        'Invalid performer page.',
+      );
+    }
+    return (person, paginator);
   }
 
   void close() {

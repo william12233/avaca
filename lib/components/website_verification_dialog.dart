@@ -4,6 +4,74 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import '../l10n/app_localizations.dart';
 import '../services/website_verification.dart';
 
+typedef WebsiteBrowserAvailability = ({
+  bool embedded,
+  WebViewEnvironment? environment,
+});
+
+class WebsiteBrowserEnvironment extends InheritedWidget {
+  const WebsiteBrowserEnvironment({
+    super.key,
+    required this.load,
+    required super.child,
+  });
+
+  final Future<WebsiteBrowserAvailability> Function() load;
+
+  static Future<WebsiteBrowserAvailability>? loadFor(BuildContext context) =>
+      context
+          .getInheritedWidgetOfExactType<WebsiteBrowserEnvironment>()
+          ?.load();
+
+  @override
+  bool updateShouldNotify(WebsiteBrowserEnvironment oldWidget) =>
+      load != oldWidget.load;
+}
+
+class WebsiteBrowser extends StatelessWidget {
+  const WebsiteBrowser({
+    super.key,
+    required this.site,
+    required this.uri,
+    this.environment,
+    this.onCreated,
+    this.onLoadingChanged,
+  });
+
+  final WebsiteVerificationSite site;
+  final Uri uri;
+  final WebViewEnvironment? environment;
+  final ValueChanged<InAppWebViewController>? onCreated;
+  final ValueChanged<bool>? onLoadingChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return InAppWebView(
+      webViewEnvironment: environment,
+      initialUrlRequest: URLRequest(url: WebUri(uri.toString())),
+      initialSettings: InAppWebViewSettings(
+        useShouldOverrideUrlLoading: true,
+        supportMultipleWindows: false,
+      ),
+      onWebViewCreated: onCreated,
+      onLoadStart: (_, _) => onLoadingChanged?.call(true),
+      onLoadStop: (_, _) => onLoadingChanged?.call(false),
+      onReceivedHttpError: (_, request, _) {
+        if (request.isForMainFrame == true) onLoadingChanged?.call(false);
+      },
+      shouldOverrideUrlLoading: (_, navigation) async {
+        final uri = navigation.request.url;
+        if (navigation.isForMainFrame == false && uri?.scheme == 'https') {
+          return NavigationActionPolicy.ALLOW;
+        }
+        return uri != null && site.allows(uri)
+            ? NavigationActionPolicy.ALLOW
+            : NavigationActionPolicy.CANCEL;
+      },
+    );
+  }
+}
+
 Future<WebsiteSession?> showWebsiteVerificationDialog(
   BuildContext context,
   WebsiteVerification verification, {
@@ -94,10 +162,13 @@ class _WebsiteVerificationDialogState
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final title =
-        '${request.site.label} · ${l10n.scrapeSourceVerificationRequired}';
+        '${request.site.label} · '
+        '${request.accessDenied ? l10n.scrapeStatusBlocked : l10n.scrapeSourceVerificationRequired}';
     final failure = _failed
         ? Text(
-            l10n.webVerificationIncomplete,
+            request.accessDenied
+                ? l10n.webAccessStillDenied
+                : l10n.webVerificationIncomplete,
             style: TextStyle(color: Theme.of(context).colorScheme.error),
           )
         : null;
@@ -121,37 +192,23 @@ class _WebsiteVerificationDialogState
           children: [
             ListTile(
               title: Text(title),
-              subtitle: Text(l10n.webVerificationInstructions),
+              subtitle: Text(
+                request.accessDenied
+                    ? l10n.webAccessDeniedInstructions
+                    : l10n.webVerificationInstructions,
+              ),
             ),
             if (_checking) const LinearProgressIndicator(),
             Expanded(
-              child: InAppWebView(
-                webViewEnvironment: widget.environment,
-                initialUrlRequest: URLRequest(
-                  url: WebUri(request.uri.toString()),
-                ),
-                initialSettings: InAppWebViewSettings(
-                  useShouldOverrideUrlLoading: true,
-                  supportMultipleWindows: false,
-                ),
-                onWebViewCreated: (controller) {
+              child: WebsiteBrowser(
+                site: request.site,
+                uri: request.uri,
+                environment: widget.environment,
+                onCreated: (controller) {
                   setState(() => _controller = controller);
                 },
-                onLoadStart: (_, _) {
-                  if (mounted) setState(() => _loaded = false);
-                },
-                onLoadStop: (_, _) {
-                  if (mounted) setState(() => _loaded = true);
-                },
-                shouldOverrideUrlLoading: (_, navigation) async {
-                  final uri = navigation.request.url;
-                  if (navigation.isForMainFrame == false &&
-                      uri?.scheme == 'https') {
-                    return NavigationActionPolicy.ALLOW;
-                  }
-                  return uri != null && request.site.allows(uri)
-                      ? NavigationActionPolicy.ALLOW
-                      : NavigationActionPolicy.CANCEL;
+                onLoadingChanged: (loading) {
+                  if (mounted) setState(() => _loaded = !loading);
                 },
               ),
             ),
@@ -171,7 +228,11 @@ class _WebsiteVerificationDialogState
                     onPressed: _checking || !_loaded || _controller == null
                         ? null
                         : _continue,
-                    child: Text(l10n.webVerificationContinue),
+                    child: Text(
+                      request.accessDenied
+                          ? l10n.webAccessRetest
+                          : l10n.webVerificationContinue,
+                    ),
                   ),
                 ],
               ),

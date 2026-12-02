@@ -133,6 +133,50 @@ class SafeHttpFetcher {
     if (session != null && session.usable) _applyWebsiteSession(session);
   }
 
+  Future<bool> openDeniedPage({
+    required Uri uri,
+    required Uri requestUri,
+    required bool Function(SafeHttpResponse) isExpectedPage,
+  }) async {
+    final access = websiteAccess;
+    if (access == null ||
+        !access.site.allows(uri) ||
+        !access.site.allows(requestUri)) {
+      return false;
+    }
+    final session = await access.verify(
+      WebsiteVerification(
+        site: access.site,
+        uri: uri,
+        accessDenied: true,
+        testSession: (session) => _testWebsiteSession(
+          session,
+          access.site,
+          requestUri,
+          null,
+          const {},
+          isExpectedPage: isExpectedPage,
+        ),
+      ),
+    );
+    if (session != null && session.usable) {
+      _applyWebsiteSession(session);
+      return true;
+    }
+
+    // Access can recover without a new browser cookie. Recheck after the
+    // browser closes without automatically starting a second verification.
+    try {
+      await (_websiteSessionLoad ??= _loadWebsiteSession(access));
+      final response = await _request('GET', requestUri);
+      return response.statusCode == 200 &&
+          !_requiresWebsiteVerification(response, access.site) &&
+          isExpectedPage(response);
+    } on Exception {
+      return false;
+    }
+  }
+
   void _applyWebsiteSession(WebsiteSession session) {
     _cookies.clear();
     _importCookies(session.cookieHeader);
@@ -164,8 +208,9 @@ class SafeHttpFetcher {
     WebsiteVerificationSite site,
     Uri uri,
     Uri? referer,
-    Map<String, String> headers,
-  ) async {
+    Map<String, String> headers, {
+    bool Function(SafeHttpResponse)? isExpectedPage,
+  }) async {
     if (!session.usable) return null;
     final probe = SafeHttpFetcher(
       client: _client,
@@ -180,7 +225,9 @@ class SafeHttpFetcher {
       final status = response.statusCode;
       final reachedSite =
           (status >= 200 && status < 300) || status == 404 || status == 410;
-      if (!reachedSite || _requiresWebsiteVerification(response, site)) {
+      if (!reachedSite ||
+          _requiresWebsiteVerification(response, site) ||
+          (isExpectedPage != null && !isExpectedPage(response))) {
         return null;
       }
       final verified = WebsiteSession(

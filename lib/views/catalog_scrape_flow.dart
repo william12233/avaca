@@ -77,12 +77,8 @@ Future<ScrapeJob?> startCatalogScrape(
       stashReady = key.isNotEmpty;
       if (!context.mounted) return null;
       if (!stashReady && profiles.containsKey(stash)) {
-        final saved = await editStashDbKey(context, db);
-        if (saved) {
-          stashReady =
-              (await db.getSetting(stashDbApiKeySetting))?.trim().isNotEmpty ==
-              true;
-        }
+        stashReady =
+            await editStashDbKey(context, db) == StashDbKeyUpdate.saved;
       } else if (!profiles.containsKey(stash)) {
         final match = await Navigator.of(context).push<CatalogPerformer>(
           MaterialPageRoute(

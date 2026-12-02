@@ -150,22 +150,7 @@ class _AvacaAppState extends ConsumerState<_AvacaAppContent> {
       return null;
     }
 
-    WebViewEnvironment? environment;
-    if (PlatformAdapter.isWindows) {
-      try {
-        environment = await (_verificationEnvironment ??=
-            WebViewEnvironment.create(
-              settings: WebViewEnvironmentSettings(
-                userDataFolder: path.join(
-                  path.dirname(widget.db.dbPath),
-                  'website-verification',
-                ),
-              ),
-            ));
-      } on Exception {
-        _verificationEnvironment = null;
-      }
-    }
+    final browser = await _loadWebsiteBrowserEnvironment();
     final dialogContext = _navigatorKey.currentState?.overlay?.context;
     if (!mounted || dialogContext == null || !dialogContext.mounted) {
       return null;
@@ -173,13 +158,33 @@ class _AvacaAppState extends ConsumerState<_AvacaAppContent> {
     return showWebsiteVerificationDialog(
       dialogContext,
       verification,
-      embedded:
-          environment != null ||
-          PlatformAdapter.isAndroid ||
-          PlatformAdapter.isIOS ||
-          PlatformAdapter.isMacOS,
-      environment: environment,
+      embedded: browser.embedded,
+      environment: browser.environment,
     );
+  }
+
+  Future<WebsiteBrowserAvailability> _loadWebsiteBrowserEnvironment() async {
+    if (!PlatformAdapter.isWindows) {
+      return (
+        embedded: PlatformAdapter.isMobile || PlatformAdapter.isMacOS,
+        environment: null,
+      );
+    }
+    try {
+      final environment = await (_verificationEnvironment ??=
+          WebViewEnvironment.create(
+            settings: WebViewEnvironmentSettings(
+              userDataFolder: path.join(
+                path.dirname(widget.db.dbPath),
+                'website-verification',
+              ),
+            ),
+          ));
+      return (embedded: true, environment: environment);
+    } on Exception {
+      _verificationEnvironment = null;
+      return (embedded: false, environment: null);
+    }
   }
 
   Future<void> _initializeScrapeCoordinator() async {
@@ -326,7 +331,10 @@ class _AvacaAppState extends ConsumerState<_AvacaAppContent> {
           systemReduced: systemReducedMotion,
           child: MediaQuery(
             data: viewport.copyWith(disableAnimations: !motionEnabled),
-            child: child!,
+            child: WebsiteBrowserEnvironment(
+              load: _loadWebsiteBrowserEnvironment,
+              child: child!,
+            ),
           ),
         );
       },
