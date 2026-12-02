@@ -499,15 +499,13 @@
   "catalogConfirmImport": "Confirm import",
   "catalogRetrySources": "Retry sources",
   "catalogSave": "Save",
-  "catalogFc2Session": "FC2DB session",
-  "catalogFc2SessionHelp": "Complete age confirmation on FC2DB in your browser, then paste the site’s Cookie header.",
-  "catalogOpenFc2Db": "Open FC2DB in browser",
   "catalogFc2AgeRequired": "FC2DB requires age confirmation.",
-  "catalogInvalidCookie": "Paste a valid FC2DB Cookie header.",
   "catalogStashCheckKey": "Check API key",
   "webVerificationInstructions": "Complete the website’s verification, then continue in AVACA.",
-  "webVerificationExternalInstructions": "Complete verification in your browser, then paste the site’s Cookie header.",
   "webVerificationContinue": "Continue after verification",
   "webVerificationIncomplete": "The website hasn’t accepted this session yet. Finish verification and try again.",
-  "webVerificationOpenBrowser": "Open in browser"
+  "catalogJapaneseSources": "Japanese",
+  "catalogNoEnabledSources": "No enabled work source matches this performer card.",
+  "webVerificationUnavailable": "This device could not open the in-app browser. Return to scraping.",
+  "catalogSkipSource": "Skip"
 }

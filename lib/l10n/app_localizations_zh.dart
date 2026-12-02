@@ -1426,19 +1426,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get catalogSave => '保存';
 
   @override
-  String get catalogFc2Session => 'FC2DB 会话';
-
-  @override
-  String get catalogFc2SessionHelp => '请在浏览器完成 FC2DB 的年龄确认，再粘贴该站的 Cookie。';
-
-  @override
-  String get catalogOpenFc2Db => '在浏览器打开 FC2DB';
-
-  @override
   String get catalogFc2AgeRequired => 'FC2DB 要求完成年龄确认。';
-
-  @override
-  String get catalogInvalidCookie => '请确认粘贴的是 FC2DB 的 Cookie。';
 
   @override
   String get catalogStashCheckKey => '检查 API Key';
@@ -1447,17 +1435,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String get webVerificationInstructions => '请在下方完成网站验证，再回到 AVACA 继续。';
 
   @override
-  String get webVerificationExternalInstructions =>
-      '请在浏览器完成网站验证，再粘贴该站的 Cookie。';
-
-  @override
   String get webVerificationContinue => '验证后继续';
 
   @override
   String get webVerificationIncomplete => '网站尚未接受此会话。请完成验证后重试。';
 
   @override
-  String get webVerificationOpenBrowser => '在浏览器打开';
+  String get catalogJapaneseSources => '日系';
+
+  @override
+  String get catalogNoEnabledSources => '这张女优卡没有适用的已启用作品来源。';
+
+  @override
+  String get webVerificationUnavailable => '此设备无法打开内置浏览器，请返回刮削流程。';
+
+  @override
+  String get catalogSkipSource => '略過';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -2882,19 +2875,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get catalogSave => '保存';
 
   @override
-  String get catalogFc2Session => 'FC2DB 会话';
-
-  @override
-  String get catalogFc2SessionHelp => '请在浏览器完成 FC2DB 的年龄确认，再粘贴该站的 Cookie。';
-
-  @override
-  String get catalogOpenFc2Db => '在浏览器打开 FC2DB';
-
-  @override
   String get catalogFc2AgeRequired => 'FC2DB 要求完成年龄确认。';
-
-  @override
-  String get catalogInvalidCookie => '请确认粘贴的是 FC2DB 的 Cookie。';
 
   @override
   String get catalogStashCheckKey => '检查 API Key';
@@ -2903,17 +2884,22 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get webVerificationInstructions => '请在下方完成网站验证，再回到 AVACA 继续。';
 
   @override
-  String get webVerificationExternalInstructions =>
-      '请在浏览器完成网站验证，再粘贴该站的 Cookie。';
-
-  @override
   String get webVerificationContinue => '验证后继续';
 
   @override
   String get webVerificationIncomplete => '网站尚未接受此会话。请完成验证后重试。';
 
   @override
-  String get webVerificationOpenBrowser => '在浏览器打开';
+  String get catalogJapaneseSources => '日系';
+
+  @override
+  String get catalogNoEnabledSources => '这张女优卡没有适用的已启用作品来源。';
+
+  @override
+  String get webVerificationUnavailable => '此设备无法打开内置浏览器，请返回刮削流程。';
+
+  @override
+  String get catalogSkipSource => '跳过';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -4338,19 +4324,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get catalogSave => '儲存';
 
   @override
-  String get catalogFc2Session => 'FC2DB 工作階段';
-
-  @override
-  String get catalogFc2SessionHelp => '請在瀏覽器完成 FC2DB 的年齡確認，再貼上該站的 Cookie。';
-
-  @override
-  String get catalogOpenFc2Db => '在瀏覽器開啟 FC2DB';
-
-  @override
   String get catalogFc2AgeRequired => 'FC2DB 要求完成年齡確認。';
-
-  @override
-  String get catalogInvalidCookie => '請確認貼上的是 FC2DB 的 Cookie。';
 
   @override
   String get catalogStashCheckKey => '檢查 API Key';
@@ -4359,15 +4333,20 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get webVerificationInstructions => '請在下方完成網站驗證，再回到 AVACA 繼續。';
 
   @override
-  String get webVerificationExternalInstructions =>
-      '請在瀏覽器完成網站驗證，再貼上該站的 Cookie。';
-
-  @override
   String get webVerificationContinue => '驗證後繼續';
 
   @override
   String get webVerificationIncomplete => '網站尚未接受這個工作階段。請完成驗證後重試。';
 
   @override
-  String get webVerificationOpenBrowser => '在瀏覽器開啟';
+  String get catalogJapaneseSources => '日系';
+
+  @override
+  String get catalogNoEnabledSources => '這張女優卡沒有適用的已啟用作品來源。';
+
+  @override
+  String get webVerificationUnavailable => '此裝置無法開啟內建瀏覽器，請返回刮削流程。';
+
+  @override
+  String get catalogSkipSource => '略過';
 }

@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   testWidgets(
-    'keeps the verification dialog open until the website accepts the session',
+    'unsupported devices show a message without external browser or Cookie fields',
     (tester) async {
       WebsiteSession? result;
       await tester.pumpWidget(
@@ -23,10 +23,8 @@ void main() {
                     WebsiteVerification(
                       site: WebsiteVerificationSite.fc2db,
                       uri: Uri.https('fc2db.net', '/actress/3/'),
-                      testSession: (session) async =>
-                          session.cookieHeader == 'age=confirmed'
-                          ? session
-                          : null,
+                      testSession: (_) async =>
+                          fail('No session was supplied.'),
                     ),
                     embedded: false,
                   );
@@ -41,17 +39,18 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('FC2DB · Verification required'), findsOneWidget);
 
-      await tester.enterText(find.byType(TextField), 'age=invalid');
-      await tester.tap(find.text('Continue after verification'));
-      await tester.pumpAndSettle();
-      expect(find.text('FC2DB · Verification required'), findsOneWidget);
-      expect(result, isNull);
-
-      await tester.enterText(find.byType(TextField), 'Cookie: age=confirmed');
-      await tester.tap(find.text('Continue after verification'));
+      expect(find.byType(TextField), findsNothing);
+      expect(find.byIcon(Icons.open_in_new), findsNothing);
+      expect(
+        find.text(
+          'This device could not open the in-app browser. Return to scraping.',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);
-      expect(result?.cookieHeader, 'age=confirmed');
+      expect(result, isNull);
     },
   );
 }

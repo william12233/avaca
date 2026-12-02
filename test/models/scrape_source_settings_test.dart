@@ -3,6 +3,59 @@ import 'package:avaca/services/scrape/scrape_source_registry.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test(
+    'upgrades source preferences without changing historical job snapshots',
+    () {
+      const raw = '{"worksSources":["avbase","javbus"]}';
+      expect(ScrapeSourceSettings.decode(raw).worksSources, [
+        ScrapeSourceId.avbase,
+        ScrapeSourceId.javbus,
+      ]);
+      final preferences = ScrapeSourceSettings.decodePreferences(raw);
+      expect(preferences.worksSources, [
+        ScrapeSourceId.avbase,
+        ScrapeSourceId.javbus,
+        ScrapeSourceId.fc2db,
+        ScrapeSourceId.stashdb,
+      ]);
+      final disabled = preferences.copyWith(worksSources: []);
+      expect(
+        ScrapeSourceSettings.decodePreferences(
+          disabled.encode(asPreferences: true),
+        ).worksSources,
+        isEmpty,
+      );
+    },
+  );
+
+  test('applies only enabled sources for each existing localized card tag', () {
+    final preferences = ScrapeSourceSettings.decodePreferences(null).copyWith(
+      worksSources: [
+        ScrapeSourceId.avbase,
+        ScrapeSourceId.javbus,
+        ScrapeSourceId.fc2cmadb,
+        ScrapeSourceId.fc2db,
+        ScrapeSourceId.stashdb,
+      ],
+    );
+    expect(
+      preferences.worksForLabels(' 無修正,FC2, 欧美 '),
+      preferences.worksSources,
+    );
+    expect(preferences.worksForLabels('Western'), [ScrapeSourceId.stashdb]);
+    expect(preferences.worksForLabels(''), [
+      ScrapeSourceId.avbase,
+      ScrapeSourceId.javbus,
+    ]);
+    expect(preferences.worksForLabels('國產'), isEmpty);
+    expect(
+      preferences
+          .copyWith(worksSources: [ScrapeSourceId.javbus])
+          .worksForLabels('FC2'),
+      isEmpty,
+    );
+  });
+
   test('defaults to AV-Wiki details and JavBus works source', () {
     const settings = ScrapeSourceSettings();
 

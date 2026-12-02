@@ -534,15 +534,13 @@
       }
     }
   },
-  "catalogFc2Session": "FC2DB 工作階段",
-  "catalogFc2SessionHelp": "請在瀏覽器完成 FC2DB 的年齡確認，再貼上該站的 Cookie。",
-  "catalogOpenFc2Db": "在瀏覽器開啟 FC2DB",
   "catalogFc2AgeRequired": "FC2DB 要求完成年齡確認。",
-  "catalogInvalidCookie": "請確認貼上的是 FC2DB 的 Cookie。",
   "catalogStashCheckKey": "檢查 API Key",
   "webVerificationInstructions": "請在下方完成網站驗證，再回到 AVACA 繼續。",
-  "webVerificationExternalInstructions": "請在瀏覽器完成網站驗證，再貼上該站的 Cookie。",
   "webVerificationContinue": "驗證後繼續",
   "webVerificationIncomplete": "網站尚未接受這個工作階段。請完成驗證後重試。",
-  "webVerificationOpenBrowser": "在瀏覽器開啟"
+  "catalogJapaneseSources": "日系",
+  "catalogNoEnabledSources": "這張女優卡沒有適用的已啟用作品來源。",
+  "webVerificationUnavailable": "此裝置無法開啟內建瀏覽器，請返回刮削流程。",
+  "catalogSkipSource": "略過"
 }

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.6.4 - 2026-12-02
+
+- Grouped Japanese, FC2, and Western work sources and use performer card
+  labels to select them for one background scrape.
+- Moved FC2 number lookup and unidentified works into the home Add menu.
+- Open site verification in the in-app browser and automatically reuse accepted
+  sessions.
+
 ## 1.6.3 - 2026-12-02
 
 - Added FC2 product lookup and performer catalogs from FC2DB and FC2CMADB.

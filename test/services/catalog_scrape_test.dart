@@ -37,8 +37,10 @@ void main() {
   test(
     'FC2 lookup can use cast unique to either site and prefers official metadata',
     () async {
+      final contactedHosts = <String>{};
       final client = Fc2CatalogClient(
         client: MockClient((request) async {
+          contactedHosts.add(request.url.host);
           final id = request.url.pathSegments.lastWhere(
             (part) => part.isNotEmpty,
           );
@@ -105,6 +107,14 @@ void main() {
       expect(uncredited.work?.title, 'Publisher title');
       expect(uncredited.performers, isEmpty);
       expect(uncredited.unavailableSources, isEmpty);
+
+      contactedHosts.clear();
+      final selected = await client.lookup(
+        '110001',
+        sources: const [ScrapeSourceId.fc2db],
+      );
+      expect(selected.performers.single.source, ScrapeSourceId.fc2db);
+      expect(contactedHosts, {'fc2db.net', 'adult.contents.fc2.com'});
     },
   );
 

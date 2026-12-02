@@ -1480,20 +1480,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get catalogSave => 'Save';
 
   @override
-  String get catalogFc2Session => 'FC2DB session';
-
-  @override
-  String get catalogFc2SessionHelp =>
-      'Complete age confirmation on FC2DB in your browser, then paste the site’s Cookie header.';
-
-  @override
-  String get catalogOpenFc2Db => 'Open FC2DB in browser';
-
-  @override
   String get catalogFc2AgeRequired => 'FC2DB requires age confirmation.';
-
-  @override
-  String get catalogInvalidCookie => 'Paste a valid FC2DB Cookie header.';
 
   @override
   String get catalogStashCheckKey => 'Check API key';
@@ -1503,10 +1490,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Complete the website’s verification, then continue in AVACA.';
 
   @override
-  String get webVerificationExternalInstructions =>
-      'Complete verification in your browser, then paste the site’s Cookie header.';
-
-  @override
   String get webVerificationContinue => 'Continue after verification';
 
   @override
@@ -1514,5 +1497,16 @@ class AppLocalizationsEn extends AppLocalizations {
       'The website hasn’t accepted this session yet. Finish verification and try again.';
 
   @override
-  String get webVerificationOpenBrowser => 'Open in browser';
+  String get catalogJapaneseSources => 'Japanese';
+
+  @override
+  String get catalogNoEnabledSources =>
+      'No enabled work source matches this performer card.';
+
+  @override
+  String get webVerificationUnavailable =>
+      'This device could not open the in-app browser. Return to scraping.';
+
+  @override
+  String get catalogSkipSource => 'Skip';
 }

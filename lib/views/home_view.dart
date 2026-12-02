@@ -236,33 +236,31 @@ class _HomeViewState extends State<HomeView> {
           icon: const Icon(Icons.tune),
           onPressed: openFilterSheet,
         ),
-        IconButton(
+        PopupMenuButton<String>(
+          key: const Key('home-add-menu'),
           tooltip: l10n.add,
           icon: const Icon(Icons.add),
-          onPressed: goAdd,
-        ),
-        PopupMenuButton<String>(
-          key: const Key('home-fc2-menu'),
-          tooltip: AppLocalizations.of(context).attrFc2,
-          icon: const Icon(Icons.manage_search),
+          onOpened: _dismissKeyboard,
           onSelected: (route) async {
+            if (route == '/add') {
+              await goAdd();
+              return;
+            }
             _dismissKeyboard();
             await Navigator.pushNamed(context, route);
             if (mounted) refreshGallery();
           },
-          itemBuilder: (context) {
-            final l10n = AppLocalizations.of(context);
-            return [
-              PopupMenuItem(
-                value: '/fc2-lookup',
-                child: Text(l10n.catalogFc2Lookup),
-              ),
-              PopupMenuItem(
-                value: '/unidentified-works',
-                child: Text(l10n.catalogUnidentified),
-              ),
-            ];
-          },
+          itemBuilder: (context) => [
+            PopupMenuItem(value: '/add', child: Text(l10n.addTitle)),
+            PopupMenuItem(
+              value: '/fc2-lookup',
+              child: Text(l10n.catalogFc2Lookup),
+            ),
+            PopupMenuItem(
+              value: '/unidentified-works',
+              child: Text(l10n.catalogUnidentified),
+            ),
+          ],
         ),
         IconButton(
           tooltip: l10n.settings,

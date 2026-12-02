@@ -2,6 +2,45 @@ import 'dart:convert';
 
 const String scrapeSourceSettingsKey = 'scrape_source_settings';
 const String stashDbApiKeySetting = 'stashdb_api_key';
+
+enum ScrapeWorksGroup {
+  japanese([
+    ScrapeSourceId.javbus,
+    ScrapeSourceId.avbase,
+    ScrapeSourceId.avwiki,
+  ]),
+  fc2([ScrapeSourceId.fc2db, ScrapeSourceId.fc2cmadb]),
+  western([ScrapeSourceId.stashdb]);
+
+  const ScrapeWorksGroup(this.sources);
+  final List<ScrapeSourceId> sources;
+
+  static Set<ScrapeWorksGroup> forLabels(String value) {
+    final labels = value
+        .split(',')
+        .map((label) => label.trim().toLowerCase())
+        .where((label) => label.isNotEmpty)
+        .toSet();
+    return {
+      if (labels.isEmpty ||
+          labels.intersection({
+            '有碼',
+            '有码',
+            '無碼',
+            '无码',
+            'censored',
+            'uncensored',
+            'モザイクあり',
+            '無修正',
+          }).isNotEmpty)
+        japanese,
+      if (labels.contains('fc2')) fc2,
+      if (labels.intersection({'歐美', '欧美', 'western', '洋物'}).isNotEmpty)
+        western,
+    };
+  }
+}
+
 const String fc2DbCookieSetting = 'fc2db_cookie';
 
 enum ScrapeSourceId {
@@ -52,8 +91,18 @@ final class ScrapeSourceSettings {
   final ScrapeSourceId aliasSource;
   final Map<ScrapeSourceId, String> confirmedPerformers;
 
-  String encode() {
+  List<ScrapeSourceId> worksForLabels(String labels) {
+    final groups = ScrapeWorksGroup.forLabels(labels);
+    return [
+      for (final group in ScrapeWorksGroup.values)
+        if (groups.contains(group))
+          ...worksSources.where(group.sources.contains),
+    ];
+  }
+
+  String encode({bool asPreferences = false}) {
     return jsonEncode({
+      if (asPreferences) 'groupedWorksSources': true,
       'actressDetailsSource': actressDetailsSource.storageValue,
       'worksSources': worksSources
           .map((source) => source.storageValue)
@@ -70,12 +119,41 @@ final class ScrapeSourceSettings {
     ScrapeSourceId? actressDetailsSource,
     List<ScrapeSourceId>? worksSources,
     ScrapeSourceId? aliasSource,
+    Map<ScrapeSourceId, String>? confirmedPerformers,
   }) {
     return ScrapeSourceSettings(
       actressDetailsSource: actressDetailsSource ?? this.actressDetailsSource,
       worksSources: List.unmodifiable(worksSources ?? this.worksSources),
       aliasSource: aliasSource ?? this.aliasSource,
-      confirmedPerformers: confirmedPerformers,
+      confirmedPerformers: confirmedPerformers ?? this.confirmedPerformers,
+    );
+  }
+
+  static ScrapeSourceSettings decodePreferences(String? raw) {
+    final legacy = decode(raw);
+    try {
+      final json = jsonDecode(raw ?? '');
+      if (json is Map &&
+          json['groupedWorksSources'] == true &&
+          json['worksSources'] is List) {
+        final sources = (json['worksSources'] as List)
+            .whereType<String>()
+            .map(ScrapeSourceId.fromStorage)
+            .whereType<ScrapeSourceId>()
+            .toSet()
+            .toList();
+        return legacy.copyWith(worksSources: sources, confirmedPerformers: {});
+      }
+    } on FormatException {
+      // Preserve the legacy decoder's fallback for invalid settings.
+    }
+    return legacy.copyWith(
+      worksSources: {
+        ...legacy.worksSources,
+        ScrapeSourceId.fc2db,
+        ScrapeSourceId.stashdb,
+      }.toList(),
+      confirmedPerformers: {},
     );
   }
 

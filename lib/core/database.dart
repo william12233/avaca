@@ -1268,7 +1268,12 @@ class AppDatabase {
             'alias': person.name.trim(),
           }, conflictAlgorithm: ConflictAlgorithm.ignore);
         }
-        types.add(person.source.isFc2 ? 'FC2' : '歐美');
+        final group = person.source.isFc2
+            ? ScrapeWorksGroup.fc2
+            : ScrapeWorksGroup.western;
+        if (!ScrapeWorksGroup.forLabels(types.join(',')).contains(group)) {
+          types.add(person.source.isFc2 ? 'FC2' : '歐美');
+        }
       }
       await transaction.update(
         'actresses',

@@ -852,7 +852,9 @@ class WorksScrapeService {
           details: resolved.details,
         );
         final decision = ScrapeCategoryClassifier.decide(
-          selectedCategories: options.selectedCategories,
+          selectedCategories: selectedDetails.source.usesConfirmedPerformer
+              ? const []
+              : options.selectedCategories,
           classification: classification,
         );
         final decisionMetadata = <String, Object?>{
@@ -1473,7 +1475,10 @@ class WorksScrapeService {
       List<ScrapeWorkDetails> groupDetails,
     ) {
       if (groupDetails.isEmpty) return true;
-      if (selectedCategories.isEmpty) return false;
+      if (selectedCategories.isEmpty ||
+          groupDetails.first.source.usesConfirmedPerformer) {
+        return false;
+      }
       final classification = ScrapeCategoryClassifier.classify(
         catalogEvidence: group.catalogEvidence,
         details: groupDetails,

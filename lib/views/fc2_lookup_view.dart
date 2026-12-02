@@ -1,107 +1,31 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../components/app_snackbar.dart';
 import '../core/database.dart';
 import '../l10n/app_localizations.dart';
 import '../models/catalog_identity.dart';
+import '../models/scrape_job.dart';
 import '../models/scrape_source_settings.dart';
 import '../services/catalog/fc2_source.dart';
 import '../services/scrape/scrape_models.dart';
-import '../services/scrape_job_coordinator.dart';
 import '../services/works_scrape_service.dart';
 import '../services/website_session_manager.dart';
-import '../services/website_verification.dart';
 import 'catalog_card_picker.dart';
 import 'work_detail_view.dart';
 
-Future<bool> editFc2DbSession(BuildContext context, AppDatabase db) async {
-  final l10n = AppLocalizations.of(context);
-  try {
-    const site = WebsiteVerificationSite.fc2db;
-    final current = await WebsiteSessionManager.forDatabase(
-      db,
-    ).forSite(site).loadSession();
-    final saved = current?.cookieHeader ?? '';
-    if (!context.mounted) return false;
-    var input = saved;
-    final value = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l10n.catalogFc2Session),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(l10n.catalogFc2SessionHelp),
-              TextButton.icon(
-                onPressed: () async {
-                  final opened = await launchUrl(
-                    Uri.https('fc2db.net', '/'),
-                    mode: LaunchMode.externalApplication,
-                  );
-                  if (!opened && context.mounted) {
-                    AppSnackBar.showError(context, l10n.loadFailedGeneric);
-                  }
-                },
-                icon: const Icon(Icons.open_in_new),
-                label: Text(l10n.catalogOpenFc2Db),
-              ),
-              TextFormField(
-                initialValue: saved,
-                obscureText: true,
-                autocorrect: false,
-                enableSuggestions: false,
-                decoration: const InputDecoration(labelText: 'Cookie'),
-                onChanged: (value) => input = value,
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(l10n.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, input.trim()),
-            child: Text(l10n.catalogSave),
-          ),
-        ],
-      ),
-    );
-    if (value == null || !context.mounted) return false;
-    final cookie = value.replaceFirst(
-      RegExp(r'^cookie:\s*', caseSensitive: false),
-      '',
-    );
-    if (cookie.isNotEmpty &&
-        (cookie.contains(RegExp(r'[^\x20-\x7E]')) ||
-            !cookie
-                .split(';')
-                .every(
-                  (part) => RegExp(r'^[^\s=]+=[^;]*$').hasMatch(part.trim()),
-                ))) {
-      AppSnackBar.showError(context, l10n.catalogInvalidCookie);
-      return false;
-    }
-    await db.setSetting(fc2DbCookieSetting, cookie);
-    await db.setSetting(site.settingKey, '');
-    return true;
-  } on Exception {
-    if (context.mounted) {
-      AppSnackBar.showError(context, l10n.scrapeSourceSaveFailed);
-    }
-    return false;
-  }
-}
-
 class Fc2LookupView extends StatefulWidget {
-  const Fc2LookupView({super.key, required this.db, required this.coordinator});
+  const Fc2LookupView({
+    super.key,
+    required this.db,
+    this.onCardConfirmed,
+    this.pickerSources,
+    this.suggestedCodes = const [],
+  }) : assert(onCardConfirmed != null || pickerSources != null);
 
   final AppDatabase db;
-  final ScrapeJobCoordinator coordinator;
+  final Future<ScrapeJob?> Function(BuildContext, int)? onCardConfirmed;
+  final List<ScrapeSourceId>? pickerSources;
+  final List<String> suggestedCodes;
 
   @override
   State<Fc2LookupView> createState() => _Fc2LookupViewState();
@@ -111,6 +35,7 @@ class _Fc2LookupViewState extends State<Fc2LookupView> {
   final _number = TextEditingController();
   final _selected = <ScrapeSourceId, CatalogPerformer>{};
   final _added = <CatalogPerformer>[];
+  List<ScrapeSourceId> _enabledSources = const [];
   Fc2Lookup? _lookup;
   bool _busy = false;
 
@@ -142,10 +67,24 @@ class _Fc2LookupViewState extends State<Fc2LookupView> {
       _added.clear();
     });
     try {
+      final sources =
+          widget.pickerSources ??
+          ScrapeSourceSettings.decodePreferences(
+            await widget.db.getSetting(scrapeSourceSettingsKey),
+          ).worksSources.where((source) => source.isFc2).toList();
+      if (!mounted) return;
+      if (sources.isEmpty) {
+        AppSnackBar.showInfo(
+          context,
+          AppLocalizations.of(context).catalogNoEnabledSources,
+        );
+        return;
+      }
+      _enabledSources = sources;
       final client = _client();
       final Fc2Lookup result;
       try {
-        result = await client.lookup(productId);
+        result = await client.lookup(productId, sources: sources);
       } finally {
         client.close();
       }
@@ -173,7 +112,7 @@ class _Fc2LookupViewState extends State<Fc2LookupView> {
     );
     if (input == null || !mounted) return;
     final profile = Fc2CatalogClient.readPerformerUrl(input);
-    if (profile == null) {
+    if (profile == null || !_enabledSources.contains(profile.$1)) {
       AppSnackBar.showError(context, l10n.catalogProfileUrl);
       return;
     }
@@ -240,6 +179,10 @@ class _Fc2LookupViewState extends State<Fc2LookupView> {
     final l10n = AppLocalizations.of(context);
     final selected = _selected.values.toList(growable: false);
     if (selected.isEmpty) return;
+    if (widget.pickerSources != null) {
+      Navigator.pop(context, selected);
+      return;
+    }
     setState(() => _busy = true);
     try {
       final suggested = await widget.db.findCatalogCardCandidates(
@@ -262,18 +205,10 @@ class _Fc2LookupViewState extends State<Fc2LookupView> {
         actressName: card.name,
         performers: selected,
       );
-      final availableProfiles = await widget.db.getCatalogPerformers(id);
-      final performers = [
-        for (final source in fc2CatalogSources)
-          ...availableProfiles.where((person) => person.source == source),
-      ];
       await _saveWork(work, actressId: id);
-      final job = await widget.coordinator.enqueueCatalog(
-        actressId: id,
-        actressName: card.name,
-        performers: performers,
-      );
       if (!mounted) return;
+      final job = await widget.onCardConfirmed!(context, id);
+      if (!mounted || job == null) return;
       await Navigator.pushNamed(context, '/scrape-job/${job.id}');
     } on Object {
       if (mounted) AppSnackBar.showError(context, l10n.catalogBindingFailed);
@@ -295,11 +230,11 @@ class _Fc2LookupViewState extends State<Fc2LookupView> {
       appBar: AppBar(
         title: Text(l10n.catalogFc2Lookup),
         actions: [
-          IconButton(
-            tooltip: l10n.catalogFc2Session,
-            onPressed: _busy ? null : _editSession,
-            icon: const Icon(Icons.key_outlined),
-          ),
+          if (widget.pickerSources != null)
+            TextButton(
+              onPressed: _busy ? null : () => Navigator.pop(context),
+              child: Text(l10n.catalogSkipSource),
+            ),
         ],
       ),
       body: Center(
@@ -324,6 +259,22 @@ class _Fc2LookupViewState extends State<Fc2LookupView> {
                   ),
                 ),
               ),
+              if (widget.suggestedCodes.isNotEmpty)
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final code in widget.suggestedCodes)
+                      ActionChip(
+                        label: Text(code),
+                        onPressed: _busy
+                            ? null
+                            : () {
+                                _number.text = code;
+                                _search();
+                              },
+                      ),
+                  ],
+                ),
               if (_busy) const LinearProgressIndicator(),
               if (lookup != null) ...[
                 const SizedBox(height: 16),
@@ -397,7 +348,7 @@ class _Fc2LookupViewState extends State<Fc2LookupView> {
                     spacing: 8,
                     runSpacing: 8,
                     children: [
-                      if (people.isEmpty)
+                      if (people.isEmpty && widget.pickerSources == null)
                         FilledButton.icon(
                           onPressed: _busy
                               ? null
@@ -405,14 +356,16 @@ class _Fc2LookupViewState extends State<Fc2LookupView> {
                           icon: const Icon(Icons.bookmark_add_outlined),
                           label: Text(l10n.catalogSaveUnidentified),
                         )
-                      else
+                      else if (people.isNotEmpty)
                         FilledButton(
                           onPressed: _busy || _selected.isEmpty
                               ? null
                               : () => _import(work),
                           child: Text(l10n.catalogImportWorks),
                         ),
-                      if (people.isNotEmpty && _selected.isEmpty)
+                      if (widget.pickerSources == null &&
+                          people.isNotEmpty &&
+                          _selected.isEmpty)
                         TextButton(
                           onPressed: _busy
                               ? null
@@ -432,11 +385,6 @@ class _Fc2LookupViewState extends State<Fc2LookupView> {
         ),
       ),
     );
-  }
-
-  Future<void> _editSession() async {
-    final saved = await editFc2DbSession(context, widget.db);
-    if (saved && mounted && _lookup != null) await _search();
   }
 }
 

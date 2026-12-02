@@ -280,14 +280,17 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(availableAvBase);
     await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.drag_handle), findsNWidgets(2));
+    expect(find.byIcon(Icons.drag_handle), findsNWidgets(4));
     final selectedAvBase = find.byKey(
       const ValueKey('scrape-works-source-selected-avbase'),
     );
     await tester.ensureVisible(selectedAvBase);
     await tester.pumpAndSettle();
     await tester.drag(
-      find.byIcon(Icons.drag_handle).last,
+      find.descendant(
+        of: selectedAvBase,
+        matching: find.byIcon(Icons.drag_handle),
+      ),
       const Offset(0, -180),
     );
     await tester.pumpAndSettle();
@@ -306,7 +309,7 @@ void main() {
     final database = tester
         .state<_SettingsHarnessState>(find.byType(_SettingsHarness))
         .database;
-    final settings = ScrapeSourceSettings.decode(
+    final settings = ScrapeSourceSettings.decodePreferences(
       await database.getSetting(scrapeSourceSettingsKey),
     );
     expect(settings.actressDetailsSource, ScrapeSourceId.avbase);
@@ -314,6 +317,8 @@ void main() {
       ScrapeSourceId.avbase,
       ScrapeSourceId.javbus,
       ScrapeSourceId.avwiki,
+      ScrapeSourceId.fc2db,
+      ScrapeSourceId.stashdb,
     ]);
     expect(settings.aliasSource, ScrapeSourceId.avwiki);
 
@@ -331,7 +336,7 @@ void main() {
     }
     expect(find.widgetWithText(CheckboxListTile, 'JavBus'), findsOneWidget);
 
-    final reopenedSettings = ScrapeSourceSettings.decode(
+    final reopenedSettings = ScrapeSourceSettings.decodePreferences(
       await database.getSetting(scrapeSourceSettingsKey),
     );
     expect(reopenedSettings.actressDetailsSource, ScrapeSourceId.avbase);
@@ -339,6 +344,8 @@ void main() {
       ScrapeSourceId.avbase,
       ScrapeSourceId.javbus,
       ScrapeSourceId.avwiki,
+      ScrapeSourceId.fc2db,
+      ScrapeSourceId.stashdb,
     ]);
     expect(reopenedSettings.aliasSource, ScrapeSourceId.avwiki);
   });

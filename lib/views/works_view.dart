@@ -41,7 +41,7 @@ import '../services/works_scrape_service.dart';
 import '../services/website_session_manager.dart';
 import '../services/website_verification.dart';
 import '../controllers/settings_controller.dart';
-import 'stashdb_lookup_view.dart';
+import 'catalog_scrape_flow.dart';
 import 'work_detail_view.dart';
 
 typedef WorksScrapeExecutor =
@@ -54,7 +54,6 @@ typedef WorksScrapeExecutor =
 enum _WorksMenuAction {
   search,
   scrape,
-  stashdb,
   jobs,
   filterStored,
   filterNotStored,
@@ -398,8 +397,6 @@ class _WorksViewState extends State<WorksView> {
             _openSearch();
           case _WorksMenuAction.scrape:
             _openScrapeSettings();
-          case _WorksMenuAction.stashdb:
-            _openStashDb();
           case _WorksMenuAction.jobs:
             Navigator.of(context).pushNamed('/scrape-jobs');
           case _WorksMenuAction.filterStored:
@@ -435,19 +432,6 @@ class _WorksViewState extends State<WorksView> {
             ],
           ),
         ),
-        if (widget.scrapeJobCoordinator != null)
-          PopupMenuItem<_WorksMenuAction>(
-            key: const Key('works-stashdb-menu-item'),
-            value: _WorksMenuAction.stashdb,
-            enabled: enabled,
-            child: Row(
-              children: [
-                const Icon(Icons.public),
-                const SizedBox(width: 12),
-                Text(l10n.catalogStashSearch),
-              ],
-            ),
-          ),
         PopupMenuItem<_WorksMenuAction>(
           key: const Key('works-scrape-jobs-menu-item'),
           value: _WorksMenuAction.jobs,
@@ -759,44 +743,19 @@ class _WorksViewState extends State<WorksView> {
 
     final coordinator = widget.scrapeJobCoordinator;
     if (coordinator != null) {
-      ScrapeSourceSettings sourceSettings;
-      try {
-        sourceSettings = ScrapeSourceSettings.decode(
-          await widget.db.getSetting(scrapeSourceSettingsKey),
-        );
-      } catch (_) {
-        sourceSettings = const ScrapeSourceSettings();
-      }
-      final job = await coordinator.enqueue(
-        actressId: widget.actressId,
-        actressName: controller.actressName,
-        options: options,
-        sourceSettings: sourceSettings,
+      final job = await startCatalogScrape(
+        context,
+        widget.db,
+        coordinator,
+        widget.actressId,
       );
-      if (!mounted) return;
+      if (!mounted || job == null) return;
       await Navigator.of(context).pushNamed('/scrape-job/${job.id}');
-      await controller.reloadWorks();
+      if (mounted) await controller.init();
       return;
     }
 
     await _runScrape(options);
-  }
-
-  Future<void> _openStashDb() async {
-    final coordinator = widget.scrapeJobCoordinator;
-    if (coordinator == null) return;
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) => StashDbLookupView(
-          db: widget.db,
-          coordinator: coordinator,
-          actressId: widget.actressId,
-          name: controller.actressName,
-          aliases: controller.actressAliases,
-        ),
-      ),
-    );
-    if (mounted) await controller.init();
   }
 
   Future<void> _runScrape(WorkScrapeOptions options) async {

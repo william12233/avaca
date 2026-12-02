@@ -145,7 +145,10 @@ final class Fc2CatalogClient {
     );
   }
 
-  Future<Fc2Lookup> lookup(String productId) async {
+  Future<Fc2Lookup> lookup(
+    String productId, {
+    Iterable<ScrapeSourceId> sources = fc2CatalogSources,
+  }) async {
     final failed = <String>[];
     var needsAgeConfirmation = false;
     Future<T?> attempt<T>(String label, Future<T?> Function() fetch) async {
@@ -163,17 +166,23 @@ final class Fc2CatalogClient {
     }
 
     final results = await Future.wait([
-      attempt('FC2DB', () => _databaseWork(productId)),
-      attempt('FC2CMADB', () async {
-        final article = await _communityArticle(productId);
-        if (article == null) return null;
-        final work = _communityWork(productId, article.work);
-        final cast = await attempt(
-          'FC2CMADB',
-          () => _communityCast(article.uri, article.data),
-        );
-        return (work, cast ?? const <CatalogPerformer>[]);
-      }),
+      if (sources.contains(ScrapeSourceId.fc2db))
+        attempt('FC2DB', () => _databaseWork(productId))
+      else
+        Future.value(null),
+      if (sources.contains(ScrapeSourceId.fc2cmadb))
+        attempt('FC2CMADB', () async {
+          final article = await _communityArticle(productId);
+          if (article == null) return null;
+          final work = _communityWork(productId, article.work);
+          final cast = await attempt(
+            'FC2CMADB',
+            () => _communityCast(article.uri, article.data),
+          );
+          return (work, cast ?? const <CatalogPerformer>[]);
+        })
+      else
+        Future.value(null),
       attempt('FC2', () async {
         final work = await officialWork(productId, ScrapeSourceId.fc2db);
         if (work == null) return null;

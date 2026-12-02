@@ -498,15 +498,13 @@
   "catalogConfirmImport": "インポートを確認",
   "catalogRetrySources": "取得元を再試行",
   "catalogSave": "保存",
-  "catalogFc2Session": "FC2DB セッション",
-  "catalogFc2SessionHelp": "ブラウザーで FC2DB の年齢確認を済ませ、サイトの Cookie を貼り付けてください。",
-  "catalogOpenFc2Db": "ブラウザーで FC2DB を開く",
   "catalogFc2AgeRequired": "FC2DB で年齢確認が必要です。",
-  "catalogInvalidCookie": "FC2DB の Cookie を貼り付けてください。",
   "catalogStashCheckKey": "API キーを確認",
   "webVerificationInstructions": "サイトの認証を完了してから、AVACA で続行してください。",
-  "webVerificationExternalInstructions": "ブラウザーで認証を完了し、サイトの Cookie ヘッダーを貼り付けてください。",
   "webVerificationContinue": "認証後に続行",
   "webVerificationIncomplete": "サイトでセッションが確認できません。認証を完了して再試行してください。",
-  "webVerificationOpenBrowser": "ブラウザーで開く"
+  "catalogJapaneseSources": "日本",
+  "catalogNoEnabledSources": "この女優カードに利用できる取得元が有効になっていません。",
+  "webVerificationUnavailable": "内蔵ブラウザーを開けません。取得画面に戻ってください。",
+  "catalogSkipSource": "スキップ"
 }

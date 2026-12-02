@@ -51,7 +51,6 @@ import 'software_update_view.dart';
 import 'prefix_route_rules_view.dart';
 import 'data_health_view.dart';
 import 'scrape_jobs_view.dart';
-import 'fc2_lookup_view.dart';
 import 'stashdb_lookup_view.dart';
 
 typedef ExternalUrlLauncher = Future<bool> Function(Uri uri);
@@ -1582,7 +1581,7 @@ class _ScrapeSourcesSettingsBodyState
   }
 
   Future<ScrapeSourceSettings> _loadScrapeSourceSettings() async {
-    return ScrapeSourceSettings.decode(
+    return ScrapeSourceSettings.decodePreferences(
       await widget.database.getSetting(scrapeSourceSettingsKey),
     );
   }
@@ -1604,7 +1603,10 @@ class _ScrapeSourcesSettingsBodyState
     final version = ++_selectionVersion;
     setState(() => _settings = next);
     final save = _saveQueue.then<void>(
-      (_) => widget.database.setSetting(scrapeSourceSettingsKey, next.encode()),
+      (_) => widget.database.setSetting(
+        scrapeSourceSettingsKey,
+        next.encode(asPreferences: true),
+      ),
     );
     _saveQueue = save.catchError((_) {});
     try {
@@ -1673,13 +1675,11 @@ class _ScrapeSourcesSettingsBodyState
     }
   }
 
-  Future<void> _editCatalogCredential(ScrapeSourceId source) async {
-    final saved = source == ScrapeSourceId.stashdb
-        ? await editStashDbKey(context, widget.database)
-        : await editFc2DbSession(context, widget.database);
+  Future<void> _editStashCredential() async {
+    final saved = await editStashDbKey(context, widget.database);
     if (saved && mounted) {
       setState(
-        () => _connectionStatuses[source] =
+        () => _connectionStatuses[ScrapeSourceId.stashdb] =
             _ScrapeSourceConnectionStatus.notTested,
       );
     }
@@ -1738,31 +1738,6 @@ class _ScrapeSourcesSettingsBodyState
                 (ScrapeSourceId.avbase, localizations.scrapeSourceAvBase),
               ],
               onChanged: (value) => unawaited(_select(aliasSource: value)),
-            ),
-            const SizedBox(height: 12),
-            Card(
-              margin: EdgeInsets.zero,
-              elevation: 0,
-              child: Column(
-                children: [
-                  ListTile(
-                    key: const Key('settings-stashdb-api-key'),
-                    leading: const Icon(Icons.key_outlined),
-                    title: Text(localizations.catalogStashKey),
-                    onTap: _isTestingConnections
-                        ? null
-                        : () => _editCatalogCredential(ScrapeSourceId.stashdb),
-                  ),
-                  ListTile(
-                    key: const Key('settings-fc2db-session'),
-                    leading: const Icon(Icons.key_outlined),
-                    title: Text(localizations.catalogFc2Session),
-                    onTap: _isTestingConnections
-                        ? null
-                        : () => _editCatalogCredential(ScrapeSourceId.fc2db),
-                  ),
-                ],
-              ),
             ),
           ],
         );
@@ -1909,10 +1884,6 @@ class _ScrapeSourcesSettingsBodyState
   ) {
     final localizations = AppLocalizations.of(context);
     final colorScheme = Theme.of(context).colorScheme;
-    final selected = settings.worksSources;
-    final unselected = ScrapeSourceRegistry.worksSources
-        .where((source) => !selected.contains(source))
-        .toList(growable: false);
 
     return _settingsCard(
       context,
@@ -1932,63 +1903,103 @@ class _ScrapeSourcesSettingsBodyState
             helpText: localizations.scrapeSourcePriorityHint,
           ),
           children: [
-            ReorderableListView.builder(
-              key: const PageStorageKey('scrape-works-source-order'),
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              buildDefaultDragHandles: false,
-              itemCount: selected.length,
-              onReorderItem: (oldIndex, newIndex) {
-                final reordered = [...selected];
-                final source = reordered.removeAt(oldIndex);
-                reordered.insert(newIndex, source);
-                unawaited(_select(worksSources: reordered));
-              },
-              itemBuilder: (context, index) {
-                final source = selected[index];
-                return CheckboxListTile(
-                  key: ValueKey('scrape-works-source-selected-${source.name}'),
-                  minTileHeight: tokens.controlHeight,
-                  value: true,
-                  controlAffinity: ListTileControlAffinity.leading,
-                  title: Row(
-                    children: [
-                      Expanded(
-                        child: Text(_sourceLabel(localizations, source)),
-                      ),
-                      Text('#${index + 1}'),
-                    ],
-                  ),
-                  secondary: ReorderableDragStartListener(
-                    index: index,
-                    child: const Icon(Icons.drag_handle),
-                  ),
-                  onChanged: selected.length == 1
-                      ? null
-                      : (_) => unawaited(
-                          _select(
-                            worksSources: selected
-                                .where((item) => item != source)
-                                .toList(growable: false),
-                          ),
-                        ),
-                );
-              },
-            ),
-            for (final source in unselected)
-              CheckboxListTile(
-                key: ValueKey('scrape-works-source-available-${source.name}'),
-                minTileHeight: tokens.controlHeight,
-                value: false,
-                controlAffinity: ListTileControlAffinity.leading,
-                title: Text(_sourceLabel(localizations, source)),
-                onChanged: (_) =>
-                    unawaited(_select(worksSources: [...selected, source])),
-              ),
+            for (final group in ScrapeWorksGroup.values)
+              ..._worksGroup(context, settings, tokens, group),
           ],
         ),
       ),
     );
+  }
+
+  List<Widget> _worksGroup(
+    BuildContext context,
+    ScrapeSourceSettings settings,
+    AppLayoutTokens tokens,
+    ScrapeWorksGroup group,
+  ) {
+    final l10n = AppLocalizations.of(context);
+    final selected = settings.worksSources
+        .where(group.sources.contains)
+        .toList();
+    final title = switch (group) {
+      ScrapeWorksGroup.japanese => l10n.catalogJapaneseSources,
+      ScrapeWorksGroup.fc2 => l10n.attrFc2,
+      ScrapeWorksGroup.western => l10n.attrWestern,
+    };
+
+    void save(List<ScrapeSourceId> sources) {
+      unawaited(
+        _select(
+          worksSources: [
+            for (final item in ScrapeWorksGroup.values)
+              ...item == group
+                  ? sources
+                  : settings.worksSources.where(item.sources.contains),
+          ],
+        ),
+      );
+    }
+
+    Widget label(ScrapeSourceId source) => Row(
+      children: [
+        Expanded(child: Text(_sourceLabel(l10n, source))),
+        if (source == ScrapeSourceId.stashdb)
+          IconButton(
+            key: const Key('settings-stashdb-api-key'),
+            tooltip: l10n.catalogStashKey,
+            icon: const Icon(Icons.key_outlined),
+            onPressed: _isTestingConnections ? null : _editStashCredential,
+          ),
+      ],
+    );
+    return [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Text(title, style: Theme.of(context).textTheme.titleSmall),
+        ),
+      ),
+      ReorderableListView.builder(
+        key: PageStorageKey('scrape-works-source-order-${group.name}'),
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        buildDefaultDragHandles: false,
+        itemCount: selected.length,
+        onReorderItem: (oldIndex, newIndex) {
+          final reordered = [...selected];
+          reordered.insert(newIndex, reordered.removeAt(oldIndex));
+          save(reordered);
+        },
+        itemBuilder: (context, index) {
+          final source = selected[index];
+          return CheckboxListTile(
+            key: ValueKey('scrape-works-source-selected-${source.name}'),
+            minTileHeight: tokens.controlHeight,
+            value: true,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: label(source),
+            secondary: ReorderableDragStartListener(
+              index: index,
+              child: const Icon(Icons.drag_handle),
+            ),
+            onChanged: (_) =>
+                save(selected.where((item) => item != source).toList()),
+          );
+        },
+      ),
+      for (final source in group.sources.where(
+        (source) => !selected.contains(source),
+      ))
+        CheckboxListTile(
+          key: ValueKey('scrape-works-source-available-${source.name}'),
+          minTileHeight: tokens.controlHeight,
+          value: false,
+          controlAffinity: ListTileControlAffinity.leading,
+          title: label(source),
+          onChanged: (_) => save([...selected, source]),
+        ),
+    ];
   }
 
   Widget _sourceSelector<T>({

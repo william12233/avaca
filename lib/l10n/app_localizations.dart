@@ -2774,35 +2774,11 @@ abstract class AppLocalizations {
   /// **'儲存'**
   String get catalogSave;
 
-  /// No description provided for @catalogFc2Session.
-  ///
-  /// In zh_TW, this message translates to:
-  /// **'FC2DB 工作階段'**
-  String get catalogFc2Session;
-
-  /// No description provided for @catalogFc2SessionHelp.
-  ///
-  /// In zh_TW, this message translates to:
-  /// **'請在瀏覽器完成 FC2DB 的年齡確認，再貼上該站的 Cookie。'**
-  String get catalogFc2SessionHelp;
-
-  /// No description provided for @catalogOpenFc2Db.
-  ///
-  /// In zh_TW, this message translates to:
-  /// **'在瀏覽器開啟 FC2DB'**
-  String get catalogOpenFc2Db;
-
   /// No description provided for @catalogFc2AgeRequired.
   ///
   /// In zh_TW, this message translates to:
   /// **'FC2DB 要求完成年齡確認。'**
   String get catalogFc2AgeRequired;
-
-  /// No description provided for @catalogInvalidCookie.
-  ///
-  /// In zh_TW, this message translates to:
-  /// **'請確認貼上的是 FC2DB 的 Cookie。'**
-  String get catalogInvalidCookie;
 
   /// No description provided for @catalogStashCheckKey.
   ///
@@ -2816,12 +2792,6 @@ abstract class AppLocalizations {
   /// **'請在下方完成網站驗證，再回到 AVACA 繼續。'**
   String get webVerificationInstructions;
 
-  /// No description provided for @webVerificationExternalInstructions.
-  ///
-  /// In zh_TW, this message translates to:
-  /// **'請在瀏覽器完成網站驗證，再貼上該站的 Cookie。'**
-  String get webVerificationExternalInstructions;
-
   /// No description provided for @webVerificationContinue.
   ///
   /// In zh_TW, this message translates to:
@@ -2834,11 +2804,29 @@ abstract class AppLocalizations {
   /// **'網站尚未接受這個工作階段。請完成驗證後重試。'**
   String get webVerificationIncomplete;
 
-  /// No description provided for @webVerificationOpenBrowser.
+  /// No description provided for @catalogJapaneseSources.
   ///
   /// In zh_TW, this message translates to:
-  /// **'在瀏覽器開啟'**
-  String get webVerificationOpenBrowser;
+  /// **'日系'**
+  String get catalogJapaneseSources;
+
+  /// No description provided for @catalogNoEnabledSources.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'這張女優卡沒有適用的已啟用作品來源。'**
+  String get catalogNoEnabledSources;
+
+  /// No description provided for @webVerificationUnavailable.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'此裝置無法開啟內建瀏覽器，請返回刮削流程。'**
+  String get webVerificationUnavailable;
+
+  /// No description provided for @catalogSkipSource.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'略過'**
+  String get catalogSkipSource;
 }
 
 class _AppLocalizationsDelegate

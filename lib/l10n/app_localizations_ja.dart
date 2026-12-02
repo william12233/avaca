@@ -1437,20 +1437,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get catalogSave => '保存';
 
   @override
-  String get catalogFc2Session => 'FC2DB セッション';
-
-  @override
-  String get catalogFc2SessionHelp =>
-      'ブラウザーで FC2DB の年齢確認を済ませ、サイトの Cookie を貼り付けてください。';
-
-  @override
-  String get catalogOpenFc2Db => 'ブラウザーで FC2DB を開く';
-
-  @override
   String get catalogFc2AgeRequired => 'FC2DB で年齢確認が必要です。';
-
-  @override
-  String get catalogInvalidCookie => 'FC2DB の Cookie を貼り付けてください。';
 
   @override
   String get catalogStashCheckKey => 'API キーを確認';
@@ -1459,17 +1446,22 @@ class AppLocalizationsJa extends AppLocalizations {
   String get webVerificationInstructions => 'サイトの認証を完了してから、AVACA で続行してください。';
 
   @override
-  String get webVerificationExternalInstructions =>
-      'ブラウザーで認証を完了し、サイトの Cookie ヘッダーを貼り付けてください。';
-
-  @override
   String get webVerificationContinue => '認証後に続行';
 
   @override
   String get webVerificationIncomplete => 'サイトでセッションが確認できません。認証を完了して再試行してください。';
 
   @override
-  String get webVerificationOpenBrowser => 'ブラウザーで開く';
+  String get catalogJapaneseSources => '日本';
+
+  @override
+  String get catalogNoEnabledSources => 'この女優カードに利用できる取得元が有効になっていません。';
+
+  @override
+  String get webVerificationUnavailable => '内蔵ブラウザーを開けません。取得画面に戻ってください。';
+
+  @override
+  String get catalogSkipSource => 'スキップ';
 }
 
 /// The translations for Japanese, as used in Japan (`ja_JP`).
@@ -2905,20 +2897,7 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get catalogSave => '保存';
 
   @override
-  String get catalogFc2Session => 'FC2DB セッション';
-
-  @override
-  String get catalogFc2SessionHelp =>
-      'ブラウザーで FC2DB の年齢確認を済ませ、サイトの Cookie を貼り付けてください。';
-
-  @override
-  String get catalogOpenFc2Db => 'ブラウザーで FC2DB を開く';
-
-  @override
   String get catalogFc2AgeRequired => 'FC2DB で年齢確認が必要です。';
-
-  @override
-  String get catalogInvalidCookie => 'FC2DB の Cookie を貼り付けてください。';
 
   @override
   String get catalogStashCheckKey => 'API キーを確認';
@@ -2927,15 +2906,20 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get webVerificationInstructions => 'サイトの認証を完了してから、AVACA で続行してください。';
 
   @override
-  String get webVerificationExternalInstructions =>
-      'ブラウザーで認証を完了し、サイトの Cookie ヘッダーを貼り付けてください。';
-
-  @override
   String get webVerificationContinue => '認証後に続行';
 
   @override
   String get webVerificationIncomplete => 'サイトでセッションが確認できません。認証を完了して再試行してください。';
 
   @override
-  String get webVerificationOpenBrowser => 'ブラウザーで開く';
+  String get catalogJapaneseSources => '日本';
+
+  @override
+  String get catalogNoEnabledSources => 'この女優カードに利用できる取得元が有効になっていません。';
+
+  @override
+  String get webVerificationUnavailable => '内蔵ブラウザーを開けません。取得画面に戻ってください。';
+
+  @override
+  String get catalogSkipSource => 'スキップ';
 }

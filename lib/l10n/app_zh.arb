@@ -499,15 +499,13 @@
   "catalogConfirmImport": "确认导入",
   "catalogRetrySources": "重试来源",
   "catalogSave": "保存",
-  "catalogFc2Session": "FC2DB 会话",
-  "catalogFc2SessionHelp": "请在浏览器完成 FC2DB 的年龄确认，再粘贴该站的 Cookie。",
-  "catalogOpenFc2Db": "在浏览器打开 FC2DB",
   "catalogFc2AgeRequired": "FC2DB 要求完成年龄确认。",
-  "catalogInvalidCookie": "请确认粘贴的是 FC2DB 的 Cookie。",
   "catalogStashCheckKey": "检查 API Key",
   "webVerificationInstructions": "请在下方完成网站验证，再回到 AVACA 继续。",
-  "webVerificationExternalInstructions": "请在浏览器完成网站验证，再粘贴该站的 Cookie。",
   "webVerificationContinue": "验证后继续",
   "webVerificationIncomplete": "网站尚未接受此会话。请完成验证后重试。",
-  "webVerificationOpenBrowser": "在浏览器打开"
+  "catalogJapaneseSources": "日系",
+  "catalogNoEnabledSources": "这张女优卡没有适用的已启用作品来源。",
+  "webVerificationUnavailable": "此设备无法打开内置浏览器，请返回刮削流程。",
+  "catalogSkipSource": "略過"
 }

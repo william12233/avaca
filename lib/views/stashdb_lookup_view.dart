@@ -7,7 +7,6 @@ import '../models/catalog_identity.dart';
 import '../models/scrape_source_settings.dart';
 import '../services/catalog/confirmed_catalog_source.dart';
 import '../services/catalog/stashdb_source.dart';
-import '../services/scrape_job_coordinator.dart';
 import 'catalog_card_picker.dart';
 
 Future<bool> editStashDbKey(BuildContext context, AppDatabase db) async {
@@ -38,15 +37,11 @@ class StashDbLookupView extends StatefulWidget {
   const StashDbLookupView({
     super.key,
     required this.db,
-    required this.coordinator,
-    required this.actressId,
     required this.name,
     required this.aliases,
   });
 
   final AppDatabase db;
-  final ScrapeJobCoordinator coordinator;
-  final int actressId;
   final String name;
   final List<String> aliases;
 
@@ -56,7 +51,6 @@ class StashDbLookupView extends StatefulWidget {
 
 class _StashDbLookupViewState extends State<StashDbLookupView> {
   late final _name = TextEditingController(text: widget.name);
-  late final _saved = widget.db.getCatalogPerformers(widget.actressId);
   List<CatalogPerformer>? _results;
   bool _busy = false;
   String? _notice;
@@ -137,19 +131,7 @@ class _StashDbLookupViewState extends State<StashDbLookupView> {
         ),
       );
       if (confirmed != true || !mounted) return;
-      await widget.db.confirmCatalogPerformers(
-        actressId: widget.actressId,
-        actressName: widget.name,
-        performers: [person],
-      );
-      final job = await widget.coordinator.enqueueCatalog(
-        actressId: widget.actressId,
-        actressName: widget.name,
-        performers: [person],
-      );
-      if (mounted) {
-        await Navigator.pushReplacementNamed(context, '/scrape-job/${job.id}');
-      }
+      Navigator.pop(context, person);
     } on Object {
       if (mounted) AppSnackBar.showError(context, l10n.catalogBindingFailed);
     } finally {
@@ -164,6 +146,10 @@ class _StashDbLookupViewState extends State<StashDbLookupView> {
       appBar: AppBar(
         title: Text(l10n.catalogStashSearch),
         actions: [
+          TextButton(
+            onPressed: _busy ? null : () => Navigator.pop(context),
+            child: Text(l10n.catalogSkipSource),
+          ),
           IconButton(
             tooltip: l10n.catalogStashKey,
             onPressed: _busy ? null : () => editStashDbKey(context, widget.db),
@@ -174,75 +160,61 @@ class _StashDbLookupViewState extends State<StashDbLookupView> {
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 640),
-          child: FutureBuilder<List<CatalogPerformer>>(
-            future: _saved,
-            builder: (context, snapshot) {
-              final stored = snapshot.data
-                  ?.where((person) => person.source == ScrapeSourceId.stashdb)
-                  .firstOrNull;
-              final candidates = _results ?? [?stored];
-              return ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  TextField(
-                    key: const Key('stashdb-performer-search'),
-                    controller: _name,
-                    enabled: !_busy,
-                    textInputAction: TextInputAction.search,
-                    onSubmitted: (_) => _search(),
-                    decoration: InputDecoration(
-                      labelText: l10n.searchNameHint,
-                      suffixIcon: IconButton(
-                        tooltip: l10n.search,
-                        onPressed: _busy ? null : () => _search(),
-                        icon: const Icon(Icons.search),
-                      ),
-                    ),
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              TextField(
+                key: const Key('stashdb-performer-search'),
+                controller: _name,
+                enabled: !_busy,
+                textInputAction: TextInputAction.search,
+                onSubmitted: (_) => _search(),
+                decoration: InputDecoration(
+                  labelText: l10n.searchNameHint,
+                  suffixIcon: IconButton(
+                    tooltip: l10n.search,
+                    onPressed: _busy ? null : () => _search(),
+                    icon: const Icon(Icons.search),
                   ),
-                  if (widget.aliases.isNotEmpty)
-                    Wrap(
-                      spacing: 8,
-                      children: [
-                        for (final alias in widget.aliases)
-                          ActionChip(
-                            label: Text(alias),
-                            onPressed: _busy
-                                ? null
-                                : () => _search(alias: alias),
-                          ),
-                      ],
-                    ),
-                  if (_busy) const LinearProgressIndicator(),
-                  if (_notice case final String notice)
-                    ListTile(
-                      leading: const Icon(Icons.info_outline),
-                      title: Text(notice),
-                    ),
-                  if (_results?.isEmpty == true)
-                    ListTile(title: Text(l10n.dataNotFound)),
-                  for (final person in candidates)
-                    ListTile(
-                      key: ValueKey('stashdb-${person.id}'),
-                      leading: const Icon(Icons.person_outline),
-                      title: Text(person.name),
-                      subtitle:
-                          [
-                            person.description,
-                            ...person.aliases,
-                          ].whereType<String>().isEmpty
-                          ? null
-                          : Text(
-                              [
-                                ?person.description,
-                                ...person.aliases,
-                              ].join(' · '),
-                            ),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: _busy ? null : () => _confirm(person),
-                    ),
-                ],
-              );
-            },
+                ),
+              ),
+              if (widget.aliases.isNotEmpty)
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final alias in widget.aliases)
+                      ActionChip(
+                        label: Text(alias),
+                        onPressed: _busy ? null : () => _search(alias: alias),
+                      ),
+                  ],
+                ),
+              if (_busy) const LinearProgressIndicator(),
+              if (_notice case final String notice)
+                ListTile(
+                  leading: const Icon(Icons.info_outline),
+                  title: Text(notice),
+                ),
+              if (_results?.isEmpty == true)
+                ListTile(title: Text(l10n.dataNotFound)),
+              for (final person in _results ?? const <CatalogPerformer>[])
+                ListTile(
+                  key: ValueKey('stashdb-${person.id}'),
+                  leading: const Icon(Icons.person_outline),
+                  title: Text(person.name),
+                  subtitle:
+                      [
+                        person.description,
+                        ...person.aliases,
+                      ].whereType<String>().isEmpty
+                      ? null
+                      : Text(
+                          [?person.description, ...person.aliases].join(' · '),
+                        ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: _busy ? null : () => _confirm(person),
+                ),
+            ],
           ),
         ),
       ),

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../l10n/app_localizations.dart';
 import '../services/website_verification.dart';
@@ -39,10 +38,9 @@ class _WebsiteVerificationDialog extends StatefulWidget {
 class _WebsiteVerificationDialogState
     extends State<_WebsiteVerificationDialog> {
   InAppWebViewController? _controller;
-  late bool _embedded = widget.embedded;
   bool _checking = false;
   bool _failed = false;
-  String _cookie = '';
+  bool _loaded = false;
 
   WebsiteVerification get request => widget.verification;
 
@@ -52,14 +50,7 @@ class _WebsiteVerificationDialogState
       _failed = false;
     });
     try {
-      final session = _embedded
-          ? await _readBrowserSession()
-          : WebsiteSession(
-              cookieHeader: _cookie.trim().replaceFirst(
-                RegExp(r'^cookie:\s*', caseSensitive: false),
-                '',
-              ),
-            );
+      final session = await _readBrowserSession();
       final verified = session != null && session.usable
           ? await request.testSession(session)
           : null;
@@ -99,17 +90,6 @@ class _WebsiteVerificationDialogState
     );
   }
 
-  Future<void> _openInBrowser() async {
-    try {
-      if (await launchUrl(request.uri, mode: LaunchMode.externalApplication)) {
-        return;
-      }
-    } on Exception {
-      // Keep the dialog available if the operating system cannot open the page.
-    }
-    if (mounted) setState(() => _failed = true);
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -122,40 +102,14 @@ class _WebsiteVerificationDialogState
           )
         : null;
 
-    if (!_embedded) {
+    if (!widget.embedded) {
       return AlertDialog(
         title: Text(title),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(l10n.webVerificationExternalInstructions),
-              TextButton.icon(
-                onPressed: _checking ? null : _openInBrowser,
-                icon: const Icon(Icons.open_in_new),
-                label: Text(l10n.webVerificationOpenBrowser),
-              ),
-              TextField(
-                decoration: const InputDecoration(labelText: 'Cookie'),
-                obscureText: true,
-                autocorrect: false,
-                enableSuggestions: false,
-                enabled: !_checking,
-                onChanged: (value) => _cookie = value,
-              ),
-              ?failure,
-            ],
-          ),
-        ),
+        content: Text(l10n.webVerificationUnavailable),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
             child: Text(l10n.cancel),
-          ),
-          FilledButton(
-            onPressed: _checking ? null : _continue,
-            child: Text(l10n.webVerificationContinue),
           ),
         ],
       );
@@ -168,16 +122,6 @@ class _WebsiteVerificationDialogState
             ListTile(
               title: Text(title),
               subtitle: Text(l10n.webVerificationInstructions),
-              trailing: IconButton(
-                tooltip: l10n.webVerificationOpenBrowser,
-                onPressed: _checking
-                    ? null
-                    : () => setState(() {
-                        _embedded = false;
-                        _failed = false;
-                      }),
-                icon: const Icon(Icons.open_in_new),
-              ),
             ),
             if (_checking) const LinearProgressIndicator(),
             Expanded(
@@ -192,6 +136,12 @@ class _WebsiteVerificationDialogState
                 ),
                 onWebViewCreated: (controller) {
                   setState(() => _controller = controller);
+                },
+                onLoadStart: (_, _) {
+                  if (mounted) setState(() => _loaded = false);
+                },
+                onLoadStop: (_, _) {
+                  if (mounted) setState(() => _loaded = true);
                 },
                 shouldOverrideUrlLoading: (_, navigation) async {
                   final uri = navigation.request.url;
@@ -218,7 +168,7 @@ class _WebsiteVerificationDialogState
                   ),
                   const SizedBox(width: 8),
                   FilledButton(
-                    onPressed: _checking || _controller == null
+                    onPressed: _checking || !_loaded || _controller == null
                         ? null
                         : _continue,
                     child: Text(l10n.webVerificationContinue),
