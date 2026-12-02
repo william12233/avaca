@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.6.3 - 2026-12-02
+
+- Added FC2 product lookup and performer catalogs from FC2DB and FC2CMADB.
+- Added StashDB performer and work scraping, source connection checks, and an
+  unidentified FC2 collection with backup support.
+- Added website verification prompts and locally saved verified sessions.
+
 ## 1.6.2 - 2026-11-25
 
 - Expanded Frosted Glass to cards, search fields, controls, menus, dialogs,

@@ -339,6 +339,8 @@ class AppDatabase {
   final ManagedImageCanonicalPathResolver? _managedImageCanonicalPathResolver;
   Database? _database;
   bool _initialized = false;
+  bool _pathsInitialized = false;
+  Future<void>? _initializing;
   Future<void> _managedImageLifecycleTail = Future.value();
   static final Object _managedImageLifecycleZoneKey = Object();
 
@@ -367,21 +369,28 @@ class AppDatabase {
   }
 
   // 初始化資料庫路徑、圖片資料夾與 SQLite 連線。
-  Future<void> init() async {
+  Future<void> init() {
     if (_initialized) {
-      return;
+      return Future<void>.value();
     }
+    return _initializing ??= _open().whenComplete(() {
+      _initializing = null;
+    });
+  }
 
+  Future<void> _open() async {
     if (_databaseFactoryOverride == null) {
       PlatformAdapter.configureSqliteFactory();
     }
 
-    baseDir =
-        _baseDirOverride ??
-        await PlatformAdapter.resolveAppBaseDir(appName: appName);
-
-    imgDir = path.join(baseDir, 'images');
-    dbPath = path.join(baseDir, databaseFileName);
+    if (!_pathsInitialized) {
+      baseDir =
+          _baseDirOverride ??
+          await PlatformAdapter.resolveAppBaseDir(appName: appName);
+      imgDir = path.join(baseDir, 'images');
+      dbPath = path.join(baseDir, databaseFileName);
+      _pathsInitialized = true;
+    }
 
     await Directory(imgDir).create(recursive: true);
 
@@ -461,6 +470,7 @@ class AppDatabase {
 
   // 關閉資料庫連線並重置初始化狀態。
   Future<void> close() async {
+    await _initializing;
     final db = _database;
 
     if (db != null) {
