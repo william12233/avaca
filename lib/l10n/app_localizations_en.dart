@@ -150,7 +150,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settings => 'Settings';
 
   @override
-  String get themeAndColors => 'Theme & Colors';
+  String get themeAndAppearance => 'Theme & Appearance';
 
   @override
   String get interfaceSettings => 'Interface';
@@ -170,7 +170,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get applySettings => 'Apply Settings';
 
   @override
-  String get themeMode => 'Theme Mode';
+  String get appearance => 'Appearance';
+
+  @override
+  String get appearanceLockedForGlass =>
+      'Frosted Glass uses a fixed dark appearance.';
 
   @override
   String get followSystem => 'Follow System';
@@ -182,13 +186,40 @@ class AppLocalizationsEn extends AppLocalizations {
   String get darkTheme => 'Dark';
 
   @override
-  String get customTheme => 'Custom Theme';
+  String get customTheme => 'Custom Palette';
+
+  @override
+  String get visualTheme => 'Theme';
+
+  @override
+  String get visualThemeStandard => 'Default';
+
+  @override
+  String get visualThemeFrostedGlass => 'Frosted Glass';
+
+  @override
+  String get motionEffects => 'Motion Effects';
+
+  @override
+  String get motionEffectsSystemReduced =>
+      'Your system is set to reduce motion';
+
+  @override
+  String get motionPreviewPlaying =>
+      'Motion preview: smooth transition from collection to details';
+
+  @override
+  String get motionPreviewStill =>
+      'Still preview: collection and details side by side';
+
+  @override
+  String get appearanceSaveFailed => 'Could not save appearance settings';
 
   @override
   String get pureBlackAmoled => 'Pure Black AMOLED';
 
   @override
-  String get pureBlackOnlyDark => 'Only works with dark theme';
+  String get pureBlackOnlyDark => 'Only works in dark mode';
 
   @override
   String get colorSurface => 'Background';
@@ -512,6 +543,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noWorks => 'No works yet';
 
   @override
+  String get randomWork => 'Random Work';
+
+  @override
   String durationMinutes(int minutes) {
     return '$minutes min';
   }
@@ -729,8 +763,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get dataTransferImportSuccess =>
-      'Import complete. The data is ready to use.';
+  String get dataTransferImportSuccess => 'Import complete';
 
   @override
   String get dataTransferDuplicateTitle => 'Duplicate actor found';
@@ -887,8 +920,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get downloadingUpdate => 'Downloading update…';
 
   @override
+  String get updateProgressIndicator => 'Download progress';
+
+  @override
   String updateDownloadProgress(Object percent, Object received, Object total) {
-    return 'Downloading update: $percent% ($received / $total)';
+    return '$percent% ($received / $total)';
   }
 
   @override
@@ -921,6 +957,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get updateCheckFailed =>
       'Could not check for updates. Try again later.';
+
+  @override
+  String get updateFailed => 'Update failed';
 
   @override
   String get updateDownloadFailed =>
@@ -1219,7 +1258,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get scrapeJobsDeleteFailed => 'Could not delete scrape-job records.';
+  String get scrapeJobsDeleteFailed => 'Could not delete scrape-job records';
+
+  @override
+  String get scrapeJobActionFailed =>
+      'Could not update the scrape job. Try again.';
 
   @override
   String get scrapeJobDetailTitle => 'Scrape job details';

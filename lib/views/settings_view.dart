@@ -11,12 +11,21 @@ import 'package:url_launcher/url_launcher.dart';
 import '../app/app_providers.dart';
 import '../components/aligned_app_bar_back_button.dart';
 import '../components/adaptive_page_layout.dart';
+import '../components/app_appearance_controls.dart';
+import '../components/app_glass_surface.dart';
+import '../components/app_glass_components.dart';
+import '../components/app_glass_menus.dart';
 import '../components/app_help_tooltip.dart';
+import '../components/app_scaffold.dart';
+import '../components/app_snackbar.dart';
 import '../components/javbus_verification_dialog.dart';
 import '../controllers/data_transfer_controller.dart';
 import '../controllers/prefix_route_file_transfer.dart';
 import '../controllers/settings_controller.dart';
 import '../controllers/software_update_controller.dart';
+import '../core/app_appearance.dart';
+import '../core/app_motion.dart';
+import '../core/config.dart';
 import '../core/database.dart';
 import '../core/layout.dart';
 import '../core/shapes.dart';
@@ -69,6 +78,30 @@ AppLayoutTokens _settingsTokensForContext(BuildContext context) {
     BoxConstraints.tightFor(width: MediaQuery.sizeOf(context).width),
   );
 }
+
+const _settingsPanelRadius = BorderRadius.all(
+  Radius.circular(AppShapeTokens.defaultCardRadius),
+);
+
+Widget _settingsCard(
+  BuildContext context, {
+  Key? key,
+  required Color color,
+  required Widget child,
+}) => AppGlassSurface(
+  color: color,
+  borderRadius: _settingsPanelRadius,
+  grouped: true,
+  child: Card(
+    key: key,
+    margin: EdgeInsets.zero,
+    elevation: 0,
+    clipBehavior: Clip.antiAlias,
+    color: AppSurfaces.of(context).clearForGlass(color),
+    shape: const RoundedRectangleBorder(borderRadius: _settingsPanelRadius),
+    child: child,
+  ),
+);
 
 Widget _settingsOptionTitle(
   BuildContext context, {
@@ -201,12 +234,13 @@ class _SettingsTapFeedbackState extends State<_SettingsTapFeedback> {
 
   @override
   Widget build(BuildContext context) {
-    final position = _position;
+    final enabled = AppMotion.enabledOf(context);
+    final position = enabled ? _position : null;
 
     return Listener(
-      onPointerDown: _show,
-      onPointerUp: _hide,
-      onPointerCancel: _hide,
+      onPointerDown: enabled ? _show : null,
+      onPointerUp: enabled ? _hide : null,
+      onPointerCancel: enabled ? _hide : null,
       child: Stack(
         clipBehavior: Clip.hardEdge,
         children: [
@@ -247,6 +281,7 @@ class SettingsView extends StatelessWidget {
     required this.db,
     required this.onThemeChanged,
     required this.onLocaleChanged,
+    this.settingsController,
     this.transferController,
     this.softwareUpdateController,
     this.prefixRouteFilePicker,
@@ -263,6 +298,7 @@ class SettingsView extends StatelessWidget {
   )
   onThemeChanged;
   final void Function(Locale? locale) onLocaleChanged;
+  final SettingsController? settingsController;
   final DataTransferController? transferController;
   final SoftwareUpdateController? softwareUpdateController;
   final PrefixRouteFilePicker? prefixRouteFilePicker;
@@ -274,6 +310,8 @@ class SettingsView extends StatelessWidget {
   Widget build(BuildContext context) {
     final overrides = [
       appDatabaseProvider.overrideWithValue(db),
+      if (settingsController != null)
+        settingsControllerProvider.overrideWithValue(settingsController!),
       if (transferController != null)
         dataTransferControllerProvider.overrideWithValue(transferController!),
       if (softwareUpdateController != null)
@@ -332,12 +370,7 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
   static final Uri _issuesUri = Uri.parse(
     'https://github.com/william12233/avaca/issues',
   );
-  static const AnimationStyle _expansionAnimationStyle = AnimationStyle(
-    duration: Duration(milliseconds: 180),
-    curve: Curves.easeOutCubic,
-    reverseCurve: Curves.easeInCubic,
-  );
-
+  bool _savingAppearancePreference = false;
   late final SettingsController controller;
   late final DataTransferController dataTransferController;
   late final SoftwareUpdateController updateController;
@@ -348,7 +381,7 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
     controller = ref.read(settingsControllerProvider);
     dataTransferController = ref.read(dataTransferControllerProvider);
     updateController = ref.read(softwareUpdateControllerProvider);
-    controller.loadFromPrefs();
+    if (!controller.preferencesLoaded) controller.loadFromPrefs();
     controller.loadCustomTheme();
     controller.addListener(_onControllerChanged);
   }
@@ -373,7 +406,8 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
   @override
   Widget build(BuildContext context) {
     return _SettingsInteractionTheme(
-      child: Scaffold(
+      child: AppScaffold(
+        scrollUnderGlassToolbar: true,
         appBar: AppBar(
           title: Text(AppLocalizations.of(context).settings),
           leading: _SettingsTapFeedback(
@@ -387,15 +421,17 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
         ),
         body: AdaptivePageLayout(
           padding: EdgeInsets.zero,
-          compactBuilder: (context, tokens) => _buildSettingsCategories(tokens),
-          expandedBuilder: (context, tokens) =>
-              _buildSettingsCategories(tokens),
+          compactBuilder: _buildSettingsCategories,
+          expandedBuilder: _buildSettingsCategories,
         ),
       ),
     );
   }
 
-  Widget _buildSettingsCategories(AppLayoutTokens tokens) {
+  Widget _buildSettingsCategories(
+    BuildContext context,
+    AppLayoutTokens tokens,
+  ) {
     return Center(
       child: ConstrainedBox(
         constraints: BoxConstraints(
@@ -404,17 +440,20 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
               : tokens.settingsShortContentMaxWidth,
         ),
         child: ListView(
-          padding: tokens.pagePadding,
+          padding: tokens.pagePadding.add(
+            EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
+          ),
           children: [
             _categoryCard(
               tokens: tokens,
               feedbackId: 'category-theme-colors',
               icon: Icons.palette_outlined,
-              title: AppLocalizations.of(context).themeAndColors,
+              title: AppLocalizations.of(context).themeAndAppearance,
               onTap: () => _openCategory(
                 titleBuilder: (context) =>
-                    AppLocalizations.of(context).themeAndColors,
-                bodyBuilder: _buildThemeAndColors,
+                    AppLocalizations.of(context).themeAndAppearance,
+                bodyBuilder: _buildThemeAndAppearance,
+                scrollUnderGlassToolbar: true,
               ),
             ),
             const SizedBox(height: 8),
@@ -482,12 +521,9 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
 
     return _SettingsTapFeedback(
       id: feedbackId,
-      child: Card(
-        margin: EdgeInsets.zero,
-        clipBehavior: Clip.antiAlias,
+      child: _settingsCard(
+        context,
         color: colorScheme.surfaceContainerHighest,
-        elevation: 0,
-        shape: _settingsCardShape(),
         child: ListTile(
           minTileHeight: tokens.controlHeight,
           leading: Icon(icon),
@@ -496,12 +532,6 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
         ),
       ),
     );
-  }
-
-  RoundedRectangleBorder _settingsCardShape({
-    double radius = _settingsCardRadius,
-  }) {
-    return RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius));
   }
 
   RoundedRectangleBorder _outlinedCardShape(
@@ -518,6 +548,7 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
     required String Function(BuildContext context) titleBuilder,
     required Widget Function(BuildContext context, AppLayoutTokens tokens)
     bodyBuilder,
+    bool scrollUnderGlassToolbar = false,
   }) {
     return Navigator.of(context).push<void>(
       MaterialPageRoute(
@@ -525,16 +556,106 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
           controller: controller,
           titleBuilder: titleBuilder,
           bodyBuilder: bodyBuilder,
+          scrollUnderGlassToolbar: scrollUnderGlassToolbar,
         ),
       ),
     );
   }
 
-  Widget _buildThemeAndColors(BuildContext context, AppLayoutTokens tokens) {
-    return ListView(
-      padding: EdgeInsets.zero,
-      children: [_themeModeSelector(context, tokens)],
+  Widget _buildThemeAndAppearance(
+    BuildContext context,
+    AppLayoutTokens tokens,
+  ) {
+    final l10n = AppLocalizations.of(context);
+    final appearance = controller.appearance;
+    final glass = appearance.visualTheme == AppVisualTheme.frostedGlass;
+    final standardPalette = AppThemeResolver.resolve(
+      options: AppThemeOptions(
+        mode: switch (controller.themeModeString) {
+          'light' => AppThemeMode.light,
+          'dark' => AppThemeMode.dark,
+          'custom' => AppThemeMode.custom,
+          _ => AppThemeMode.system,
+        },
+        oledBlack: controller.isPureBlack,
+        customPalette: controller.isCustomTheme
+            ? AppPalettes.custom(controller.customColors)
+            : null,
+      ),
+      systemBrightness: MediaQuery.platformBrightnessOf(context),
     );
+    return ListView(
+      padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
+      children: [
+        _settingsExpansionCard(
+          context: context,
+          tokens: tokens,
+          feedbackId: 'visual-theme',
+          title: l10n.visualTheme,
+          child: AppThemeChoices(
+            selected: appearance.visualTheme,
+            standardPalette: standardPalette,
+            tokens: tokens,
+            onChanged: (theme) => _saveAppearancePreference(
+              context,
+              () => controller.visualThemeChanged(theme),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        if (glass)
+          _settingsCard(
+            context,
+            color: Theme.of(context).colorScheme.surfaceContainerHighest,
+            child: ListTile(
+              key: const ValueKey('appearance-locked'),
+              enabled: false,
+              minTileHeight: tokens.controlHeight,
+              title: Text(l10n.appearance),
+              subtitle: Text(
+                l10n.appearanceLockedForGlass,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+              trailing: const Icon(Icons.lock_outline, size: 18),
+            ),
+          )
+        else
+          _themeModeSelector(context, tokens),
+        const SizedBox(height: 12),
+        AppMotionControl(
+          enabled: appearance.motionEnabled,
+          tokens: tokens,
+          onChanged: (enabled) => _saveAppearancePreference(
+            context,
+            () => controller.motionEnabledChanged(enabled),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _saveAppearancePreference(
+    BuildContext context,
+    Future<bool> Function() save,
+  ) async {
+    if (_savingAppearancePreference) return;
+    _savingAppearancePreference = true;
+    var saved = false;
+    try {
+      saved = await save();
+    } on Exception catch (error) {
+      debugPrint('Appearance preference save failed: $error');
+    } finally {
+      _savingAppearancePreference = false;
+    }
+    if (!saved && context.mounted) {
+      AppSnackBar.showError(
+        context,
+        AppLocalizations.of(context).appearanceSaveFailed,
+      );
+    }
   }
 
   Widget _buildInterfaceSettings(BuildContext context, AppLayoutTokens tokens) {
@@ -814,6 +935,7 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
 
     return showDialog<Map<String, String>>(
       context: context,
+      animationStyle: AppMotion.instantIfReduced(context),
       barrierDismissible: false,
       builder: (context) => JavBusVerificationDialog(challenge: challenge),
     );
@@ -884,12 +1006,9 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
     final hasHelp = helpText != null && helpText.isNotEmpty;
     return _SettingsTapFeedback(
       id: feedbackId,
-      child: Card(
-        margin: EdgeInsets.zero,
-        clipBehavior: Clip.antiAlias,
+      child: _settingsCard(
+        context,
         color: colorScheme.surfaceContainerHighest,
-        elevation: 0,
-        shape: _settingsCardShape(),
         child: ListTile(
           key: ValueKey(feedbackId),
           enabled: enabled,
@@ -910,38 +1029,45 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
     required AppLayoutTokens tokens,
     required BuildContext context,
     required String feedbackId,
-    required IconData icon,
+    IconData? icon,
     required String title,
     String? helpText,
     double? minTileHeight,
     required Widget child,
   }) {
     final colorScheme = Theme.of(context).colorScheme;
-    final shape = _settingsCardShape();
+    final color = colorScheme.surfaceContainerHighest;
+    final fill = AppSurfaces.of(context).clearForGlass(color);
+    const shape = RoundedRectangleBorder(borderRadius: _settingsPanelRadius);
     final hasHelp = helpText != null && helpText.isNotEmpty;
     final expansionTile = ExpansionTile(
       key: PageStorageKey(feedbackId),
       tilePadding: const EdgeInsets.symmetric(horizontal: 16),
       minTileHeight: minTileHeight ?? tokens.controlHeight,
       childrenPadding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-      backgroundColor: colorScheme.surfaceContainerHighest,
-      collapsedBackgroundColor: colorScheme.surfaceContainerHighest,
+      backgroundColor: fill,
+      collapsedBackgroundColor: fill,
       shape: shape,
       collapsedShape: shape,
       clipBehavior: Clip.antiAlias,
-      expansionAnimationStyle: _expansionAnimationStyle,
-      leading: Icon(icon),
+      expansionAnimationStyle: AppMotion.expansionOf(context),
+      leading: icon == null ? null : Icon(icon),
       title: _settingsTitle(context, title: title, helpText: helpText),
       children: [child],
     );
     return _SettingsTapFeedback(
       id: feedbackId,
-      child: hasHelp
-          ? ListTileTheme.merge(
-              horizontalTitleGap: AppHelpTitleRow.gap,
-              child: expansionTile,
-            )
-          : expansionTile,
+      child: AppGlassSurface(
+        color: color,
+        borderRadius: _settingsPanelRadius,
+        grouped: true,
+        child: hasHelp
+            ? ListTileTheme.merge(
+                horizontalTitleGap: AppHelpTitleRow.gap,
+                child: expansionTile,
+              )
+            : expansionTile,
+      ),
     );
   }
 
@@ -978,11 +1104,13 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
     DataTransferDuplicateResolution? selected;
     return showDialog<DataTransferDuplicateResolution>(
       context: context,
+      animationStyle: AppMotion.instantIfReduced(context),
       barrierDismissible: false,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) {
           final localizations = AppLocalizations.of(context);
-          return AlertDialog(
+          return appAlertDialog(
+            context,
             shape: _outlinedCardShape(context),
             title: Text(localizations.dataTransferDuplicateTitle),
             content: ConstrainedBox(
@@ -1051,7 +1179,7 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
     required Widget image,
   }) {
     final localizations = AppLocalizations.of(context);
-    return Card(
+    return AppCard(
       margin: const EdgeInsets.only(bottom: 8),
       elevation: 0,
       color: Theme.of(context).colorScheme.surfaceContainer,
@@ -1116,70 +1244,54 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
   }
 
   void _showDataTransferMessage(String message, {required bool isError}) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    if (isError) {
+      AppSnackBar.showError(context, message);
+    } else {
+      AppSnackBar.showSuccess(context, message);
+    }
   }
 
   Widget _themeModeSelector(BuildContext context, AppLayoutTokens tokens) {
     final current = controller.themeModeString;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final colorScheme = Theme.of(context).colorScheme;
-    final shape = _settingsCardShape();
-
-    return _SettingsTapFeedback(
-      id: 'theme-mode',
-      child: ExpansionTile(
-        key: const PageStorageKey('theme-mode'),
-        tilePadding: const EdgeInsets.symmetric(horizontal: 16),
-        minTileHeight: tokens.controlHeight,
-        childrenPadding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-        backgroundColor: colorScheme.surfaceContainerHighest,
-        collapsedBackgroundColor: colorScheme.surfaceContainerHighest,
-        shape: shape,
-        collapsedShape: shape,
-        clipBehavior: Clip.antiAlias,
-        expansionAnimationStyle: _expansionAnimationStyle,
-        title: _settingsTitle(
-          context,
-          title: AppLocalizations.of(context).themeMode,
+    return _settingsExpansionCard(
+      context: context,
+      tokens: tokens,
+      feedbackId: 'theme-mode',
+      title: AppLocalizations.of(context).appearance,
+      child: RadioGroup<String>(
+        groupValue: current,
+        onChanged: (selected) async {
+          if (selected != null) {
+            await controller.themeModeChanged(selected);
+          }
+        },
+        child: Column(
+          children: [
+            _themeModeRadioOption(context, tokens, 'system'),
+            _themeModeRadioOption(context, tokens, 'light'),
+            if (isDark && !controller.isCustomTheme)
+              _expandableThemeModeOption(
+                context,
+                tokens: tokens,
+                key: const PageStorageKey('theme-option-dark'),
+                value: 'dark',
+                child: _pureBlackSwitch(context, tokens),
+              )
+            else
+              _themeModeRadioOption(context, tokens, 'dark'),
+            if (controller.isCustomTheme)
+              _expandableThemeModeOption(
+                context,
+                tokens: tokens,
+                key: const PageStorageKey('theme-option-custom'),
+                value: 'custom',
+                child: _customThemeEditor(context, tokens),
+              )
+            else
+              _themeModeRadioOption(context, tokens, 'custom'),
+          ],
         ),
-        children: [
-          RadioGroup<String>(
-            groupValue: current,
-            onChanged: (selected) async {
-              if (selected != null) {
-                await controller.themeModeChanged(selected);
-              }
-            },
-            child: Column(
-              children: [
-                _themeModeRadioOption(context, tokens, 'system'),
-                _themeModeRadioOption(context, tokens, 'light'),
-                if (isDark && !controller.isCustomTheme)
-                  _expandableThemeModeOption(
-                    context,
-                    tokens: tokens,
-                    key: const PageStorageKey('theme-option-dark'),
-                    value: 'dark',
-                    child: _pureBlackSwitch(context, tokens),
-                  )
-                else
-                  _themeModeRadioOption(context, tokens, 'dark'),
-                if (controller.isCustomTheme)
-                  _expandableThemeModeOption(
-                    context,
-                    tokens: tokens,
-                    key: const PageStorageKey('theme-option-custom'),
-                    value: 'custom',
-                    child: _customThemeEditor(context, tokens),
-                  )
-                else
-                  _themeModeRadioOption(context, tokens, 'custom'),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -1215,107 +1327,71 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
       collapsedBackgroundColor: Colors.transparent,
       shape: const Border(),
       collapsedShape: const Border(),
-      expansionAnimationStyle: _expansionAnimationStyle,
+      expansionAnimationStyle: AppMotion.expansionOf(context),
       children: [child],
     );
   }
 
   Widget _languageSelector(BuildContext context, AppLayoutTokens tokens) {
     final current = controller.localeString;
-    final colorScheme = Theme.of(context).colorScheme;
-    final shape = _settingsCardShape();
-
-    return _SettingsTapFeedback(
-      id: 'language',
-      child: ExpansionTile(
-        key: const PageStorageKey('language'),
-        tilePadding: const EdgeInsets.symmetric(horizontal: 16),
-        minTileHeight: tokens.controlHeight,
-        childrenPadding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-        backgroundColor: colorScheme.surfaceContainerHighest,
-        collapsedBackgroundColor: colorScheme.surfaceContainerHighest,
-        shape: shape,
-        collapsedShape: shape,
-        clipBehavior: Clip.antiAlias,
-        expansionAnimationStyle: _expansionAnimationStyle,
-        title: _settingsTitle(
-          context,
-          title: AppLocalizations.of(context).language,
+    return _settingsExpansionCard(
+      context: context,
+      tokens: tokens,
+      feedbackId: 'language',
+      title: AppLocalizations.of(context).language,
+      child: RadioGroup<String>(
+        groupValue: current,
+        onChanged: (selected) async {
+          if (selected != null) {
+            await controller.languageChanged(selected);
+          }
+        },
+        child: Column(
+          children: controller.getLocaleOptions().map((value) {
+            return RadioListTile<String>(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+              minTileHeight: tokens.controlHeight,
+              title: Text(_localeLabel(context, value)),
+              value: value,
+            );
+          }).toList(),
         ),
-        children: [
-          RadioGroup<String>(
-            groupValue: current,
-            onChanged: (selected) async {
-              if (selected != null) {
-                await controller.languageChanged(selected);
-              }
-            },
-            child: Column(
-              children: controller.getLocaleOptions().map((value) {
-                return RadioListTile<String>(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-                  minTileHeight: tokens.controlHeight,
-                  title: Text(_localeLabel(context, value)),
-                  value: value,
-                );
-              }).toList(),
-            ),
-          ),
-        ],
       ),
     );
   }
 
   Widget _worksPageSizeSelector(BuildContext context, AppLayoutTokens tokens) {
     final current = controller.worksPageSize;
-    final colorScheme = Theme.of(context).colorScheme;
-    final shape = _settingsCardShape();
-
-    return _SettingsTapFeedback(
-      id: 'works-page-size',
-      child: ExpansionTile(
-        key: const PageStorageKey('works-page-size'),
-        tilePadding: const EdgeInsets.symmetric(horizontal: 16),
-        minTileHeight: tokens.controlHeight,
-        childrenPadding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-        backgroundColor: colorScheme.surfaceContainerHighest,
-        collapsedBackgroundColor: colorScheme.surfaceContainerHighest,
-        shape: shape,
-        collapsedShape: shape,
-        clipBehavior: Clip.antiAlias,
-        expansionAnimationStyle: _expansionAnimationStyle,
-        title: _settingsTitle(
-          context,
-          title: AppLocalizations.of(context).worksPageSize,
-        ),
-        children: [
-          RadioGroup<WorksPageSize>(
-            groupValue: current,
-            onChanged: (selected) async {
-              if (selected != null) {
-                await controller.worksPageSizeChanged(selected);
-              }
-            },
-            child: Column(
-              children: [
-                RadioListTile<WorksPageSize>(
-                  key: const PageStorageKey('works-page-size-option-small'),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-                  minTileHeight: tokens.controlHeight,
-                  title: Text(AppLocalizations.of(context).worksPageSizeSmall),
-                  value: WorksPageSize.small,
-                ),
-                RadioListTile<WorksPageSize>(
-                  key: const PageStorageKey('works-page-size-option-large'),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-                  minTileHeight: tokens.controlHeight,
-                  title: Text(AppLocalizations.of(context).worksPageSizeLarge),
-                  value: WorksPageSize.large,
-                ),
-              ],
+    return _settingsExpansionCard(
+      context: context,
+      tokens: tokens,
+      feedbackId: 'works-page-size',
+      title: AppLocalizations.of(context).worksPageSize,
+      child: RadioGroup<WorksPageSize>(
+        groupValue: current,
+        onChanged: (selected) async {
+          if (selected != null) {
+            await controller.worksPageSizeChanged(selected);
+          }
+        },
+        child: Column(
+          children: [
+            RadioListTile<WorksPageSize>(
+              key: const PageStorageKey('works-page-size-option-small'),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+              minTileHeight: tokens.controlHeight,
+              title: Text(AppLocalizations.of(context).worksPageSizeSmall),
+              value: WorksPageSize.small,
             ),
-          ),
-        ],
+            RadioListTile<WorksPageSize>(
+              key: const PageStorageKey('works-page-size-option-large'),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+              minTileHeight: tokens.controlHeight,
+              title: Text(AppLocalizations.of(context).worksPageSizeLarge),
+              value: WorksPageSize.large,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1412,10 +1488,12 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
 
     await showDialog<void>(
       context: context,
+      animationStyle: AppMotion.instantIfReduced(context),
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => _SettingsTapFeedback(
           id: 'color-dialog',
-          child: AlertDialog(
+          child: appAlertDialog(
+            context,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(_settingsCardRadius),
               side: BorderSide(width: 1, color: temp),
@@ -1540,13 +1618,10 @@ class _ScrapeSourcesSettingsBodyState
         return;
       }
       setState(() => _settings = persisted);
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(AppLocalizations.of(context).scrapeSourceSaveFailed),
-          ),
-        );
+      AppSnackBar.showError(
+        context,
+        AppLocalizations.of(context).scrapeSourceSaveFailed,
+      );
     }
   }
 
@@ -1702,13 +1777,13 @@ class _ScrapeSourcesSettingsBodyState
     final localizations = AppLocalizations.of(context);
     final colorScheme = Theme.of(context).colorScheme;
 
-    return Card(
-      margin: EdgeInsets.zero,
-      elevation: 0,
-      clipBehavior: Clip.antiAlias,
+    return _settingsCard(
+      context,
+      color: colorScheme.surfaceContainer,
       child: ListTileTheme.merge(
         horizontalTitleGap: AppHelpTitleRow.gap,
         child: ExpansionTile(
+          expansionAnimationStyle: AppMotion.instantIfReduced(context),
           key: const PageStorageKey('scrape-source-connection-status'),
           minTileHeight: tokens.controlHeight,
           title: _settingsOptionTitle(
@@ -1716,8 +1791,6 @@ class _ScrapeSourcesSettingsBodyState
             title: localizations.scrapeSourceConnectionTitle,
             helpText: localizations.scrapeSourceConnectionSubtitle,
           ),
-          backgroundColor: colorScheme.surfaceContainer,
-          collapsedBackgroundColor: colorScheme.surfaceContainer,
           shape: const Border(),
           collapsedShape: const Border(),
           clipBehavior: Clip.antiAlias,
@@ -1841,17 +1914,15 @@ class _ScrapeSourcesSettingsBodyState
         .where((source) => !selected.contains(source))
         .toList(growable: false);
 
-    return Card(
-      margin: EdgeInsets.zero,
-      elevation: 0,
-      clipBehavior: Clip.antiAlias,
+    return _settingsCard(
+      context,
+      color: colorScheme.surfaceContainer,
       child: ListTileTheme.merge(
         horizontalTitleGap: AppHelpTitleRow.gap,
         child: ExpansionTile(
+          expansionAnimationStyle: AppMotion.instantIfReduced(context),
           key: const PageStorageKey('scrape-works-source'),
           minTileHeight: tokens.controlHeight,
-          backgroundColor: colorScheme.surfaceContainer,
-          collapsedBackgroundColor: colorScheme.surfaceContainer,
           shape: const Border(),
           collapsedShape: const Border(),
           clipBehavior: Clip.antiAlias,
@@ -1930,15 +2001,13 @@ class _ScrapeSourcesSettingsBodyState
   }) {
     final colorScheme = Theme.of(context).colorScheme;
 
-    return Card(
-      margin: EdgeInsets.zero,
-      elevation: 0,
-      clipBehavior: Clip.antiAlias,
+    return _settingsCard(
+      context,
+      color: colorScheme.surfaceContainer,
       child: ExpansionTile(
+        expansionAnimationStyle: AppMotion.instantIfReduced(context),
         key: key,
         minTileHeight: tokens.controlHeight,
-        backgroundColor: colorScheme.surfaceContainer,
-        collapsedBackgroundColor: colorScheme.surfaceContainer,
         shape: const Border(),
         collapsedShape: const Border(),
         clipBehavior: Clip.antiAlias,
@@ -2093,11 +2162,10 @@ class _ScrapePreferencesSettingsBodyState
         if (current == null) {
           return const Center(child: CircularProgressIndicator());
         }
-        return Card(
+        return _settingsCard(
+          context,
           key: const Key('settings-scrape-preferences'),
-          margin: EdgeInsets.zero,
-          elevation: 0,
-          clipBehavior: Clip.antiAlias,
+          color: Theme.of(context).colorScheme.surfaceContainer,
           child: Padding(
             key: const Key('scrape-preferences-padding'),
             padding: const EdgeInsets.fromLTRB(8, 7, 8, 8),
@@ -2106,7 +2174,7 @@ class _ScrapePreferencesSettingsBodyState
               children: [
                 SizedBox(
                   height: widget.tokens.controlHeight,
-                  child: DropdownButtonFormField<bool>(
+                  child: AppDropdownField<bool>(
                     key: const Key('scrape-existing-data-policy'),
                     initialValue: current.fillMissingOnly,
                     isExpanded: true,
@@ -2221,17 +2289,20 @@ class _SettingsCategoryPage extends StatelessWidget {
     required this.controller,
     required this.titleBuilder,
     required this.bodyBuilder,
+    this.scrollUnderGlassToolbar = false,
   });
 
   final SettingsController controller;
   final String Function(BuildContext context) titleBuilder;
   final Widget Function(BuildContext context, AppLayoutTokens tokens)
   bodyBuilder;
+  final bool scrollUnderGlassToolbar;
 
   @override
   Widget build(BuildContext context) {
     return _SettingsInteractionTheme(
-      child: Scaffold(
+      child: AppScaffold(
+        scrollUnderGlassToolbar: scrollUnderGlassToolbar,
         appBar: AppBar(
           title: Text(titleBuilder(context)),
           leading: _SettingsTapFeedback(

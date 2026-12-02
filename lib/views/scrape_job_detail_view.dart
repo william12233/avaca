@@ -4,7 +4,11 @@ import 'package:flutter/material.dart';
 
 import '../components/adaptive_page_layout.dart';
 import '../components/aligned_app_bar_back_button.dart';
+import '../components/app_glass_components.dart';
+import '../components/app_scaffold.dart';
+import '../components/app_snackbar.dart';
 import '../components/javbus_verification_dialog.dart';
+import '../core/app_motion.dart';
 import '../core/database.dart';
 import '../core/layout.dart';
 import '../l10n/app_localizations.dart';
@@ -129,6 +133,7 @@ class _ScrapeJobDetailViewState extends State<ScrapeJobDetailView> {
     if (!mounted) return Future.value(null);
     return showDialog<Map<String, String>>(
       context: context,
+      animationStyle: AppMotion.instantIfReduced(context),
       barrierDismissible: false,
       builder: (_) => JavBusVerificationDialog(challenge: challenge),
     );
@@ -136,7 +141,7 @@ class _ScrapeJobDetailViewState extends State<ScrapeJobDetailView> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return AppScaffold(
       appBar: AppBar(
         leading: const AlignedAppBarBackButton(),
         title: Text(AppLocalizations.of(context).scrapeJobDetailTitle),
@@ -176,7 +181,7 @@ class _ScrapeJobDetailViewState extends State<ScrapeJobDetailView> {
     return ListView(
       padding: EdgeInsets.only(bottom: tokens.sectionGap * 2),
       children: [
-        Card(
+        AppCard(
           margin: EdgeInsets.zero,
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -457,18 +462,19 @@ class _ScrapeJobDetailViewState extends State<ScrapeJobDetailView> {
     setState(() => _actionBusy = true);
     try {
       await action();
-    } on Object catch (error) {
+    } on Object {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(error.toString())));
+      AppSnackBar.showError(
+        context,
+        AppLocalizations.of(context).scrapeJobActionFailed,
+      );
     } finally {
       if (mounted) setState(() => _actionBusy = false);
     }
   }
 
   Widget _buildSection(BuildContext context, String title, Widget child) {
-    return Card(
+    return AppCard(
       margin: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.all(16),

@@ -149,7 +149,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settings => '設定';
 
   @override
-  String get themeAndColors => 'テーマと色';
+  String get themeAndAppearance => 'テーマと外観';
 
   @override
   String get interfaceSettings => 'インターフェース';
@@ -169,7 +169,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get applySettings => '設定を適用';
 
   @override
-  String get themeMode => 'テーマモード';
+  String get appearance => '外観';
+
+  @override
+  String get appearanceLockedForGlass => 'すりガラスは固定のダーク表示を使います。';
 
   @override
   String get followSystem => 'システム設定に従う';
@@ -181,13 +184,37 @@ class AppLocalizationsJa extends AppLocalizations {
   String get darkTheme => 'ダーク';
 
   @override
-  String get customTheme => 'カスタムテーマ';
+  String get customTheme => 'カスタム配色';
+
+  @override
+  String get visualTheme => 'テーマ';
+
+  @override
+  String get visualThemeStandard => '標準';
+
+  @override
+  String get visualThemeFrostedGlass => 'すりガラス';
+
+  @override
+  String get motionEffects => 'モーション効果';
+
+  @override
+  String get motionEffectsSystemReduced => 'システムで視差効果を減らす設定が有効です';
+
+  @override
+  String get motionPreviewPlaying => '動きのプレビュー：コレクションから詳細へ滑らかに切り替わる';
+
+  @override
+  String get motionPreviewStill => '静止プレビュー：コレクションと詳細を並べて表示';
+
+  @override
+  String get appearanceSaveFailed => '外観設定を保存できませんでした';
 
   @override
   String get pureBlackAmoled => 'ピュアブラック AMOLED';
 
   @override
-  String get pureBlackOnlyDark => 'ダークテーマでのみ有効です';
+  String get pureBlackOnlyDark => 'ダークモードでのみ有効';
 
   @override
   String get colorSurface => '背景';
@@ -508,6 +535,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get noWorks => '作品はまだありません';
 
   @override
+  String get randomWork => 'ランダムな作品';
+
+  @override
   String durationMinutes(int minutes) {
     return '$minutes分';
   }
@@ -718,7 +748,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get dataTransferImportSuccess => 'インポートが完了しました。データをすぐに使用できます。';
+  String get dataTransferImportSuccess => 'インポートが完了しました';
 
   @override
   String get dataTransferDuplicateTitle => '重複する女優が見つかりました';
@@ -866,8 +896,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get downloadingUpdate => '更新をダウンロード中…';
 
   @override
+  String get updateProgressIndicator => 'ダウンロードの進捗';
+
+  @override
   String updateDownloadProgress(Object percent, Object received, Object total) {
-    return '更新をダウンロード中: $percent% ($received / $total)';
+    return '$percent% ($received / $total)';
   }
 
   @override
@@ -898,6 +931,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get updateCheckFailed => '更新を確認できませんでした。後でもう一度お試しください。';
+
+  @override
+  String get updateFailed => '更新できませんでした';
 
   @override
   String get updateDownloadFailed => '更新のダウンロードに失敗しました。既存データは変更されていません。';
@@ -1186,7 +1222,10 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get scrapeJobsDeleteFailed => 'スクレイプジョブの記録を削除できませんでした。';
+  String get scrapeJobsDeleteFailed => 'スクレイプジョブの記録を削除できませんでした';
+
+  @override
+  String get scrapeJobActionFailed => 'スクレイプジョブを操作できませんでした。もう一度お試しください。';
 
   @override
   String get scrapeJobDetailTitle => 'スクレイプジョブ詳細';
@@ -1578,7 +1617,7 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get settings => '設定';
 
   @override
-  String get themeAndColors => 'テーマと色';
+  String get themeAndAppearance => 'テーマと外観';
 
   @override
   String get interfaceSettings => 'インターフェース';
@@ -1598,7 +1637,10 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get applySettings => '設定を適用';
 
   @override
-  String get themeMode => 'テーマモード';
+  String get appearance => '外観';
+
+  @override
+  String get appearanceLockedForGlass => 'すりガラスは固定のダーク表示を使います。';
 
   @override
   String get followSystem => 'システム設定に従う';
@@ -1610,13 +1652,37 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get darkTheme => 'ダーク';
 
   @override
-  String get customTheme => 'カスタムテーマ';
+  String get customTheme => 'カスタム配色';
+
+  @override
+  String get visualTheme => 'テーマ';
+
+  @override
+  String get visualThemeStandard => '標準';
+
+  @override
+  String get visualThemeFrostedGlass => 'すりガラス';
+
+  @override
+  String get motionEffects => 'モーション効果';
+
+  @override
+  String get motionEffectsSystemReduced => 'システムで視差効果を減らす設定が有効です';
+
+  @override
+  String get motionPreviewPlaying => '動きのプレビュー：コレクションから詳細へ滑らかに切り替わる';
+
+  @override
+  String get motionPreviewStill => '静止プレビュー：コレクションと詳細を並べて表示';
+
+  @override
+  String get appearanceSaveFailed => '外観設定を保存できませんでした';
 
   @override
   String get pureBlackAmoled => 'ピュアブラック AMOLED';
 
   @override
-  String get pureBlackOnlyDark => 'ダークテーマでのみ有効です';
+  String get pureBlackOnlyDark => 'ダークモードでのみ有効';
 
   @override
   String get colorSurface => '背景';
@@ -1937,6 +2003,9 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get noWorks => '作品はまだありません';
 
   @override
+  String get randomWork => 'ランダムな作品';
+
+  @override
   String durationMinutes(int minutes) {
     return '$minutes分';
   }
@@ -2147,7 +2216,7 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   }
 
   @override
-  String get dataTransferImportSuccess => 'インポートが完了しました。データをすぐに使用できます。';
+  String get dataTransferImportSuccess => 'インポートが完了しました';
 
   @override
   String get dataTransferDuplicateTitle => '重複する女優が見つかりました';
@@ -2295,8 +2364,11 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get downloadingUpdate => '更新をダウンロード中…';
 
   @override
+  String get updateProgressIndicator => 'ダウンロードの進捗';
+
+  @override
   String updateDownloadProgress(Object percent, Object received, Object total) {
-    return '更新をダウンロード中: $percent% ($received / $total)';
+    return '$percent% ($received / $total)';
   }
 
   @override
@@ -2327,6 +2399,9 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get updateCheckFailed => '更新を確認できませんでした。後でもう一度お試しください。';
+
+  @override
+  String get updateFailed => '更新できませんでした';
 
   @override
   String get updateDownloadFailed => '更新のダウンロードに失敗しました。既存データは変更されていません。';
@@ -2615,7 +2690,10 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   }
 
   @override
-  String get scrapeJobsDeleteFailed => 'スクレイプジョブの記録を削除できませんでした。';
+  String get scrapeJobsDeleteFailed => 'スクレイプジョブの記録を削除できませんでした';
+
+  @override
+  String get scrapeJobActionFailed => 'スクレイプジョブを操作できませんでした。もう一度お試しください。';
 
   @override
   String get scrapeJobDetailTitle => 'スクレイプジョブ詳細';

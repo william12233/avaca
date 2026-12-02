@@ -1,5 +1,48 @@
 # Changelog
 
+## 1.6.2 - 2026-11-25
+
+- Expanded Frosted Glass to cards, search fields, controls, menus, dialogs,
+  and other surfaces, with stronger blur and brighter edges.
+- Gave Frosted Glass a fixed dark appearance. The Appearance options are
+  disabled with an explanation while it is active, and the Default theme
+  restores your saved appearance settings.
+- Simplified software update dialogs. Download progress shows the percentage,
+  file sizes, and a progress bar under a single status heading.
+
+## 1.6.1 - 2026-11-25
+
+- Frosted Glass blurs content behind toolbars and settings panels while using
+  the active palette for the page background.
+- Settings → Theme & Appearance has separate expandable sections for theme
+  and appearance. Both theme previews show the same empty collection grid.
+- The Motion Effects switch plays a short transition preview when on and
+  shows before-and-after stills when off or when the system reduces motion.
+
+## 1.6.0 - 2026-11-25
+
+- Added selectable Default and Frosted Glass themes with side-by-side previews
+  in Settings → Appearance.
+- Renamed Custom Theme to Custom Palette and made both visual themes work with
+  the existing display modes and AMOLED black setting.
+- Added a Motion Effects switch and an interactive expand-and-collapse preview.
+  Interface transitions respect the system's reduced-motion setting.
+
+## 1.5.1 - 2026-11-25
+
+- Unified in-app feedback for saving, importing, deleting, and other actions
+  into compact, rounded messages at the bottom of the screen.
+- Made messages follow the selected theme and wrap on narrow screens. New
+  messages replace the current one and dismiss after three seconds.
+- Shortened result messages and localized errors for scrape-job actions.
+
+## 1.5.0 - 2026-11-22
+
+- Tap the AVACA title on the home screen to draw a random work from the entire
+  local collection and see its thumbnail, code, and title.
+- Removed the divider lines above and below the rating section in the home
+  filter and sort sheet.
+
 ## 1.4.8 - 2026-11-13
 
 - Replaced actress rating dropdowns with discrete horizontal sliders while

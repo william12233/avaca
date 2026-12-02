@@ -3,8 +3,11 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../components/aligned_app_bar_back_button.dart';
+import '../components/app_glass_components.dart';
+import '../components/app_scaffold.dart';
 import '../components/app_snackbar.dart';
 import '../components/adaptive_page_layout.dart';
+import '../core/app_motion.dart';
 import '../core/database.dart';
 import '../core/layout.dart';
 import '../l10n/app_localizations.dart';
@@ -45,7 +48,7 @@ class _WorkDetailViewState extends State<WorkDetailView> {
       future: workFuture,
       builder: (context, snapshot) {
         final work = snapshot.data;
-        return Scaffold(
+        return AppScaffold(
           appBar: AppBar(
             leading: Navigator.canPop(context)
                 ? const AlignedAppBarBackButton()
@@ -135,6 +138,7 @@ class _WorkDetailViewState extends State<WorkDetailView> {
   Future<void> _editWorkStorage(WorkStorageRecord initial) async {
     final updated = await showDialog<WorkStorageRecord>(
       context: context,
+      animationStyle: AppMotion.instantIfReduced(context),
       builder: (context) => _WorkStorageDialog(initial: initial),
     );
     if (updated == null || !mounted) {
@@ -244,7 +248,7 @@ class _WorkDetailViewState extends State<WorkDetailView> {
     final duration = work['duration_minutes'];
     final colorScheme = Theme.of(context).colorScheme;
 
-    return Card(
+    return AppCard(
       margin: EdgeInsets.zero,
       elevation: 0,
       color: colorScheme.surfaceContainerLow,
@@ -415,7 +419,8 @@ class _WorkStorageDialogState extends State<_WorkStorageDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return AlertDialog(
+    return appAlertDialog(
+      context,
       key: const Key('work-storage-dialog'),
       title: Text(l10n.workStorageTitle),
       content: SingleChildScrollView(

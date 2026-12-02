@@ -379,11 +379,11 @@ abstract class AppLocalizations {
   /// **'設定'**
   String get settings;
 
-  /// No description provided for @themeAndColors.
+  /// No description provided for @themeAndAppearance.
   ///
   /// In zh_TW, this message translates to:
-  /// **'主題與色彩'**
-  String get themeAndColors;
+  /// **'主題與外觀'**
+  String get themeAndAppearance;
 
   /// No description provided for @interfaceSettings.
   ///
@@ -415,11 +415,17 @@ abstract class AppLocalizations {
   /// **'套用設定'**
   String get applySettings;
 
-  /// No description provided for @themeMode.
+  /// No description provided for @appearance.
   ///
   /// In zh_TW, this message translates to:
-  /// **'主題模式'**
-  String get themeMode;
+  /// **'外觀'**
+  String get appearance;
+
+  /// No description provided for @appearanceLockedForGlass.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'霧面玻璃使用固定深色外觀。'**
+  String get appearanceLockedForGlass;
 
   /// No description provided for @followSystem.
   ///
@@ -442,8 +448,56 @@ abstract class AppLocalizations {
   /// No description provided for @customTheme.
   ///
   /// In zh_TW, this message translates to:
-  /// **'自訂主題'**
+  /// **'自訂配色'**
   String get customTheme;
+
+  /// No description provided for @visualTheme.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'主題'**
+  String get visualTheme;
+
+  /// No description provided for @visualThemeStandard.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'預設'**
+  String get visualThemeStandard;
+
+  /// No description provided for @visualThemeFrostedGlass.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'霧面玻璃'**
+  String get visualThemeFrostedGlass;
+
+  /// No description provided for @motionEffects.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'動態效果'**
+  String get motionEffects;
+
+  /// No description provided for @motionEffectsSystemReduced.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'系統已開啟減少動態效果'**
+  String get motionEffectsSystemReduced;
+
+  /// No description provided for @motionPreviewPlaying.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'動效示意：收藏列表平滑切換至詳情'**
+  String get motionPreviewPlaying;
+
+  /// No description provided for @motionPreviewStill.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'靜態示意：收藏列表和詳情的切換前後'**
+  String get motionPreviewStill;
+
+  /// No description provided for @appearanceSaveFailed.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'無法儲存外觀設定'**
+  String get appearanceSaveFailed;
 
   /// No description provided for @pureBlackAmoled.
   ///
@@ -454,7 +508,7 @@ abstract class AppLocalizations {
   /// No description provided for @pureBlackOnlyDark.
   ///
   /// In zh_TW, this message translates to:
-  /// **'僅深色主題有效'**
+  /// **'僅深色模式有效'**
   String get pureBlackOnlyDark;
 
   /// No description provided for @colorSurface.
@@ -562,7 +616,7 @@ abstract class AppLocalizations {
   /// No description provided for @detailSaved.
   ///
   /// In zh_TW, this message translates to:
-  /// **'詳細資料已儲存！'**
+  /// **'詳細資料已儲存'**
   String get detailSaved;
 
   /// No description provided for @saveFailedDuplicateName.
@@ -1075,6 +1129,12 @@ abstract class AppLocalizations {
   /// **'尚無作品'**
   String get noWorks;
 
+  /// No description provided for @randomWork.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'隨機作品'**
+  String get randomWork;
+
   /// No description provided for @durationMinutes.
   ///
   /// In zh_TW, this message translates to:
@@ -1462,7 +1522,7 @@ abstract class AppLocalizations {
   /// No description provided for @dataTransferImportSuccess.
   ///
   /// In zh_TW, this message translates to:
-  /// **'匯入完成，資料已可直接使用。'**
+  /// **'匯入完成'**
   String get dataTransferImportSuccess;
 
   /// No description provided for @dataTransferDuplicateTitle.
@@ -1747,10 +1807,16 @@ abstract class AppLocalizations {
   /// **'正在下載更新…'**
   String get downloadingUpdate;
 
+  /// No description provided for @updateProgressIndicator.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'下載進度'**
+  String get updateProgressIndicator;
+
   /// No description provided for @updateDownloadProgress.
   ///
   /// In zh_TW, this message translates to:
-  /// **'正在下載更新：{percent}%（{received} / {total}）'**
+  /// **'{percent}%（{received} / {total}）'**
   String updateDownloadProgress(Object percent, Object received, Object total);
 
   /// No description provided for @updateDownloadProgressUnknownTotal.
@@ -1806,6 +1872,12 @@ abstract class AppLocalizations {
   /// In zh_TW, this message translates to:
   /// **'檢查更新失敗，請稍後再試。'**
   String get updateCheckFailed;
+
+  /// No description provided for @updateFailed.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'更新失敗'**
+  String get updateFailed;
 
   /// No description provided for @updateDownloadFailed.
   ///
@@ -2320,8 +2392,14 @@ abstract class AppLocalizations {
   /// No description provided for @scrapeJobsDeleteFailed.
   ///
   /// In zh_TW, this message translates to:
-  /// **'刪除刮削紀錄失敗。'**
+  /// **'刪除刮削紀錄失敗'**
   String get scrapeJobsDeleteFailed;
+
+  /// No description provided for @scrapeJobActionFailed.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'刮削工作操作失敗，請再試一次'**
+  String get scrapeJobActionFailed;
 
   /// No description provided for @scrapeJobDetailTitle.
   ///

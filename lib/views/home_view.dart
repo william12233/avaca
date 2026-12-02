@@ -2,7 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:avaca/l10n/app_localizations.dart';
 import '../components/adaptive_page_layout.dart';
 import '../components/actress_card.dart';
+import '../components/app_glass_components.dart';
+import '../components/app_scaffold.dart';
+import '../components/local_work_image.dart';
 import '../controllers/home_controller.dart';
+import '../core/app_motion.dart';
 import '../core/database.dart';
 import '../core/layout.dart';
 
@@ -69,9 +73,73 @@ class _HomeViewState extends State<HomeView> {
     refreshGallery();
   }
 
+  Future<void> _openRandomWork() async {
+    _dismissKeyboard();
+    late final workFuture = widget.db.getRandomWork();
+    await showDialog<void>(
+      context: context,
+      animationStyle: AppMotion.instantIfReduced(context),
+      builder: (dialogContext) {
+        final l10n = AppLocalizations.of(dialogContext);
+        return appAlertDialog(
+          dialogContext,
+          title: Text(l10n.randomWork),
+          scrollable: true,
+          content: SizedBox(
+            width: 320,
+            child: FutureBuilder<Map<String, Object?>?>(
+              future: workFuture,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                if (snapshot.hasError) {
+                  return Text(l10n.loadFailed(snapshot.error.toString()));
+                }
+                final work = snapshot.data;
+                if (work == null) {
+                  return Text(l10n.noWorks);
+                }
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: AspectRatio(
+                        aspectRatio: 1.48,
+                        child: LocalWorkImage(
+                          path: work['card_image_path']?.toString() ?? '',
+                          fit: BoxFit.contain,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      work['code'] as String,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(work['title'] as String),
+                  ],
+                );
+              },
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text(l10n.close),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   Future<void> openFilterSheet() async {
     _dismissKeyboard();
-    await showModalBottomSheet<void>(
+    await showAppModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
       builder: (_) => _buildFilterSheet(),
@@ -108,19 +176,25 @@ class _HomeViewState extends State<HomeView> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return AppScaffold(
       appBar: _buildAppBar(),
+      scrollUnderGlassToolbar: true,
       body: AdaptivePageLayout(
         padding: EdgeInsets.zero,
-        compactBuilder: (context, tokens) => _buildHomeContent(tokens),
-        expandedBuilder: (context, tokens) => _buildHomeContent(tokens),
+        compactBuilder: _buildHomeContent,
+        expandedBuilder: _buildHomeContent,
       ),
     );
   }
 
-  Widget _buildHomeContent(AppLayoutTokens tokens) {
+  Widget _buildHomeContent(BuildContext context, AppLayoutTokens tokens) {
     return Column(
       children: [
+        SizedBox(
+          height: controller.isSearchOpen
+              ? MediaQuery.paddingOf(context).top
+              : 0,
+        ),
         _buildSearchBar(tokens),
         Expanded(child: _buildGalleryFuture(tokens)),
       ],
@@ -128,21 +202,42 @@ class _HomeViewState extends State<HomeView> {
   }
 
   AppBar _buildAppBar() {
+    final l10n = AppLocalizations.of(context);
     return AppBar(
-      title: Text(AppLocalizations.of(context).appTitle),
+      title: Tooltip(
+        message: l10n.randomWork,
+        child: Semantics(
+          button: true,
+          child: InkWell(
+            onTap: _openRandomWork,
+            borderRadius: BorderRadius.circular(6),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: kMinInteractiveDimension,
+              ),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                widthFactor: 1,
+                heightFactor: 1,
+                child: Text(l10n.appTitle),
+              ),
+            ),
+          ),
+        ),
+      ),
       actions: [
         IconButton(
-          tooltip: AppLocalizations.of(context).search,
+          tooltip: l10n.search,
           icon: const Icon(Icons.search),
           onPressed: toggleSearch,
         ),
         IconButton(
-          tooltip: AppLocalizations.of(context).filterAndSort,
+          tooltip: l10n.filterAndSort,
           icon: const Icon(Icons.tune),
           onPressed: openFilterSheet,
         ),
         IconButton(
-          tooltip: AppLocalizations.of(context).add,
+          tooltip: l10n.add,
           icon: const Icon(Icons.add),
           onPressed: goAdd,
         ),
@@ -170,7 +265,7 @@ class _HomeViewState extends State<HomeView> {
           },
         ),
         IconButton(
-          tooltip: AppLocalizations.of(context).settings,
+          tooltip: l10n.settings,
           icon: const Icon(Icons.settings),
           onPressed: goSettings,
         ),
@@ -211,7 +306,7 @@ class _HomeViewState extends State<HomeView> {
     final isOpen = controller.isSearchOpen;
 
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 250),
+      duration: AppMotion.duration(context, const Duration(milliseconds: 250)),
       curve: Curves.decelerate,
       height: isOpen ? 55 : 0,
       margin: EdgeInsets.only(
@@ -220,10 +315,9 @@ class _HomeViewState extends State<HomeView> {
         top: isOpen ? tokens.gridGap : 0,
         bottom: isOpen ? tokens.gridGap : 0,
       ),
-      child: Material(
+      child: AppSurfaceMaterial(
         color: Theme.of(context).colorScheme.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(30),
-        clipBehavior: Clip.antiAlias,
         child: InkWell(
           borderRadius: BorderRadius.circular(30),
           onTap: () {
@@ -280,9 +374,17 @@ class _HomeViewState extends State<HomeView> {
             (usableWidth - spacing * (crossAxisCount - 1)) / crossAxisCount;
 
         final childAspectRatio = _calculateCardAspectRatio(context, itemWidth);
+        final toolbarInset = controller.isSearchOpen
+            ? 0.0
+            : MediaQuery.paddingOf(context).top;
 
         return GridView.builder(
-          padding: const EdgeInsets.all(padding),
+          padding: EdgeInsets.fromLTRB(
+            padding,
+            padding + toolbarInset,
+            padding,
+            padding,
+          ),
           itemCount: actressData.length,
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: crossAxisCount,
@@ -417,7 +519,10 @@ class _HomeViewState extends State<HomeView> {
     final l10n = AppLocalizations.of(context);
     final isRatingSort = selectedValue.startsWith('rating_');
     return ExpansionTile(
+      expansionAnimationStyle: AppMotion.instantIfReduced(context),
       key: const ValueKey('home-rating-sort-expansion'),
+      shape: const Border(),
+      collapsedShape: const Border(),
       tilePadding: EdgeInsets.zero,
       childrenPadding: EdgeInsets.zero,
       title: Text(l10n.rating),

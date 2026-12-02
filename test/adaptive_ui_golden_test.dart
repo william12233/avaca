@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:avaca/components/app_scaffold.dart';
+import 'package:avaca/main.dart';
 import 'package:avaca/views/add_view.dart';
 import 'package:avaca/views/detail_view.dart';
 import 'package:avaca/views/home_view.dart';
@@ -10,6 +12,7 @@ import 'package:avaca/models/scrape_source_settings.dart';
 import 'package:avaca/services/works_scrape_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/ui_test_harness.dart';
 
@@ -39,6 +42,28 @@ void main() {
       await expectLater(
         find.byType(Scaffold),
         matchesGoldenFile('goldens/expanded/home.png'),
+      );
+    });
+
+    testWidgets('Home frosted glass compact golden', (tester) async {
+      await loadUiTestFonts();
+      SharedPreferences.setMockInitialValues({
+        'app_locale': 'zh_TW',
+        'theme_mode': 'light',
+        'visual_theme': 'frostedGlass',
+        'motion_enabled': false,
+      });
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 620);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      await tester.pumpWidget(AvacaApp(db: GoldenFixtureDatabase()));
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(GridView), const Offset(0, -68));
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byType(AppScaffold),
+        matchesGoldenFile('goldens/compact/home-frosted-glass.png'),
       );
     });
 
@@ -295,14 +320,67 @@ void main() {
         size: _compactViewport,
       );
       await tester.tap(find.byIcon(Icons.palette_outlined));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.byKey(const PageStorageKey('visual-theme')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 220));
       await tester.tap(find.byKey(const PageStorageKey('theme-mode')));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 220));
       await expectLater(
         find.byType(Scaffold).last,
         matchesGoldenFile('goldens/compact/settings-theme-expanded.png'),
       );
     });
+
+    for (final (label, size, displayMode, motion, golden) in [
+      (
+        'desktop while playing',
+        _expandedViewport,
+        'dark',
+        true,
+        'goldens/expanded/settings-appearance-glass.png',
+      ),
+      (
+        'phone with stills',
+        _compactViewport,
+        'light',
+        false,
+        'goldens/compact/settings-appearance-glass.png',
+      ),
+    ]) {
+      testWidgets('Settings frosted glass $label golden', (tester) async {
+        await loadUiTestFonts();
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        SharedPreferences.setMockInitialValues({
+          'app_locale': 'zh_TW',
+          'theme_mode': displayMode,
+          'visual_theme': 'frostedGlass',
+          'motion_enabled': motion,
+        });
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = size;
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetPhysicalSize);
+        await tester.pumpWidget(AvacaApp(db: GoldenFixtureDatabase()));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('設定'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('主題與外觀'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.tap(find.byKey(const PageStorageKey('visual-theme')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        await expectLater(
+          find.byType(AppScaffold).last,
+          matchesGoldenFile(golden),
+        );
+      });
+    }
 
     testWidgets('Works scrape progress overlay golden', (tester) async {
       final result = Completer<WorksScrapeResult>();

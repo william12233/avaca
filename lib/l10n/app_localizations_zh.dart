@@ -149,7 +149,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settings => '設定';
 
   @override
-  String get themeAndColors => '主題與色彩';
+  String get themeAndAppearance => '主題與外觀';
 
   @override
   String get interfaceSettings => '介面';
@@ -169,7 +169,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get applySettings => '套用設定';
 
   @override
-  String get themeMode => '主題模式';
+  String get appearance => '外觀';
+
+  @override
+  String get appearanceLockedForGlass => '霧面玻璃使用固定深色外觀。';
 
   @override
   String get followSystem => '跟隨系統';
@@ -181,13 +184,37 @@ class AppLocalizationsZh extends AppLocalizations {
   String get darkTheme => '深色';
 
   @override
-  String get customTheme => '自訂主題';
+  String get customTheme => '自訂配色';
+
+  @override
+  String get visualTheme => '主題';
+
+  @override
+  String get visualThemeStandard => '預設';
+
+  @override
+  String get visualThemeFrostedGlass => '霧面玻璃';
+
+  @override
+  String get motionEffects => '動態效果';
+
+  @override
+  String get motionEffectsSystemReduced => '系統已開啟減少動態效果';
+
+  @override
+  String get motionPreviewPlaying => '動效示意：收藏列表平滑切換至詳情';
+
+  @override
+  String get motionPreviewStill => '靜態示意：收藏列表和詳情的切換前後';
+
+  @override
+  String get appearanceSaveFailed => '無法儲存外觀設定';
 
   @override
   String get pureBlackAmoled => '純黑 AMOLED';
 
   @override
-  String get pureBlackOnlyDark => '僅深色主題有效';
+  String get pureBlackOnlyDark => '僅深色模式有效';
 
   @override
   String get colorSurface => '背景';
@@ -243,7 +270,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get photoCroppedRememberSave => '照片裁切完成，請記得按下儲存！';
 
   @override
-  String get detailSaved => '詳細資料已儲存！';
+  String get detailSaved => '詳細資料已儲存';
 
   @override
   String get saveFailedDuplicateName => '儲存失敗，可能是姓名與他人重複';
@@ -507,6 +534,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get noWorks => '尚無作品';
 
   @override
+  String get randomWork => '隨機作品';
+
+  @override
   String durationMinutes(int minutes) {
     return '$minutes 分鐘';
   }
@@ -716,7 +746,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get dataTransferImportSuccess => '匯入完成，資料已可直接使用。';
+  String get dataTransferImportSuccess => '匯入完成';
 
   @override
   String get dataTransferDuplicateTitle => '發現重複演員';
@@ -863,8 +893,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get downloadingUpdate => '正在下載更新…';
 
   @override
+  String get updateProgressIndicator => '下載進度';
+
+  @override
   String updateDownloadProgress(Object percent, Object received, Object total) {
-    return '正在下載更新：$percent%（$received / $total）';
+    return '$percent%（$received / $total）';
   }
 
   @override
@@ -895,6 +928,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get updateCheckFailed => '檢查更新失敗，請稍後再試。';
+
+  @override
+  String get updateFailed => '更新失敗';
 
   @override
   String get updateDownloadFailed => '更新下載失敗，原有資料未變更。';
@@ -1175,7 +1211,10 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get scrapeJobsDeleteFailed => '删除刮削记录失败。';
+  String get scrapeJobsDeleteFailed => '刪除刮削紀錄失敗';
+
+  @override
+  String get scrapeJobActionFailed => '刮削工作操作失敗，請再試一次';
 
   @override
   String get scrapeJobDetailTitle => '刮削工作詳情';
@@ -1566,7 +1605,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get settings => '设置';
 
   @override
-  String get themeAndColors => '主题与色彩';
+  String get themeAndAppearance => '主题与外观';
 
   @override
   String get interfaceSettings => '界面';
@@ -1586,7 +1625,10 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get applySettings => '应用设置';
 
   @override
-  String get themeMode => '主题模式';
+  String get appearance => '外观';
+
+  @override
+  String get appearanceLockedForGlass => '磨砂玻璃使用固定深色外观。';
 
   @override
   String get followSystem => '跟随系统';
@@ -1598,13 +1640,37 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get darkTheme => '深色';
 
   @override
-  String get customTheme => '自定义主题';
+  String get customTheme => '自定义配色';
+
+  @override
+  String get visualTheme => '主题';
+
+  @override
+  String get visualThemeStandard => '默认';
+
+  @override
+  String get visualThemeFrostedGlass => '磨砂玻璃';
+
+  @override
+  String get motionEffects => '动态效果';
+
+  @override
+  String get motionEffectsSystemReduced => '系统已开启减少动态效果';
+
+  @override
+  String get motionPreviewPlaying => '动效示意：收藏列表平滑切换至详情';
+
+  @override
+  String get motionPreviewStill => '静态示意：收藏列表和详情的切换前后';
+
+  @override
+  String get appearanceSaveFailed => '无法保存外观设置';
 
   @override
   String get pureBlackAmoled => '纯黑 AMOLED';
 
   @override
-  String get pureBlackOnlyDark => '仅深色主题有效';
+  String get pureBlackOnlyDark => '仅深色模式有效';
 
   @override
   String get colorSurface => '背景';
@@ -1660,7 +1726,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get photoCroppedRememberSave => '照片裁切完成，请记得按下保存！';
 
   @override
-  String get detailSaved => '详细资料已保存！';
+  String get detailSaved => '详细资料已保存';
 
   @override
   String get saveFailedDuplicateName => '保存失败，可能是姓名与他人重复';
@@ -1924,6 +1990,9 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get noWorks => '暂无作品';
 
   @override
+  String get randomWork => '随机作品';
+
+  @override
   String durationMinutes(int minutes) {
     return '$minutes 分钟';
   }
@@ -2133,7 +2202,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   }
 
   @override
-  String get dataTransferImportSuccess => '导入完成，数据已可直接使用。';
+  String get dataTransferImportSuccess => '导入完成';
 
   @override
   String get dataTransferDuplicateTitle => '发现重复女优';
@@ -2280,8 +2349,11 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get downloadingUpdate => '正在下载更新…';
 
   @override
+  String get updateProgressIndicator => '下载进度';
+
+  @override
   String updateDownloadProgress(Object percent, Object received, Object total) {
-    return '正在下载更新：$percent%（$received / $total）';
+    return '$percent%（$received / $total）';
   }
 
   @override
@@ -2312,6 +2384,9 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get updateCheckFailed => '检查更新失败，请稍后再试。';
+
+  @override
+  String get updateFailed => '更新失败';
 
   @override
   String get updateDownloadFailed => '更新下载失败，现有资料未变更。';
@@ -2592,7 +2667,10 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   }
 
   @override
-  String get scrapeJobsDeleteFailed => '删除刮削记录失败。';
+  String get scrapeJobsDeleteFailed => '删除刮削记录失败';
+
+  @override
+  String get scrapeJobActionFailed => '刮削任务操作失败，请重试';
 
   @override
   String get scrapeJobDetailTitle => '刮削任务详情';
@@ -2983,7 +3061,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get settings => '設定';
 
   @override
-  String get themeAndColors => '主題與色彩';
+  String get themeAndAppearance => '主題與外觀';
 
   @override
   String get interfaceSettings => '介面';
@@ -3003,7 +3081,10 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get applySettings => '套用設定';
 
   @override
-  String get themeMode => '主題模式';
+  String get appearance => '外觀';
+
+  @override
+  String get appearanceLockedForGlass => '霧面玻璃使用固定深色外觀。';
 
   @override
   String get followSystem => '跟隨系統';
@@ -3015,13 +3096,37 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get darkTheme => '深色';
 
   @override
-  String get customTheme => '自訂主題';
+  String get customTheme => '自訂配色';
+
+  @override
+  String get visualTheme => '主題';
+
+  @override
+  String get visualThemeStandard => '預設';
+
+  @override
+  String get visualThemeFrostedGlass => '霧面玻璃';
+
+  @override
+  String get motionEffects => '動態效果';
+
+  @override
+  String get motionEffectsSystemReduced => '系統已開啟減少動態效果';
+
+  @override
+  String get motionPreviewPlaying => '動效示意：收藏列表平滑切換至詳情';
+
+  @override
+  String get motionPreviewStill => '靜態示意：收藏列表和詳情的切換前後';
+
+  @override
+  String get appearanceSaveFailed => '無法儲存外觀設定';
 
   @override
   String get pureBlackAmoled => '純黑 AMOLED';
 
   @override
-  String get pureBlackOnlyDark => '僅深色主題有效';
+  String get pureBlackOnlyDark => '僅深色模式有效';
 
   @override
   String get colorSurface => '背景';
@@ -3077,7 +3182,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get photoCroppedRememberSave => '照片裁切完成，請記得按下儲存！';
 
   @override
-  String get detailSaved => '詳細資料已儲存！';
+  String get detailSaved => '詳細資料已儲存';
 
   @override
   String get saveFailedDuplicateName => '儲存失敗，可能是姓名與他人重複';
@@ -3341,6 +3446,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get noWorks => '尚無作品';
 
   @override
+  String get randomWork => '隨機作品';
+
+  @override
   String durationMinutes(int minutes) {
     return '$minutes 分鐘';
   }
@@ -3550,7 +3658,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
-  String get dataTransferImportSuccess => '匯入完成，資料已可直接使用。';
+  String get dataTransferImportSuccess => '匯入完成';
 
   @override
   String get dataTransferDuplicateTitle => '發現重複演員';
@@ -3697,8 +3805,11 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get downloadingUpdate => '正在下載更新…';
 
   @override
+  String get updateProgressIndicator => '下載進度';
+
+  @override
   String updateDownloadProgress(Object percent, Object received, Object total) {
-    return '正在下載更新：$percent%（$received / $total）';
+    return '$percent%（$received / $total）';
   }
 
   @override
@@ -3729,6 +3840,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get updateCheckFailed => '檢查更新失敗，請稍後再試。';
+
+  @override
+  String get updateFailed => '更新失敗';
 
   @override
   String get updateDownloadFailed => '更新下載失敗，原有資料未變更。';
@@ -4009,7 +4123,10 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
-  String get scrapeJobsDeleteFailed => '刪除刮削紀錄失敗。';
+  String get scrapeJobsDeleteFailed => '刪除刮削紀錄失敗';
+
+  @override
+  String get scrapeJobActionFailed => '刮削工作操作失敗，請再試一次';
 
   @override
   String get scrapeJobDetailTitle => '刮削工作詳情';
