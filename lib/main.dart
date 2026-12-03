@@ -331,10 +331,7 @@ class _AvacaAppState extends ConsumerState<_AvacaAppContent> {
           systemReduced: systemReducedMotion,
           child: MediaQuery(
             data: viewport.copyWith(disableAnimations: !motionEnabled),
-            child: WebsiteBrowserEnvironment(
-              load: _loadWebsiteBrowserEnvironment,
-              child: child!,
-            ),
+            child: child!,
           ),
         );
       },

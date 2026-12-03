@@ -9,25 +9,6 @@ typedef WebsiteBrowserAvailability = ({
   WebViewEnvironment? environment,
 });
 
-class WebsiteBrowserEnvironment extends InheritedWidget {
-  const WebsiteBrowserEnvironment({
-    super.key,
-    required this.load,
-    required super.child,
-  });
-
-  final Future<WebsiteBrowserAvailability> Function() load;
-
-  static Future<WebsiteBrowserAvailability>? loadFor(BuildContext context) =>
-      context
-          .getInheritedWidgetOfExactType<WebsiteBrowserEnvironment>()
-          ?.load();
-
-  @override
-  bool updateShouldNotify(WebsiteBrowserEnvironment oldWidget) =>
-      load != oldWidget.load;
-}
-
 class WebsiteBrowser extends StatelessWidget {
   const WebsiteBrowser({
     super.key,

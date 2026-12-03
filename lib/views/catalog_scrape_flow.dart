@@ -9,7 +9,7 @@ import '../models/scrape_source_settings.dart';
 import '../models/work_scrape_options.dart';
 import '../services/scrape_job_coordinator.dart';
 import 'fc2_lookup_view.dart';
-import 'stashdb_lookup_view.dart';
+import 'catalog_performer_lookup_view.dart';
 
 Future<ScrapeJob?> startCatalogScrape(
   BuildContext context,
@@ -47,7 +47,8 @@ Future<ScrapeJob?> startCatalogScrape(
         : const <CatalogPerformer>[];
     final profiles = {
       for (final person in savedProfiles)
-        if (CatalogPerformer.validId(person.source, person.id))
+        if (person.source.supportsCatalogPerformer &&
+            CatalogPerformer.validId(person.source, person.id))
           person.source: person.id,
     };
     final missingFc2 = requested
@@ -78,7 +79,6 @@ Future<ScrapeJob?> startCatalogScrape(
       return Navigator.of(context).push<CatalogPerformer>(
         MaterialPageRoute(
           builder: (_) => CatalogPerformerLookupView(
-            db: db,
             name: name,
             aliases: aliases,
             source: source,
@@ -93,31 +93,8 @@ Future<ScrapeJob?> startCatalogScrape(
       if (match != null) confirmed.add(match);
     }
 
-    const stash = ScrapeSourceId.stashdb;
-    var stashReady = false;
-    if (requested.contains(stash)) {
-      final key = (await db.getSetting(stashDbApiKeySetting))?.trim() ?? '';
-      stashReady = key.isNotEmpty;
-      if (!context.mounted) return null;
-      if (stashReady || !requested.contains(perverzija)) {
-        if (!profiles.containsKey(stash)) {
-          final match = await pick(stash);
-          if (match != null) {
-            confirmed.add(match);
-            stashReady = true;
-          }
-        } else if (!stashReady) {
-          stashReady =
-              await editStashDbKey(context, db) == StashDbKeyUpdate.saved;
-        }
-      }
-    }
-
     const adultEmbed = ScrapeSourceId.adultEmbed;
     final westernReady =
-        (stashReady &&
-            (profiles.containsKey(stash) ||
-                confirmed.any((person) => person.source == stash))) ||
         profiles.containsKey(perverzija) ||
         confirmed.any((person) => person.source == perverzija);
     if (original.replaceActressImage &&
@@ -141,15 +118,10 @@ Future<ScrapeJob?> startCatalogScrape(
     }
     final enabled = requested.where((source) {
       if (!source.usesConfirmedPerformer) return true;
-      if (source == stash && !stashReady) return false;
       return profiles.containsKey(source);
     }).toList();
     final unavailable = requested
-        .where(
-          (source) =>
-              !enabled.contains(source) &&
-              !(source == stash && !stashReady && enabled.contains(perverzija)),
-        )
+        .where((source) => !enabled.contains(source))
         .toList();
     if (unavailable.isNotEmpty) {
       if (!context.mounted) return null;

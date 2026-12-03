@@ -1,7 +1,6 @@
 import 'dart:convert';
 
 const String scrapeSourceSettingsKey = 'scrape_source_settings';
-const String stashDbApiKeySetting = 'stashdb_api_key';
 
 enum ScrapeWorksGroup {
   japanese([
@@ -10,7 +9,7 @@ enum ScrapeWorksGroup {
     ScrapeSourceId.avwiki,
   ]),
   fc2([ScrapeSourceId.fc2db, ScrapeSourceId.fc2cmadb]),
-  western([ScrapeSourceId.perverzija, ScrapeSourceId.stashdb]);
+  western([ScrapeSourceId.perverzija]);
 
   const ScrapeWorksGroup(this.sources);
   final List<ScrapeSourceId> sources;
@@ -49,7 +48,7 @@ enum ScrapeSourceId {
   avwiki('avwiki'),
   fc2db('fc2db'),
   fc2cmadb('fc2cmadb'),
-  stashdb('stashdb'),
+  stashdb('stashdb'), // Serialized identifier for historical records.
   perverzija('perverzija'),
   adultEmbed('adultembed');
 
@@ -58,8 +57,7 @@ enum ScrapeSourceId {
   final String storageValue;
 
   bool get isFc2 => this == fc2db || this == fc2cmadb;
-  bool get usesConfirmedPerformer =>
-      isFc2 || this == stashdb || this == perverzija;
+  bool get usesConfirmedPerformer => isFc2 || this == perverzija;
   bool get supportsCatalogPerformer =>
       usesConfirmedPerformer || this == adultEmbed;
 
@@ -98,6 +96,10 @@ final class ScrapeSourceSettings {
   final ScrapeSourceId aliasSource;
   final Map<ScrapeSourceId, String> confirmedPerformers;
 
+  bool get onlyRetiredWorksSource =>
+      worksSources.isNotEmpty &&
+      worksSources.every((source) => source == ScrapeSourceId.stashdb);
+
   List<ScrapeSourceId> worksForLabels(String labels) {
     final groups = ScrapeWorksGroup.forLabels(labels);
     return [
@@ -110,7 +112,6 @@ final class ScrapeSourceSettings {
   String encode({bool asPreferences = false}) {
     return jsonEncode({
       if (asPreferences) 'groupedWorksSources': true,
-      if (asPreferences) 'keylessWesternDefault': true,
       'actressDetailsSource': actressDetailsSource.storageValue,
       'worksSources': worksSources
           .map((source) => source.storageValue)
@@ -149,16 +150,13 @@ final class ScrapeSourceSettings {
             .map(ScrapeSourceId.fromStorage)
             .whereType<ScrapeSourceId>()
             .where((source) => source != ScrapeSourceId.adultEmbed)
+            .map(
+              (source) => source == ScrapeSourceId.stashdb
+                  ? ScrapeSourceId.perverzija
+                  : source,
+            )
             .toSet()
             .toList();
-        if (json['keylessWesternDefault'] != true &&
-            !sources.contains(ScrapeSourceId.perverzija) &&
-            sources.contains(ScrapeSourceId.stashdb)) {
-          sources.insert(
-            sources.indexOf(ScrapeSourceId.stashdb),
-            ScrapeSourceId.perverzija,
-          );
-        }
         return legacy.copyWith(worksSources: sources, confirmedPerformers: {});
       }
     } on FormatException {
@@ -166,7 +164,9 @@ final class ScrapeSourceSettings {
     }
     return legacy.copyWith(
       worksSources: {
-        ...legacy.worksSources,
+        ...legacy.worksSources.where(
+          (source) => source != ScrapeSourceId.stashdb,
+        ),
         ScrapeSourceId.fc2db,
         ScrapeSourceId.perverzija,
       }.toList(),
@@ -193,7 +193,8 @@ final class ScrapeSourceSettings {
       if (rawPerformers is Map) {
         for (final entry in rawPerformers.entries) {
           final source = ScrapeSourceId.fromStorage(entry.key.toString());
-          if (source?.supportsCatalogPerformer == true &&
+          if ((source?.supportsCatalogPerformer == true ||
+                  source == ScrapeSourceId.stashdb) &&
               entry.value is String &&
               (entry.value as String).trim().isNotEmpty) {
             performers[source!] = (entry.value as String).trim();
@@ -226,6 +227,7 @@ final class ScrapeSourceSettings {
       for (final raw in rawSources) {
         final source = ScrapeSourceId.fromStorage(raw?.toString());
         if ((_isWorksSource(source) ||
+                source == ScrapeSourceId.stashdb ||
                 (source?.usesConfirmedPerformer == true &&
                     performers.containsKey(source))) &&
             !decoded.contains(source)) {

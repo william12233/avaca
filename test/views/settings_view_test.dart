@@ -1,6 +1,3 @@
-import 'dart:convert';
-
-import 'package:avaca/components/website_verification_dialog.dart';
 import 'package:avaca/core/config.dart';
 import 'package:avaca/core/database.dart';
 import 'package:avaca/core/shapes.dart';
@@ -19,10 +16,7 @@ import 'package:avaca/services/scrape_job_repository.dart';
 import 'package:avaca/views/settings_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
-import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -106,6 +100,14 @@ void main() {
       },
     );
 
+    await tester.tap(find.text('Scrape settings'));
+    await tester.pumpAndSettle();
+    final settingsTileHeight = tester
+        .getSize(find.byKey(const PageStorageKey('scrape-sources')))
+        .height;
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
     await tester.tap(find.text('System & About'));
     await tester.pumpAndSettle();
 
@@ -115,7 +117,11 @@ void main() {
       tester
           .getSize(find.byKey(const PageStorageKey('system-software-update')))
           .height,
+      settingsTileHeight,
+    );
+    expect(
       tester.getSize(find.byKey(const PageStorageKey('system-about'))).height,
+      settingsTileHeight,
     );
 
     await tester.tap(find.text('About'));
@@ -377,11 +383,7 @@ void main() {
               status: 403,
             );
           case ScrapeSourceId.stashdb:
-            throw const CatalogSourceException(
-              ScrapeSourceId.stashdb,
-              'API key required.',
-              status: 401,
-            );
+            fail('Retired source must not be tested.');
           case ScrapeSourceId.avbase:
           case ScrapeSourceId.avwiki:
           case ScrapeSourceId.perverzija:
@@ -418,7 +420,7 @@ void main() {
       find.byKey(const ValueKey('scrape-source-status-avwiki')),
       findsOneWidget,
     );
-    expect(find.text('Not tested'), findsNWidgets(8));
+    expect(find.text('Not tested'), findsNWidgets(7));
 
     final retest = find.byKey(const ValueKey('scrape-source-retest-button'));
     await tester.ensureVisible(retest);
@@ -434,93 +436,12 @@ void main() {
       ScrapeSourceId.fc2cmadb,
       ScrapeSourceId.perverzija,
       ScrapeSourceId.adultEmbed,
-      ScrapeSourceId.stashdb,
     ]);
     expect(find.text('Connected'), findsNWidgets(4));
     expect(find.text('Verification required'), findsNWidgets(2));
     expect(find.text('Page blocked'), findsOneWidget);
-    expect(find.text('Check API key'), findsOneWidget);
+    expect(find.text('StashDB'), findsNothing);
   });
-
-  testWidgets(
-    'StashDB status opens its website and validates keys before saving',
-    (tester) async {
-      final platform = _TestWebViewPlatform();
-      InAppWebViewPlatform.instance = platform;
-      await _pumpSettings(tester, withEmbeddedBrowser: true);
-      final database = tester
-          .state<_SettingsHarnessState>(find.byType(_SettingsHarness))
-          .database;
-      await tester.tap(find.text('Scrape settings'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Scrape sources'));
-      await tester.pumpAndSettle();
-      await tester.tap(
-        find.byKey(const PageStorageKey('scrape-source-connection-status')),
-      );
-      await tester.pumpAndSettle();
-
-      final row = find.byKey(const ValueKey('scrape-source-status-stashdb'));
-      final field = find.byKey(const Key('stashdb-api-key-input'));
-      await tester.ensureVisible(row);
-      await tester.pumpAndSettle();
-      expect(find.text('Set up API key'), findsOneWidget);
-      await tester.tap(row);
-      await tester.pumpAndSettle();
-      expect(find.byType(WebsiteBrowser), findsOneWidget);
-      expect(platform.initialUrl.toString(), 'https://stashdb.org/');
-      expect(tester.widget<TextField>(field).obscureText, isTrue);
-
-      Future<void> tryKey(String key) async {
-        await tester.enterText(field, key);
-        await tester.pumpAndSettle();
-        final save = find.text('Verify and save');
-        await tester.ensureVisible(save);
-        await tester.pumpAndSettle();
-        var called = false;
-        await tester.runAsync(
-          () => http.runWithClient(
-            () async {
-              await tester.tap(save);
-              await Future<void>(() {});
-            },
-            () => MockClient((request) async {
-              called = true;
-              expect(request.url, Uri.https('stashdb.org', '/graphql'));
-              expect(request.headers['apikey'], key.trim());
-              return http.Response(
-                jsonEncode({
-                  'data': {
-                    'me': key.trim() == 'valid-key' ? {'id': 'test'} : null,
-                  },
-                }),
-                200,
-              );
-            }),
-          ),
-        );
-        expect(called, isTrue);
-        await tester.pumpAndSettle();
-      }
-
-      await tryKey(' valid-key ');
-      expect(await database.getSetting(stashDbApiKeySetting), 'valid-key');
-      expect(find.text('Connected'), findsOneWidget);
-      expect(find.text('Manage API key'), findsOneWidget);
-      await tester.tap(row);
-      await tester.pumpAndSettle();
-      expect(tester.widget<TextField>(field).controller?.text, 'valid-key');
-
-      await tryKey('invalid-key');
-      expect(
-        find.text(
-          'StashDB rejected this API key. Copy the full key from your account.',
-        ),
-        findsOneWidget,
-      );
-      expect(await database.getSetting(stashDbApiKeySetting), 'valid-key');
-    },
-  );
 
   testWidgets(
     'global scrape category preferences persist outside the Works action',
@@ -1268,7 +1189,6 @@ Future<void> _pumpSettings(
   ExternalUrlLauncher? externalUrlLauncher,
   ScrapeSourceConnectionTester? scrapeSourceConnectionTester,
   bool withScrapeJobs = false,
-  bool withEmbeddedBrowser = false,
 }) async {
   await tester.pumpWidget(
     _SettingsHarness(
@@ -1276,7 +1196,6 @@ Future<void> _pumpSettings(
       externalUrlLauncher: externalUrlLauncher,
       scrapeSourceConnectionTester: scrapeSourceConnectionTester,
       withScrapeJobs: withScrapeJobs,
-      withEmbeddedBrowser: withEmbeddedBrowser,
     ),
   );
   await tester.pumpAndSettle();
@@ -1288,14 +1207,12 @@ class _SettingsHarness extends StatefulWidget {
     this.externalUrlLauncher,
     this.scrapeSourceConnectionTester,
     this.withScrapeJobs = false,
-    this.withEmbeddedBrowser = false,
   });
 
   final TextScaler textScaler;
   final ExternalUrlLauncher? externalUrlLauncher;
   final ScrapeSourceConnectionTester? scrapeSourceConnectionTester;
   final bool withScrapeJobs;
-  final bool withEmbeddedBrowser;
 
   @override
   State<_SettingsHarness> createState() => _SettingsHarnessState();
@@ -1335,12 +1252,7 @@ class _SettingsHarnessState extends State<_SettingsHarness> {
       themeMode: _themeMode,
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(context).copyWith(textScaler: widget.textScaler),
-        child: widget.withEmbeddedBrowser
-            ? WebsiteBrowserEnvironment(
-                load: () async => (embedded: true, environment: null),
-                child: child!,
-              )
-            : child!,
+        child: child!,
       ),
       home: SettingsView(
         db: database,
@@ -1358,32 +1270,6 @@ class _SettingsHarnessState extends State<_SettingsHarness> {
       ),
     );
   }
-}
-
-class _TestWebViewPlatform extends InAppWebViewPlatform {
-  WebUri? initialUrl;
-
-  @override
-  PlatformInAppWebViewWidget createPlatformInAppWebViewWidget(
-    PlatformInAppWebViewWidgetCreationParams params,
-  ) {
-    initialUrl = params.initialUrlRequest?.url;
-    return _TestWebViewWidget(params);
-  }
-}
-
-class _TestWebViewWidget extends PlatformInAppWebViewWidget {
-  _TestWebViewWidget(super.params) : super.implementation();
-
-  @override
-  Widget build(BuildContext context) => const SizedBox.expand();
-
-  @override
-  T controllerFromPlatform<T>(PlatformInAppWebViewController controller) =>
-      throw UnimplementedError();
-
-  @override
-  void dispose() {}
 }
 
 class _FakeAppDatabase extends AppDatabase {

@@ -1419,15 +1419,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get catalogAssignWork => '女優カードに追加';
 
   @override
-  String get catalogStashSearch => 'StashDB 作品取得';
-
-  @override
-  String get catalogStashKey => 'StashDB API キー';
-
-  @override
-  String get catalogStashKeyNeeded => '設定で StashDB API キーを入力してください。';
-
-  @override
   String get catalogConfirmImport => 'インポートを確認';
 
   @override
@@ -1438,33 +1429,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get catalogFc2AgeRequired => 'FC2DB で年齢確認が必要です。';
-
-  @override
-  String get catalogStashCheckKey => 'API キーを確認';
-
-  @override
-  String get catalogStashSetKey => 'API キーを設定';
-
-  @override
-  String get catalogStashRemoveKey => 'API キーを削除';
-
-  @override
-  String get catalogStashManageKey => 'API キーを管理';
-
-  @override
-  String get catalogStashKeyInstructions =>
-      'StashDB にログインし、上部のユーザー名を選び、API キーをコピーして下に貼り付けてください。';
-
-  @override
-  String get catalogStashVerifyAndSave => '確認して保存';
-
-  @override
-  String get catalogStashKeyRejected =>
-      'StashDB がこの API キーを拒否しました。アカウントからキー全体をコピーしてください。';
-
-  @override
-  String get catalogStashBrowserUnavailable =>
-      'この端末では内蔵ブラウザーを開けません。取得済みの API キーは貼り付けられます。';
 
   @override
   String catalogFc2ConnectionSample(String work, String cover) {
@@ -1478,6 +1442,19 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get catalogPerverzijaCredit => 'データ提供元 Perverzija DB';
+
+  @override
+  String get catalogFc2ListAvailable => '作品一覧を取得できました';
+
+  @override
+  String get catalogFc2SampleFailed => '確認した出演者ページを取得できませんでした';
+
+  @override
+  String get catalogFc2SamplePages => '確認した出演者ページ';
+
+  @override
+  String get catalogRetiredSourceJob =>
+      'StashDB は廃止されました。出演者カードから取得をやり直してください。';
 
   @override
   String catalogFc2WorksDenied(int status) {
@@ -2932,15 +2909,6 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get catalogAssignWork => '女優カードに追加';
 
   @override
-  String get catalogStashSearch => 'StashDB 作品取得';
-
-  @override
-  String get catalogStashKey => 'StashDB API キー';
-
-  @override
-  String get catalogStashKeyNeeded => '設定で StashDB API キーを入力してください。';
-
-  @override
   String get catalogConfirmImport => 'インポートを確認';
 
   @override
@@ -2951,33 +2919,6 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get catalogFc2AgeRequired => 'FC2DB で年齢確認が必要です。';
-
-  @override
-  String get catalogStashCheckKey => 'API キーを確認';
-
-  @override
-  String get catalogStashSetKey => 'API キーを設定';
-
-  @override
-  String get catalogStashRemoveKey => 'API キーを削除';
-
-  @override
-  String get catalogStashManageKey => 'API キーを管理';
-
-  @override
-  String get catalogStashKeyInstructions =>
-      'StashDB にログインし、上部のユーザー名を選び、API キーをコピーして下に貼り付けてください。';
-
-  @override
-  String get catalogStashVerifyAndSave => '確認して保存';
-
-  @override
-  String get catalogStashKeyRejected =>
-      'StashDB がこの API キーを拒否しました。アカウントからキー全体をコピーしてください。';
-
-  @override
-  String get catalogStashBrowserUnavailable =>
-      'この端末では内蔵ブラウザーを開けません。取得済みの API キーは貼り付けられます。';
 
   @override
   String catalogFc2ConnectionSample(String work, String cover) {
@@ -2991,6 +2932,19 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get catalogPerverzijaCredit => 'データ提供元 Perverzija DB';
+
+  @override
+  String get catalogFc2ListAvailable => '作品一覧を取得できました';
+
+  @override
+  String get catalogFc2SampleFailed => '確認した出演者ページを取得できませんでした';
+
+  @override
+  String get catalogFc2SamplePages => '確認した出演者ページ';
+
+  @override
+  String get catalogRetiredSourceJob =>
+      'StashDB は廃止されました。出演者カードから取得をやり直してください。';
 
   @override
   String catalogFc2WorksDenied(int status) {

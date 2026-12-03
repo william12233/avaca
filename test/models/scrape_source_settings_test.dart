@@ -3,6 +3,18 @@ import 'package:avaca/services/scrape/scrape_source_registry.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('retires StashDB without reinterpreting its historical jobs', () {
+    const raw =
+        '{"groupedWorksSources":true,"worksSources":["stashdb"],'
+        '"confirmedPerformers":{"stashdb":"11111111-0000-0000-0000-000000000001"}}';
+    final job = ScrapeSourceSettings.decode(raw);
+    expect(job.onlyRetiredWorksSource, isTrue);
+    expect(job.confirmedPerformers.keys.single, ScrapeSourceId.stashdb);
+    expect(ScrapeSourceRegistry.resolveWorksSources(job.worksSources), isEmpty);
+    expect(ScrapeSourceSettings.decodePreferences(raw).worksSources, [
+      ScrapeSourceId.perverzija,
+    ]);
+  });
   test(
     'upgrades source preferences without changing historical job snapshots',
     () {
@@ -35,14 +47,14 @@ void main() {
         ScrapeSourceId.javbus,
         ScrapeSourceId.fc2cmadb,
         ScrapeSourceId.fc2db,
-        ScrapeSourceId.stashdb,
+        ScrapeSourceId.perverzija,
       ],
     );
     expect(
       preferences.worksForLabels(' 無修正,FC2, 欧美 '),
       preferences.worksSources,
     );
-    expect(preferences.worksForLabels('Western'), [ScrapeSourceId.stashdb]);
+    expect(preferences.worksForLabels('Western'), [ScrapeSourceId.perverzija]);
     expect(preferences.worksForLabels(''), [
       ScrapeSourceId.avbase,
       ScrapeSourceId.javbus,

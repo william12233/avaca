@@ -346,20 +346,27 @@ class _ScrapeJobDetailViewState extends State<ScrapeJobDetailView> {
   }
 
   Widget _buildActions(BuildContext context, ScrapeJob job) {
+    final retiredSource = ScrapeSourceSettings.decode(
+      job.sourceSettingsSnapshot,
+    ).onlyRetiredWorksSource;
     final canPause =
         job.state == ScrapeJobState.running ||
         job.state == ScrapeJobState.queued;
     final canResume =
-        job.state == ScrapeJobState.paused ||
-        job.state == ScrapeJobState.waitingForVerification;
+        !retiredSource &&
+        (job.state == ScrapeJobState.paused ||
+            job.state == ScrapeJobState.waitingForVerification);
     final canCancel = job.isActive;
     final canRetry =
-        job.state == ScrapeJobState.failed ||
-        job.state == ScrapeJobState.partial;
+        !retiredSource &&
+        (job.state == ScrapeJobState.failed ||
+            job.state == ScrapeJobState.partial);
     return Wrap(
       spacing: 8,
       runSpacing: 8,
       children: [
+        if (retiredSource && job.state != ScrapeJobState.succeeded)
+          Text(AppLocalizations.of(context).catalogRetiredSourceJob),
         if (canPause)
           OutlinedButton.icon(
             onPressed: _actionBusy

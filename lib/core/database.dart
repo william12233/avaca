@@ -408,6 +408,7 @@ class AppDatabase {
       onOpen: (db) async {
         await _migrateActressesTable(db);
         await _createSettingsTable(db);
+        await _retireStashDbSettings(db);
         await _createWorksTables(db);
         await _createOperationalTables(db);
       },
@@ -3282,6 +3283,38 @@ class AppDatabase {
         value TEXT
       )
     ''');
+  }
+
+  Future<void> _retireStashDbSettings(Database db) async {
+    await db.transaction((transaction) async {
+      await transaction.delete(
+        'settings',
+        where: 'key IN (?, ?)',
+        whereArgs: ['stashdb_api_key', 'website_session_stashdb'],
+      );
+      final sources = await transaction.query(
+        'settings',
+        columns: ['value'],
+        where: 'key = ?',
+        whereArgs: [scrapeSourceSettingsKey],
+      );
+      final raw = sources.firstOrNull?['value'] as String?;
+      if (raw != null &&
+          ScrapeSourceSettings.decode(
+            raw,
+          ).worksSources.contains(ScrapeSourceId.stashdb)) {
+        await transaction.update(
+          'settings',
+          {
+            'value': ScrapeSourceSettings.decodePreferences(
+              raw,
+            ).encode(asPreferences: true),
+          },
+          where: 'key = ?',
+          whereArgs: [scrapeSourceSettingsKey],
+        );
+      }
+    });
   }
 
   // 寫入或覆蓋指定設定值。

@@ -2738,24 +2738,6 @@ abstract class AppLocalizations {
   /// **'歸到女優卡'**
   String get catalogAssignWork;
 
-  /// No description provided for @catalogStashSearch.
-  ///
-  /// In zh_TW, this message translates to:
-  /// **'StashDB 歐美刮削'**
-  String get catalogStashSearch;
-
-  /// No description provided for @catalogStashKey.
-  ///
-  /// In zh_TW, this message translates to:
-  /// **'StashDB API Key'**
-  String get catalogStashKey;
-
-  /// No description provided for @catalogStashKeyNeeded.
-  ///
-  /// In zh_TW, this message translates to:
-  /// **'請先在刮削設定中填寫 StashDB API Key。'**
-  String get catalogStashKeyNeeded;
-
   /// No description provided for @catalogConfirmImport.
   ///
   /// In zh_TW, this message translates to:
@@ -2780,54 +2762,6 @@ abstract class AppLocalizations {
   /// **'FC2DB 要求完成年齡確認。'**
   String get catalogFc2AgeRequired;
 
-  /// No description provided for @catalogStashCheckKey.
-  ///
-  /// In zh_TW, this message translates to:
-  /// **'檢查 API Key'**
-  String get catalogStashCheckKey;
-
-  /// No description provided for @catalogStashSetKey.
-  ///
-  /// In zh_TW, this message translates to:
-  /// **'設定 API Key'**
-  String get catalogStashSetKey;
-
-  /// No description provided for @catalogStashRemoveKey.
-  ///
-  /// In zh_TW, this message translates to:
-  /// **'移除 API Key'**
-  String get catalogStashRemoveKey;
-
-  /// No description provided for @catalogStashManageKey.
-  ///
-  /// In zh_TW, this message translates to:
-  /// **'管理 API Key'**
-  String get catalogStashManageKey;
-
-  /// No description provided for @catalogStashKeyInstructions.
-  ///
-  /// In zh_TW, this message translates to:
-  /// **'登入 StashDB，點上方的使用者名稱，複製 API Key 後貼到下方。'**
-  String get catalogStashKeyInstructions;
-
-  /// No description provided for @catalogStashVerifyAndSave.
-  ///
-  /// In zh_TW, this message translates to:
-  /// **'驗證並儲存'**
-  String get catalogStashVerifyAndSave;
-
-  /// No description provided for @catalogStashKeyRejected.
-  ///
-  /// In zh_TW, this message translates to:
-  /// **'StashDB 拒絕了這把 API Key，請從帳號頁重新複製完整的金鑰。'**
-  String get catalogStashKeyRejected;
-
-  /// No description provided for @catalogStashBrowserUnavailable.
-  ///
-  /// In zh_TW, this message translates to:
-  /// **'此裝置無法開啟內建瀏覽器，仍可在下方貼上已有的 API Key。'**
-  String get catalogStashBrowserUnavailable;
-
   /// No description provided for @catalogFc2ConnectionSample.
   ///
   /// In zh_TW, this message translates to:
@@ -2845,6 +2779,30 @@ abstract class AppLocalizations {
   /// In zh_TW, this message translates to:
   /// **'資料來源 Perverzija DB'**
   String get catalogPerverzijaCredit;
+
+  /// No description provided for @catalogFc2ListAvailable.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'作品清單可讀'**
+  String get catalogFc2ListAvailable;
+
+  /// No description provided for @catalogFc2SampleFailed.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'抽查的女優頁無法讀取'**
+  String get catalogFc2SampleFailed;
+
+  /// No description provided for @catalogFc2SamplePages.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'抽查的女優頁'**
+  String get catalogFc2SamplePages;
+
+  /// No description provided for @catalogRetiredSourceJob.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'StashDB 已移除，請從女優卡重新建立刮削工作。'**
+  String get catalogRetiredSourceJob;
 
   /// No description provided for @catalogFc2WorksDenied.
   ///

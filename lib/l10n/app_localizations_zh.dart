@@ -1408,15 +1408,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get catalogAssignWork => '归到女优卡';
 
   @override
-  String get catalogStashSearch => 'StashDB 欧美刮削';
-
-  @override
-  String get catalogStashKey => 'StashDB API Key';
-
-  @override
-  String get catalogStashKeyNeeded => '请先在刮削设置中填写 StashDB API Key。';
-
-  @override
   String get catalogConfirmImport => '确认导入';
 
   @override
@@ -1427,33 +1418,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get catalogFc2AgeRequired => 'FC2DB 要求完成年龄确认。';
-
-  @override
-  String get catalogStashCheckKey => '检查 API Key';
-
-  @override
-  String get catalogStashSetKey => '设置 API Key';
-
-  @override
-  String get catalogStashRemoveKey => '移除 API Key';
-
-  @override
-  String get catalogStashManageKey => '管理 API Key';
-
-  @override
-  String get catalogStashKeyInstructions =>
-      '登录 StashDB，点击上方的用户名，复制 API Key 后粘贴到下方。';
-
-  @override
-  String get catalogStashVerifyAndSave => '验证并保存';
-
-  @override
-  String get catalogStashKeyRejected =>
-      'StashDB 拒绝了这个 API Key，请从账户页面重新复制完整的密钥。';
-
-  @override
-  String get catalogStashBrowserUnavailable =>
-      '此设备无法打开内置浏览器，仍可在下方粘贴已有的 API Key。';
 
   @override
   String catalogFc2ConnectionSample(String work, String cover) {
@@ -1467,6 +1431,18 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get catalogPerverzijaCredit => '数据来源 Perverzija DB';
+
+  @override
+  String get catalogFc2ListAvailable => '作品列表可读';
+
+  @override
+  String get catalogFc2SampleFailed => '抽查的女优页无法读取';
+
+  @override
+  String get catalogFc2SamplePages => '抽查的女优页';
+
+  @override
+  String get catalogRetiredSourceJob => 'StashDB 已移除，请从女优卡重新建立刮削任务。';
 
   @override
   String catalogFc2WorksDenied(int status) {
@@ -2908,15 +2884,6 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get catalogAssignWork => '归到女优卡';
 
   @override
-  String get catalogStashSearch => 'StashDB 欧美刮削';
-
-  @override
-  String get catalogStashKey => 'StashDB API Key';
-
-  @override
-  String get catalogStashKeyNeeded => '请先在刮削设置中填写 StashDB API Key。';
-
-  @override
   String get catalogConfirmImport => '确认导入';
 
   @override
@@ -2927,33 +2894,6 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get catalogFc2AgeRequired => 'FC2DB 要求完成年龄确认。';
-
-  @override
-  String get catalogStashCheckKey => '检查 API Key';
-
-  @override
-  String get catalogStashSetKey => '设置 API Key';
-
-  @override
-  String get catalogStashRemoveKey => '移除 API Key';
-
-  @override
-  String get catalogStashManageKey => '管理 API Key';
-
-  @override
-  String get catalogStashKeyInstructions =>
-      '登录 StashDB，点击上方的用户名，复制 API Key 后粘贴到下方。';
-
-  @override
-  String get catalogStashVerifyAndSave => '验证并保存';
-
-  @override
-  String get catalogStashKeyRejected =>
-      'StashDB 拒绝了这个 API Key，请从账户页面重新复制完整的密钥。';
-
-  @override
-  String get catalogStashBrowserUnavailable =>
-      '此设备无法打开内置浏览器，仍可在下方粘贴已有的 API Key。';
 
   @override
   String catalogFc2ConnectionSample(String work, String cover) {
@@ -2967,6 +2907,18 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get catalogPerverzijaCredit => '数据来源 Perverzija DB';
+
+  @override
+  String get catalogFc2ListAvailable => '作品列表可读';
+
+  @override
+  String get catalogFc2SampleFailed => '抽查的女优页无法读取';
+
+  @override
+  String get catalogFc2SamplePages => '抽查的女优页';
+
+  @override
+  String get catalogRetiredSourceJob => 'StashDB 已移除，请从女优卡重新建立刮削任务。';
 
   @override
   String catalogFc2WorksDenied(int status) {
@@ -4408,15 +4360,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get catalogAssignWork => '歸到女優卡';
 
   @override
-  String get catalogStashSearch => 'StashDB 歐美刮削';
-
-  @override
-  String get catalogStashKey => 'StashDB API Key';
-
-  @override
-  String get catalogStashKeyNeeded => '請先在刮削設定中填寫 StashDB API Key。';
-
-  @override
   String get catalogConfirmImport => '確認匯入';
 
   @override
@@ -4427,32 +4370,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get catalogFc2AgeRequired => 'FC2DB 要求完成年齡確認。';
-
-  @override
-  String get catalogStashCheckKey => '檢查 API Key';
-
-  @override
-  String get catalogStashSetKey => '設定 API Key';
-
-  @override
-  String get catalogStashRemoveKey => '移除 API Key';
-
-  @override
-  String get catalogStashManageKey => '管理 API Key';
-
-  @override
-  String get catalogStashKeyInstructions =>
-      '登入 StashDB，點上方的使用者名稱，複製 API Key 後貼到下方。';
-
-  @override
-  String get catalogStashVerifyAndSave => '驗證並儲存';
-
-  @override
-  String get catalogStashKeyRejected => 'StashDB 拒絕了這把 API Key，請從帳號頁重新複製完整的金鑰。';
-
-  @override
-  String get catalogStashBrowserUnavailable =>
-      '此裝置無法開啟內建瀏覽器，仍可在下方貼上已有的 API Key。';
 
   @override
   String catalogFc2ConnectionSample(String work, String cover) {
@@ -4466,6 +4383,18 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get catalogPerverzijaCredit => '資料來源 Perverzija DB';
+
+  @override
+  String get catalogFc2ListAvailable => '作品清單可讀';
+
+  @override
+  String get catalogFc2SampleFailed => '抽查的女優頁無法讀取';
+
+  @override
+  String get catalogFc2SamplePages => '抽查的女優頁';
+
+  @override
+  String get catalogRetiredSourceJob => 'StashDB 已移除，請從女優卡重新建立刮削工作。';
 
   @override
   String catalogFc2WorksDenied(int status) {

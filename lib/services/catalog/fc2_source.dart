@@ -17,6 +17,11 @@ import 'catalog_image.dart';
 const fc2CatalogSources = [ScrapeSourceId.fc2db, ScrapeSourceId.fc2cmadb];
 
 typedef Fc2ConnectionSample = ({bool singleWork, ImageDimensions? cover});
+typedef _CommunityArticle = ({
+  Uri uri,
+  Map<String, dynamic> data,
+  Map<String, dynamic> work,
+});
 
 final class Fc2Lookup {
   const Fc2Lookup({
@@ -49,13 +54,24 @@ final class Fc2CommunityWorksDenied extends CatalogSourceException {
     int code,
   ) : super(
         ScrapeSourceId.fc2cmadb,
-        'Performer works HTTP $code.',
+        'Performer works HTTP $code ($uri).',
         status: code,
       );
 
   final Uri _requestUri;
   final Uri uri;
   final String _performerId;
+}
+
+final class Fc2CommunitySamplesUnavailable extends CatalogSourceException {
+  Fc2CommunitySamplesUnavailable(List<Fc2CommunityWorksDenied> attempts)
+    : attempts = List.unmodifiable(attempts),
+      super(
+        ScrapeSourceId.fc2cmadb,
+        'Sampled performer pages could not be read.',
+      );
+
+  final List<Fc2CommunityWorksDenied> attempts;
 }
 
 final class Fc2CatalogClient {
@@ -160,21 +176,38 @@ final class Fc2CatalogClient {
           .map((row) => _validId(row['video_id']))
           .whereType<String>()
           .toSet();
+      final sampled = <String>{};
+      final failed = <Fc2CommunityWorksDenied>[];
       for (final id in ids.take(3)) {
-        final article = await _communityArticle(id);
-        if (article == null) continue;
-        if (onSample != null) {
-          await _reportConnectionSample(
-            onSample,
-            () async => _communityWork(id, article.work),
-          );
-          onSample = null;
+        final List<CatalogPerformer> cast;
+        try {
+          final article = await _communityArticle(id);
+          if (article == null) continue;
+          if (onSample != null) {
+            await _reportConnectionSample(
+              onSample,
+              () async => _communityWork(id, article.work),
+            );
+            onSample = null;
+          }
+          cast = await _communityCast(article.uri, article.data);
+        } on CatalogSourceException catch (error) {
+          if (error.status == 429) rethrow;
+          continue;
         }
-        final cast = await _communityCast(article.uri, article.data);
-        if (cast.isEmpty) continue;
-        await profile(source, cast.first.id, 1);
-        return;
+        for (final person in cast) {
+          if (!sampled.add(person.id)) continue;
+          try {
+            await profile(source, person.id, 1);
+            return;
+          } on Fc2CommunityWorksDenied catch (error) {
+            failed.add(error);
+          }
+          if (sampled.length == 3) throw Fc2CommunitySamplesUnavailable(failed);
+        }
       }
+      onSample?.call((singleWork: false, cover: null));
+      throw Fc2CommunitySamplesUnavailable(failed);
     } else {
       throw ArgumentError.value(source, 'source');
     }
@@ -238,13 +271,21 @@ final class Fc2CatalogClient {
         Future.value(null),
       if (sources.contains(ScrapeSourceId.fc2cmadb))
         attempt('FC2CMADB', () async {
-          final article = await _communityArticle(productId);
-          if (article == null) return null;
-          final work = _communityWork(productId, article.work);
-          final cast = await attempt(
-            'FC2CMADB',
-            () => _communityCast(article.uri, article.data),
+          final article = await _communityArticle(
+            productId,
+            searchOnMissing: true,
           );
+          if (article == null) return null;
+          final work = _communityWork(
+            productId,
+            article.work,
+          ).copyWith(sourceUri: article.uri);
+          final cast = article.data['component'] != 'Articles/Show'
+              ? null
+              : await attempt(
+                  'FC2CMADB',
+                  () => _communityCast(article.uri, article.data),
+                );
           return (work, cast ?? const <CatalogPerformer>[]);
         })
       else
@@ -338,24 +379,71 @@ final class Fc2CatalogClient {
     }.toList();
   }
 
-  Future<({Uri uri, Map<String, dynamic> data, Map<String, dynamic> work})?>
-  _communityArticle(String id) async {
-    const source = ScrapeSourceId.fc2cmadb;
-    final response = await _community.get(workUri(source, id));
+  Future<_CommunityArticle?> _communityArticle(
+    String id, {
+    bool searchOnMissing = false,
+  }) async {
+    final response = await _community.get(workUri(ScrapeSourceId.fc2cmadb, id));
     final data = _inertia(
       response,
       component: 'Articles/Show',
       allowMissing: true,
     );
-    if (data == null) return null;
+    if (data == null) return searchOnMissing ? _communitySearch(id) : null;
+    return _checkedCommunityArticle(response.finalUri, data, id);
+  }
+
+  _CommunityArticle _checkedCommunityArticle(
+    Uri uri,
+    Map<String, dynamic> data,
+    String id,
+  ) {
     final article = catalogMap(catalogMap(data['props'])['article']);
     if (article['video_id']?.toString() != id) {
       throw const CatalogSourceException(
-        source,
+        ScrapeSourceId.fc2cmadb,
         'The product number did not match.',
       );
     }
-    return (uri: response.finalUri, data: data, work: article);
+    return (uri: uri, data: data, work: article);
+  }
+
+  Future<_CommunityArticle?> _communitySearch(String id) async {
+    final uri = Uri.https('fc2cmadb.com', '/search', {
+      'keyword': id,
+      'stype': 'title',
+    });
+    final response = await _community.get(uri);
+    var data = _inertia(response, allowMissing: true);
+    if (data == null) return null;
+    if (data['component'] == 'Articles/Show') {
+      return _checkedCommunityArticle(response.finalUri, data, id);
+    }
+    if (data['component'] != 'Search/Title') return null;
+    if (catalogText(data['version']) case final String version
+        when catalogMap(data['props'])['articles'] == null) {
+      data = _inertia(
+        await _community.get(
+          uri,
+          headers: {
+            'X-Inertia': 'true',
+            'X-Inertia-Version': version,
+            'X-Inertia-Partial-Component': 'Search/Title',
+            'X-Inertia-Partial-Data': 'articles',
+          },
+        ),
+        component: 'Search/Title',
+        allowMissing: true,
+      );
+      if (data == null) return null;
+    }
+    final articles = catalogMap(catalogMap(data['props'])['articles']);
+    for (final row in catalogRows(articles['data'])) {
+      if (row['video_id']?.toString() == id) {
+        return (uri: uri, data: data, work: row);
+      }
+    }
+    return null;
   }
 
   Future<(ScrapeWorkDetails, List<CatalogPerformer>)?> _databaseWork(
@@ -560,7 +648,7 @@ final class Fc2CatalogClient {
 
     final requestUri = uri.replace(queryParameters: {'page': '$page'});
     final response = await _community.get(requestUri);
-    if (response.statusCode == 401 || response.statusCode == 403) {
+    if (const {401, 403, 404, 410}.contains(response.statusCode)) {
       throw Fc2CommunityWorksDenied._(
         requestUri,
         response.finalUri,

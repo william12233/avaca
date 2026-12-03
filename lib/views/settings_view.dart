@@ -41,7 +41,6 @@ import '../services/avwiki/avwiki_transport.dart';
 import '../services/catalog/confirmed_catalog_source.dart';
 import '../services/catalog/fc2_source.dart';
 import '../services/catalog/public_western_catalog.dart';
-import '../services/catalog/stashdb_source.dart';
 import '../services/javbus/javbus_client.dart';
 import '../services/javbus/javbus_verification.dart';
 import '../services/javbus/prefix_route_repository.dart';
@@ -52,7 +51,6 @@ import 'software_update_view.dart';
 import 'prefix_route_rules_view.dart';
 import 'data_health_view.dart';
 import 'scrape_jobs_view.dart';
-import 'stashdb_lookup_view.dart';
 
 typedef ExternalUrlLauncher = Future<bool> Function(Uri uri);
 typedef ScrapeSourceConnectionTester =
@@ -64,9 +62,8 @@ enum _ScrapeSourceConnectionStatus {
   connected,
   failed,
   verificationRequired,
-  apiKeyRequired,
   blocked,
-  worksDenied,
+  sampledWorksUnavailable,
   rateLimited,
 }
 
@@ -750,7 +747,7 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
           icon: Icons.system_update_alt_outlined,
           title: localizations.softwareUpdate,
           helpText: localizations.softwareUpdateDescription,
-          minTileHeight: tokens.controlHeight + 16,
+          minVerticalPadding: 0,
           child: SoftwareUpdateView(
             controller: updateController,
             shrinkWrap: true,
@@ -763,7 +760,6 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
           feedbackId: 'system-about',
           icon: Icons.info_outline,
           title: localizations.about,
-          minTileHeight: tokens.controlHeight + 16,
           child: _buildAboutSettingsEmbedded(context, tokens),
         ),
       ],
@@ -924,21 +920,7 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
           client.close();
         }
       case ScrapeSourceId.stashdb:
-        final key =
-            (await widget.db.getSetting(stashDbApiKeySetting))?.trim() ?? '';
-        if (key.isEmpty) {
-          throw const CatalogSourceException(
-            ScrapeSourceId.stashdb,
-            'An API key is required.',
-            status: 401,
-          );
-        }
-        final client = StashDbClient(key);
-        try {
-          await client.checkConnection();
-        } finally {
-          client.close();
-        }
+        throw ArgumentError.value(source, 'source');
     }
   }
 
@@ -1048,7 +1030,7 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
     IconData? icon,
     required String title,
     String? helpText,
-    double? minTileHeight,
+    double? minVerticalPadding,
     required Widget child,
   }) {
     final colorScheme = Theme.of(context).colorScheme;
@@ -1059,7 +1041,7 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
     final expansionTile = ExpansionTile(
       key: PageStorageKey(feedbackId),
       tilePadding: const EdgeInsets.symmetric(horizontal: 16),
-      minTileHeight: minTileHeight ?? tokens.controlHeight,
+      minTileHeight: tokens.controlHeight,
       childrenPadding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
       backgroundColor: fill,
       collapsedBackgroundColor: fill,
@@ -1077,9 +1059,10 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
         color: color,
         borderRadius: _settingsPanelRadius,
         grouped: true,
-        child: hasHelp
+        child: hasHelp || minVerticalPadding != null
             ? ListTileTheme.merge(
-                horizontalTitleGap: AppHelpTitleRow.gap,
+                horizontalTitleGap: hasHelp ? AppHelpTitleRow.gap : null,
+                minVerticalPadding: minVerticalPadding,
                 child: expansionTile,
               )
             : expansionTile,
@@ -1593,9 +1576,7 @@ class _ScrapeSourcesSettingsBodyState
       source: _ScrapeSourceConnectionStatus.notTested,
   };
   bool _isTestingConnections = false;
-  bool _isEditingStashKey = false;
-  bool _stashKeyConfigured = false;
-  Fc2CommunityWorksDenied? _fc2WorksDenied;
+  Fc2CommunitySamplesUnavailable? _fc2SamplesUnavailable;
   final _fc2Samples = <ScrapeSourceId, Fc2ConnectionSample>{};
 
   @override
@@ -1608,8 +1589,6 @@ class _ScrapeSourcesSettingsBodyState
   }
 
   Future<ScrapeSourceSettings> _loadScrapeSourceSettings() async {
-    final key = await widget.database.getSetting(stashDbApiKeySetting);
-    _stashKeyConfigured = key?.trim().isNotEmpty ?? false;
     return ScrapeSourceSettings.decodePreferences(
       await widget.database.getSetting(scrapeSourceSettingsKey),
     );
@@ -1657,13 +1636,14 @@ class _ScrapeSourcesSettingsBodyState
   }
 
   Future<void> _testConnections() async {
-    if (_isTestingConnections || _isEditingStashKey) {
+    if (_isTestingConnections) {
       return;
     }
 
     setState(() {
       _isTestingConnections = true;
       _fc2Samples.clear();
+      _fc2SamplesUnavailable = null;
       for (final source in _connectionStatuses.keys) {
         _connectionStatuses[source] = _ScrapeSourceConnectionStatus.testing;
       }
@@ -1697,7 +1677,7 @@ class _ScrapeSourcesSettingsBodyState
     Future<void> Function() check,
   ) async {
     var status = _ScrapeSourceConnectionStatus.connected;
-    Fc2CommunityWorksDenied? worksDenied;
+    Fc2CommunitySamplesUnavailable? unavailable;
     try {
       await check();
     } on JavBusVerificationCancelledException {
@@ -1706,13 +1686,11 @@ class _ScrapeSourcesSettingsBodyState
       status = _ScrapeSourceConnectionStatus.verificationRequired;
     } on WebsiteVerificationRequiredException {
       status = _ScrapeSourceConnectionStatus.verificationRequired;
-    } on Fc2CommunityWorksDenied catch (error) {
-      worksDenied = error;
-      status = _ScrapeSourceConnectionStatus.worksDenied;
+    } on Fc2CommunitySamplesUnavailable catch (error) {
+      unavailable = error;
+      status = _ScrapeSourceConnectionStatus.sampledWorksUnavailable;
     } on CatalogSourceException catch (error) {
       status = switch (error.status) {
-        401 || 403 when source == ScrapeSourceId.stashdb =>
-          _ScrapeSourceConnectionStatus.apiKeyRequired,
         401 || 403 => _ScrapeSourceConnectionStatus.blocked,
         429 => _ScrapeSourceConnectionStatus.rateLimited,
         _ => _ScrapeSourceConnectionStatus.failed,
@@ -1722,13 +1700,39 @@ class _ScrapeSourcesSettingsBodyState
     }
     if (!mounted) return;
     setState(() {
-      if (source == ScrapeSourceId.fc2cmadb) _fc2WorksDenied = worksDenied;
+      if (source == ScrapeSourceId.fc2cmadb) {
+        _fc2SamplesUnavailable = unavailable;
+      }
       _connectionStatuses[source] = status;
     });
   }
 
-  Future<void> _recheckFc2Works(Fc2CommunityWorksDenied denial) async {
-    if (_isTestingConnections || _isEditingStashKey) return;
+  Future<void> _showFc2SamplePages(
+    Fc2CommunitySamplesUnavailable results,
+  ) async {
+    if (_isTestingConnections) return;
+    final attempt = await showDialog<Fc2CommunityWorksDenied>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(AppLocalizations.of(context).catalogFc2SamplePages),
+        children: [
+          for (final attempt in results.attempts)
+            ListTile(
+              title: Text(attempt.uri.toString()),
+              subtitle: Text('HTTP ${attempt.status}'),
+              onTap: () => Navigator.pop(context, attempt),
+            ),
+        ],
+      ),
+    );
+    if (attempt != null && mounted) await _recheckFc2Works(attempt, results);
+  }
+
+  Future<void> _recheckFc2Works(
+    Fc2CommunityWorksDenied denial,
+    Fc2CommunitySamplesUnavailable results,
+  ) async {
+    if (_isTestingConnections) return;
     setState(() {
       _isTestingConnections = true;
       _connectionStatuses[ScrapeSourceId.fc2cmadb] =
@@ -1738,31 +1742,16 @@ class _ScrapeSourcesSettingsBodyState
       websiteAccess: WebsiteSessionManager.forDatabase(widget.database).forSite,
     );
     try {
-      await _testConnection(
-        ScrapeSourceId.fc2cmadb,
-        () => client.recheckCommunityWorks(denial),
-      );
+      await _testConnection(ScrapeSourceId.fc2cmadb, () async {
+        try {
+          await client.recheckCommunityWorks(denial);
+        } on Fc2CommunityWorksDenied {
+          throw results;
+        }
+      });
     } finally {
       client.close();
       if (mounted) setState(() => _isTestingConnections = false);
-    }
-  }
-
-  Future<void> _editStashCredential() async {
-    if (_isTestingConnections || _isEditingStashKey) return;
-    _isEditingStashKey = true;
-    try {
-      final update = await editStashDbKey(context, widget.database);
-      if (update != null && mounted) {
-        setState(() {
-          _stashKeyConfigured = update == StashDbKeyUpdate.saved;
-          _connectionStatuses[ScrapeSourceId.stashdb] = _stashKeyConfigured
-              ? _ScrapeSourceConnectionStatus.connected
-              : _ScrapeSourceConnectionStatus.notTested;
-        });
-      }
-    } finally {
-      _isEditingStashKey = false;
     }
   }
 
@@ -1889,12 +1878,12 @@ class _ScrapeSourcesSettingsBodyState
     final colorScheme = Theme.of(context).colorScheme;
     final status =
         _connectionStatuses[source] ?? _ScrapeSourceConnectionStatus.notTested;
-    final denial =
+    final unavailable =
         source == ScrapeSourceId.fc2cmadb &&
-            status == _ScrapeSourceConnectionStatus.worksDenied
-        ? _fc2WorksDenied
+            status == _ScrapeSourceConnectionStatus.sampledWorksUnavailable
+        ? _fc2SamplesUnavailable
         : null;
-    final stash = source == ScrapeSourceId.stashdb;
+    final canOpenPages = unavailable?.attempts.isNotEmpty == true;
     final sample = _fc2Samples[source];
     final (label, icon, color) = switch (status) {
       _ScrapeSourceConnectionStatus.notTested => (
@@ -1922,18 +1911,13 @@ class _ScrapeSourcesSettingsBodyState
         Icons.verified_user_outlined,
         Theme.of(context).colorScheme.primary,
       ),
-      _ScrapeSourceConnectionStatus.apiKeyRequired => (
-        localizations.catalogStashCheckKey,
-        Icons.key_outlined,
-        colorScheme.primary,
-      ),
       _ScrapeSourceConnectionStatus.blocked => (
         localizations.scrapeStatusBlocked,
         Icons.block_outlined,
         colorScheme.error,
       ),
-      _ScrapeSourceConnectionStatus.worksDenied => (
-        localizations.catalogFc2WorksDenied(denial?.status ?? 403),
+      _ScrapeSourceConnectionStatus.sampledWorksUnavailable => (
+        localizations.catalogFc2SampleFailed,
         Icons.block_outlined,
         colorScheme.error,
       ),
@@ -1948,40 +1932,38 @@ class _ScrapeSourcesSettingsBodyState
       key: ValueKey('scrape-source-status-${source.name}'),
       minTileHeight: tokens.controlHeight,
       title: Text(_sourceLabel(localizations, source)),
-      subtitle: stash
-          ? Text(
-              _stashKeyConfigured
-                  ? localizations.catalogStashManageKey
-                  : localizations.catalogStashSetKey,
-            )
-          : denial != null || sample != null
-          ? Text(
-              [
-                if (denial != null) label,
-                if (sample != null && denial == null)
-                  localizations.catalogFc2ListStatus(label),
+      subtitle: unavailable != null || sample != null
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  unavailable != null
+                      ? label
+                      : source == ScrapeSourceId.fc2cmadb &&
+                            status == _ScrapeSourceConnectionStatus.connected
+                      ? localizations.catalogFc2ListAvailable
+                      : localizations.catalogFc2ListStatus(label),
+                  style: TextStyle(color: color),
+                ),
                 if (sample != null)
-                  localizations.catalogFc2ConnectionSample(
-                    sample.singleWork
-                        ? localizations.scrapeSourceConnected
-                        : localizations.scrapeSourceConnectionFailed,
-                    switch (sample.cover) {
-                      final cover? => '${cover.width} × ${cover.height}',
-                      null => localizations.dataNotFound,
-                    },
+                  Text(
+                    localizations.catalogFc2ConnectionSample(
+                      sample.singleWork
+                          ? localizations.scrapeSourceConnected
+                          : localizations.scrapeSourceConnectionFailed,
+                      switch (sample.cover) {
+                        final cover? => '${cover.width} × ${cover.height}',
+                        null => localizations.dataNotFound,
+                      },
+                    ),
                   ),
-              ].join('\n'),
-              style: TextStyle(color: color),
+              ],
             )
           : null,
-      onTap: _isTestingConnections
-          ? null
-          : stash
-          ? _editStashCredential
-          : denial != null
-          ? () => _recheckFc2Works(denial)
+      onTap: !_isTestingConnections && canOpenPages
+          ? () => _showFc2SamplePages(unavailable!)
           : null,
-      trailing: denial != null
+      trailing: canOpenPages
           ? Icon(Icons.chevron_right, color: color)
           : sample != null
           ? Icon(icon, color: color)
@@ -1991,7 +1973,6 @@ class _ScrapeSourcesSettingsBodyState
                 Icon(icon, size: 20, color: color),
                 const SizedBox(width: 6),
                 Text(label, style: TextStyle(color: color)),
-                if (stash) const Icon(Icons.chevron_right, size: 18),
               ],
             ),
     );
@@ -2073,18 +2054,7 @@ class _ScrapeSourcesSettingsBodyState
       );
     }
 
-    Widget label(ScrapeSourceId source) => Row(
-      children: [
-        Expanded(child: Text(_sourceLabel(l10n, source))),
-        if (source == ScrapeSourceId.stashdb)
-          IconButton(
-            key: const Key('settings-stashdb-api-key'),
-            tooltip: l10n.catalogStashKey,
-            icon: const Icon(Icons.key_outlined),
-            onPressed: _isTestingConnections ? null : _editStashCredential,
-          ),
-      ],
-    );
+    Widget label(ScrapeSourceId source) => Text(_sourceLabel(l10n, source));
     return [
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),

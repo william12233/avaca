@@ -21,7 +21,6 @@ class ScrapeSourceRegistry {
     ScrapeSourceId.fc2cmadb,
     ScrapeSourceId.perverzija,
     ScrapeSourceId.adultEmbed,
-    ScrapeSourceId.stashdb,
   ];
 
   /// Sources that can answer one work code and expose category evidence.
@@ -44,7 +43,7 @@ class ScrapeSourceRegistry {
         resolved.add(source);
       }
     }
-    return resolved.isEmpty
+    return resolved.isEmpty && !selected.contains(ScrapeSourceId.stashdb)
         ? const [ScrapeSourceId.javbus]
         : List.unmodifiable(resolved);
   }

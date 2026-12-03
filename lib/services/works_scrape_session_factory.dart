@@ -12,7 +12,6 @@ import 'avwiki/avwiki_scrape_source.dart';
 import 'avwiki/avwiki_transport.dart';
 import 'catalog/fc2_source.dart';
 import 'catalog/public_western_catalog.dart';
-import 'catalog/stashdb_source.dart';
 import 'javbus/javbus_client.dart';
 import 'javbus/javbus_scrape_source.dart';
 import 'javbus/javbus_verification.dart';
@@ -113,18 +112,6 @@ class WorksScrapeSessionFactory {
           Fc2CatalogClient(websiteAccess: websiteAccess),
           source,
           id,
-        );
-      }
-    }
-    final stashId = confirmedPerformers[ScrapeSourceId.stashdb];
-    if (requestedSourceIds.contains(ScrapeSourceId.stashdb) &&
-        stashId != null &&
-        catalogUuid.hasMatch(stashId)) {
-      final key = (await db.getSetting(stashDbApiKeySetting))?.trim() ?? '';
-      if (key.isNotEmpty) {
-        configuredSources[ScrapeSourceId.stashdb] = StashDbSource(
-          StashDbClient(key),
-          stashId,
         );
       }
     }

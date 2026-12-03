@@ -35,7 +35,6 @@ class _Fc2LookupViewState extends State<Fc2LookupView> {
   final _number = TextEditingController();
   final _selected = <ScrapeSourceId, CatalogPerformer>{};
   final _added = <CatalogPerformer>[];
-  List<ScrapeSourceId> _enabledSources = const [];
   Fc2Lookup? _lookup;
   bool _busy = false;
 
@@ -67,20 +66,7 @@ class _Fc2LookupViewState extends State<Fc2LookupView> {
       _added.clear();
     });
     try {
-      final sources =
-          widget.pickerSources ??
-          ScrapeSourceSettings.decodePreferences(
-            await widget.db.getSetting(scrapeSourceSettingsKey),
-          ).worksSources.where((source) => source.isFc2).toList();
-      if (!mounted) return;
-      if (sources.isEmpty) {
-        AppSnackBar.showInfo(
-          context,
-          AppLocalizations.of(context).catalogNoEnabledSources,
-        );
-        return;
-      }
-      _enabledSources = sources;
+      final sources = widget.pickerSources ?? fc2CatalogSources;
       final client = _client();
       final Fc2Lookup result;
       try {
@@ -116,7 +102,8 @@ class _Fc2LookupViewState extends State<Fc2LookupView> {
     );
     if (input == null || !mounted) return;
     final profile = Fc2CatalogClient.readPerformerUrl(input);
-    if (profile == null || !_enabledSources.contains(profile.$1)) {
+    if (profile == null ||
+        !(widget.pickerSources ?? fc2CatalogSources).contains(profile.$1)) {
       AppSnackBar.showError(context, l10n.catalogProfileUrl);
       return;
     }
@@ -143,6 +130,13 @@ class _Fc2LookupViewState extends State<Fc2LookupView> {
         );
         _added.add(performer);
       });
+    } on Fc2CommunityWorksDenied catch (error) {
+      if (mounted) {
+        AppSnackBar.showError(
+          context,
+          '${l10n.catalogFc2WorksDenied(error.status ?? 403)}\n${error.uri}',
+        );
+      }
     } on Exception {
       if (mounted) {
         AppSnackBar.showError(
@@ -179,7 +173,7 @@ class _Fc2LookupViewState extends State<Fc2LookupView> {
     }
   }
 
-  Future<void> _import(ScrapeWorkDetails work) async {
+  Future<void> _import(ScrapeWorkDetails? work) async {
     final l10n = AppLocalizations.of(context);
     final selected = _selected.values.toList(growable: false);
     if (selected.isEmpty) return;
@@ -209,7 +203,7 @@ class _Fc2LookupViewState extends State<Fc2LookupView> {
         actressName: card.name,
         performers: selected,
       );
-      await _saveWork(work, actressId: id);
+      if (work != null) await _saveWork(work, actressId: id);
       if (!mounted) return;
       final job = await widget.onCardConfirmed!(context, id);
       if (!mounted || job == null) return;
@@ -279,6 +273,13 @@ class _Fc2LookupViewState extends State<Fc2LookupView> {
                       ),
                   ],
                 ),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton(
+                  onPressed: _busy ? null : _addProfile,
+                  child: Text(l10n.catalogAddProfile),
+                ),
+              ),
               if (_busy) const LinearProgressIndicator(),
               if (lookup != null) ...[
                 const SizedBox(height: 16),
@@ -307,82 +308,69 @@ class _Fc2LookupViewState extends State<Fc2LookupView> {
                   ),
                 if (work == null && lookup.unavailableSources.isEmpty)
                   Center(child: Text(l10n.dataNotFound)),
-                if (work != null) ...[
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(work.title),
-                    subtitle: Text(
-                      [work.code, ?work.releaseDate, ?work.studio].join(' · '),
-                    ),
+              ],
+              if (work != null) ...[
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(work.title),
+                  subtitle: Text(
+                    [work.code, ?work.releaseDate, ?work.studio].join(' · '),
                   ),
-                  const Divider(),
-                  Text(
-                    people.isEmpty
-                        ? l10n.catalogNoCast
-                        : l10n.catalogCastSelection,
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final person in people)
-                        FilterChip(
-                          key: ValueKey(
-                            'fc2-${person.source.storageValue}-${person.id}',
-                          ),
-                          label: Text(
-                            '${person.name} · ${person.source.catalogLabel}',
-                          ),
-                          selected: _selected[person.source]?.id == person.id,
-                          onSelected: _busy
-                              ? null
-                              : (checked) => setState(() {
-                                  if (checked) {
-                                    _selected[person.source] = person;
-                                  } else {
-                                    _selected.remove(person.source);
-                                  }
-                                }),
+                ),
+                const Divider(),
+              ],
+              if (work != null && people.isEmpty) Text(l10n.catalogNoCast),
+              if (people.isNotEmpty) ...[
+                Text(l10n.catalogCastSelection),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final person in people)
+                      FilterChip(
+                        key: ValueKey(
+                          'fc2-${person.source.storageValue}-${person.id}',
                         ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      if (people.isEmpty && widget.pickerSources == null)
-                        FilledButton.icon(
-                          onPressed: _busy
-                              ? null
-                              : () => _saveUnidentified(work),
-                          icon: const Icon(Icons.bookmark_add_outlined),
-                          label: Text(l10n.catalogSaveUnidentified),
-                        )
-                      else if (people.isNotEmpty)
-                        FilledButton(
-                          onPressed: _busy || _selected.isEmpty
-                              ? null
-                              : () => _import(work),
-                          child: Text(l10n.catalogImportWorks),
+                        label: Text(
+                          '${person.name} · ${person.source.catalogLabel}',
                         ),
-                      if (widget.pickerSources == null &&
-                          people.isNotEmpty &&
-                          _selected.isEmpty)
-                        TextButton(
-                          onPressed: _busy
-                              ? null
-                              : () => _saveUnidentified(work),
-                          child: Text(l10n.catalogSaveUnidentified),
-                        ),
-                      TextButton(
-                        onPressed: _busy ? null : _addProfile,
-                        child: Text(l10n.catalogAddProfile),
+                        selected: _selected[person.source]?.id == person.id,
+                        onSelected: _busy
+                            ? null
+                            : (checked) => setState(() {
+                                if (checked) {
+                                  _selected[person.source] = person;
+                                } else {
+                                  _selected.remove(person.source);
+                                }
+                              }),
                       ),
-                    ],
-                  ),
-                ],
+                  ],
+                ),
+              ],
+              if (work != null || people.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    if (people.isNotEmpty)
+                      FilledButton(
+                        onPressed: _busy || _selected.isEmpty
+                            ? null
+                            : () => _import(work),
+                        child: Text(l10n.catalogImportWorks),
+                      ),
+                    if (work != null &&
+                        widget.pickerSources == null &&
+                        _selected.isEmpty)
+                      TextButton(
+                        onPressed: _busy ? null : () => _saveUnidentified(work),
+                        child: Text(l10n.catalogSaveUnidentified),
+                      ),
+                  ],
+                ),
               ],
             ],
           ),

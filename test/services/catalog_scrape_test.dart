@@ -9,7 +9,6 @@ import 'package:avaca/models/work_scrape_options.dart';
 import 'package:avaca/models/work_storage.dart';
 import 'package:avaca/services/catalog/confirmed_catalog_source.dart';
 import 'package:avaca/services/catalog/fc2_source.dart';
-import 'package:avaca/services/catalog/stashdb_source.dart';
 import 'package:avaca/services/data_transfer_service.dart';
 import 'package:avaca/services/scrape/scrape_models.dart';
 import 'package:avaca/services/scrape_job_repository.dart';
@@ -31,10 +30,173 @@ const communityPerformer = CatalogPerformer(
   id: '7',
   name: 'Other Alias',
 );
-const stashId = '11111111-0000-0000-0000-000000000001';
 
 void main() {
   sqfliteFfiInit();
+
+  test(
+    'FC2CMADB checks distinct women and stops sampling when rate limited',
+    () async {
+      for (final secondStatus in [200, 429, 404]) {
+        final requests = <String>[];
+        final transport = MockClient((request) async {
+          final path = request.url.path;
+          return switch (path) {
+            '/' => _inertia('Home', {
+              'ranking': [
+                {'video_id': '110001'},
+              ],
+            }),
+            '/articles/110001' when request.headers.containsKey('x-inertia') =>
+              _inertia('Articles/Show', {
+                'actresses': [
+                  for (final id in [1, 1, 2, 3, 4])
+                    {'id': id, 'name': 'Performer $id'},
+                ],
+              }),
+            '/articles/110001' => _inertia('Articles/Show', {
+              'article': {'video_id': '110001'},
+            }),
+            '/actresses/1' || '/actresses/2' || '/actresses/3' => () {
+              requests.add(path);
+              if (path == '/actresses/1') return http.Response('', 403);
+              if (path == '/actresses/3') return http.Response('', 404);
+              if (secondStatus != 200) return http.Response('', secondStatus);
+              return _inertia('Actresses/Show', {
+                'actress': {'id': 2},
+                'articles': {'data': []},
+              });
+            }(),
+            _ => throw StateError('Unexpected request: $path'),
+          };
+        });
+        final client = Fc2CatalogClient(client: transport);
+        try {
+          final check = client.checkConnection(ScrapeSourceId.fc2cmadb);
+          switch (secondStatus) {
+            case 200:
+              await check;
+            case 429:
+              await expectLater(
+                check,
+                throwsA(
+                  isA<CatalogSourceException>().having(
+                    (e) => e.status,
+                    'HTTP status',
+                    429,
+                  ),
+                ),
+              );
+            default:
+              await expectLater(
+                check,
+                throwsA(
+                  isA<Fc2CommunitySamplesUnavailable>().having(
+                    (e) => e.attempts.map((item) => item.uri.path).toList(),
+                    'attempted pages',
+                    ['/actresses/1', '/actresses/2', '/actresses/3'],
+                  ),
+                ),
+              );
+          }
+          expect(requests, [
+            '/actresses/1',
+            '/actresses/2',
+            if (secondStatus == 404) '/actresses/3',
+          ]);
+        } finally {
+          client.close();
+          transport.close();
+        }
+      }
+    },
+  );
+
+  test(
+    'FC2CMADB title search recovers only the exact missing number',
+    () async {
+      var searchRequests = 0;
+      final transport = MockClient((request) async {
+        if (request.url.path != '/search') return http.Response('', 404);
+        final number = request.url.queryParameters['keyword'];
+        expect(request.url.host, 'fc2cmadb.com');
+        expect(request.url.queryParameters['stype'], 'title');
+        searchRequests++;
+        if (request.headers['x-inertia-partial-data'] == null) {
+          return _inertia('Search/Title', {'keyword': number});
+        }
+        expect(request.headers['x-inertia-partial-data'], 'articles');
+        return _inertia('Search/Title', {
+          'articles': {
+            'data': [
+              {'video_id': '1100010', 'title': 'Similar number'},
+              {'video_id': 110001, 'title': 'Exact match'},
+            ],
+          },
+        });
+      });
+      final client = Fc2CatalogClient(client: transport);
+      addTearDown(client.close);
+      addTearDown(transport.close);
+      final exact = await client.lookup(
+        '110001',
+        sources: [ScrapeSourceId.fc2cmadb],
+      );
+      expect(exact.work?.title, 'Exact match');
+      expect(exact.work?.code, 'FC2-PPV-110001');
+      expect(exact.work?.sourceUri?.path, '/search');
+      expect(exact.performers, isEmpty);
+      final missing = await client.lookup(
+        '110002',
+        sources: [ScrapeSourceId.fc2cmadb],
+      );
+      expect(missing.work, isNull);
+      expect(searchRequests, 4);
+    },
+  );
+
+  test(
+    'database upgrade removes old credentials and preserves StashDB works',
+    () async {
+      final db = await _database();
+      await db.addActress(name: 'Western card', mainType: 'Western');
+      final actressId = (await db.getAllActresses()).single['id'] as int;
+      const oldWork = Work(
+        code: 'STASHDB-11111111-0000-0000-0000-000000000001',
+        title: 'Saved scene',
+      );
+      final workId = await db.upsertActressWork(
+        actressId: actressId,
+        work: oldWork,
+      );
+      const oldSources = ScrapeSourceSettings(
+        worksSources: [ScrapeSourceId.stashdb],
+      );
+      await db.setSetting(
+        scrapeSourceSettingsKey,
+        oldSources.encode(asPreferences: true),
+      );
+      await db.setSetting('stashdb_api_key', 'private-test-token');
+      await db.setSetting('website_session_stashdb', 'old-session');
+
+      await db.close();
+      await db.init();
+
+      expect(await db.getSetting('stashdb_api_key'), isNull);
+      expect(await db.getSetting('website_session_stashdb'), isNull);
+      expect(
+        ScrapeSourceSettings.decodePreferences(
+          await db.getSetting(scrapeSourceSettingsKey),
+        ).worksSources,
+        [ScrapeSourceId.perverzija],
+      );
+      expect((await db.getWorkById(workId))?['code'], oldWork.code);
+      expect(
+        (await db.getWorksForActress(actressId)).single['title'],
+        oldWork.title,
+      );
+    },
+  );
 
   test(
     'FC2 lookup can use cast unique to either site and prefers official metadata',
@@ -243,12 +405,13 @@ void main() {
             : null;
       };
 
-      final denial = await client
+      final result = await client
           .checkConnection(ScrapeSourceId.fc2cmadb)
-          .then<Fc2CommunityWorksDenied>(
+          .then<Fc2CommunitySamplesUnavailable>(
             (_) => fail('The performer works request should be denied.'),
-            onError: (Object error) => error as Fc2CommunityWorksDenied,
+            onError: (Object error) => error as Fc2CommunitySamplesUnavailable,
           );
+      final denial = result.attempts.single;
       expect(denial.status, 403);
       expect(denial.uri, worksUri);
       expect(prompts, 0);
@@ -280,37 +443,6 @@ void main() {
       addTearDown(fresh.close);
       await fresh.checkConnection(ScrapeSourceId.fc2cmadb);
       expect(prompts, 3);
-    },
-  );
-
-  test(
-    'StashDB connection requires an authenticated account on HTTP 200',
-    () async {
-      final transport = MockClient((request) async {
-        final body = jsonDecode(request.body) as Map<String, dynamic>;
-        expect(body['query'], contains('me { id }'));
-        return _graphql({
-          'me': request.headers['apikey'] == 'test-valid'
-              ? {'id': 'account'}
-              : null,
-        });
-      });
-      addTearDown(transport.close);
-      final valid = StashDbClient('test-valid', client: transport);
-      final invalid = StashDbClient('test-invalid', client: transport);
-      addTearDown(valid.close);
-      addTearDown(invalid.close);
-      await valid.checkConnection();
-      await expectLater(
-        invalid.checkConnection(),
-        throwsA(
-          isA<CatalogSourceException>().having(
-            (error) => error.status,
-            'status',
-            401,
-          ),
-        ),
-      );
     },
   );
 
@@ -445,7 +577,7 @@ void main() {
           storageOptions: {WorkStorageOption.original},
         ),
       );
-      await source.setSetting(stashDbApiKeySetting, 'private-test-token');
+      await source.setSetting('stashdb_api_key', 'private-test-token');
       final exported = await DataTransferService(db: source).buildExport();
       final imported = await DataTransferService(
         db: target,
@@ -456,7 +588,7 @@ void main() {
         await target.getCatalogPerformerOwner(databasePerformer),
         actressId,
       );
-      expect(await target.getSetting(stashDbApiKeySetting), isNull);
+      expect(await target.getSetting('stashdb_api_key'), isNull);
       final unresolved = (await target.getUnidentifiedWorks()).single;
       final assigned = unresolved['id'] as int;
       await target.assignUnidentifiedWork(assigned, actressId);
@@ -466,70 +598,6 @@ void main() {
       expect(work['storage_original'], 1);
       await source.assignUnidentifiedWork(workId, id);
       expect(await source.getUnidentifiedWorks(), isEmpty);
-    },
-  );
-
-  test(
-    'StashDB authenticates search and paginates by the selected UUID',
-    () async {
-      final requests = <Map<String, dynamic>>[];
-      final transport = MockClient((request) async {
-        expect(request.url, Uri.https('stashdb.org', '/graphql'));
-        expect(request.headers['apikey'], 'sample-token');
-        final payload = jsonDecode(request.body) as Map<String, dynamic>;
-        final variables = payload['variables'] as Map<String, dynamic>;
-        requests.add(variables);
-        if (variables.containsKey('term')) {
-          return _graphql({
-            'searchPerformers': {
-              'performers': [
-                {
-                  'id': stashId,
-                  'name': 'Stage Name',
-                  'aliases': ['Alias'],
-                },
-              ],
-            },
-          });
-        }
-        final page = variables['page'] as int;
-        return _graphql({
-          'queryScenes': {
-            'count': 51,
-            'scenes': [
-              for (
-                var index = page == 1 ? 1 : 51;
-                index <= (page == 1 ? 50 : 51);
-                index++
-              )
-                {
-                  'id':
-                      '22222222-0000-0000-0000-${index.toString().padLeft(12, '0')}',
-                  'title': 'Scene $index',
-                  'duration': 720,
-                },
-            ],
-          },
-        });
-      });
-      addTearDown(transport.close);
-      final client = StashDbClient('sample-token', client: transport);
-      final cast = await client.search('Alias');
-      expect(cast.single.aliases, ['Alias']);
-      final source = StashDbSource(client, cast.single.id);
-      addTearDown(source.close);
-      final confirmed = (await source.searchActresses('Local name')).single;
-      final works = await source.fetchActressWorks(
-        confirmed,
-        firstPage: await source.fetchActressPage(confirmed),
-      );
-      expect(works, hasLength(51));
-      expect((await source.fetchWorkDetails(works.last)).durationMinutes, 12);
-      expect(requests, [
-        {'term': 'Alias'},
-        {'performer': stashId, 'page': 1},
-        {'performer': stashId, 'page': 2},
-      ]);
     },
   );
 
@@ -594,6 +662,3 @@ http.Response _inertia(
   '<script type="application/json" data-page="app">${jsonEncode({'component': component, 'version': 'test-version', 'props': props})}</script>',
   200,
 );
-
-http.Response _graphql(Map<String, Object?> data) =>
-    http.Response(jsonEncode({'data': data}), 200);

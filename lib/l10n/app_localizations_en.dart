@@ -1461,16 +1461,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get catalogAssignWork => 'Assign to performer card';
 
   @override
-  String get catalogStashSearch => 'Scrape with StashDB';
-
-  @override
-  String get catalogStashKey => 'StashDB API Key';
-
-  @override
-  String get catalogStashKeyNeeded =>
-      'Enter a StashDB API key in scrape settings first.';
-
-  @override
   String get catalogConfirmImport => 'Confirm import';
 
   @override
@@ -1481,33 +1471,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get catalogFc2AgeRequired => 'FC2DB requires age confirmation.';
-
-  @override
-  String get catalogStashCheckKey => 'Check API key';
-
-  @override
-  String get catalogStashSetKey => 'Set up API key';
-
-  @override
-  String get catalogStashRemoveKey => 'Remove API key';
-
-  @override
-  String get catalogStashManageKey => 'Manage API key';
-
-  @override
-  String get catalogStashKeyInstructions =>
-      'Sign in to StashDB, select your username at the top, then copy and paste the API key here.';
-
-  @override
-  String get catalogStashVerifyAndSave => 'Verify and save';
-
-  @override
-  String get catalogStashKeyRejected =>
-      'StashDB rejected this API key. Copy the full key from your account.';
-
-  @override
-  String get catalogStashBrowserUnavailable =>
-      'The in-app browser is unavailable on this device. You can still paste an existing API key.';
 
   @override
   String catalogFc2ConnectionSample(String work, String cover) {
@@ -1521,6 +1484,20 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get catalogPerverzijaCredit => 'Data from Perverzija DB';
+
+  @override
+  String get catalogFc2ListAvailable => 'Works list readable';
+
+  @override
+  String get catalogFc2SampleFailed =>
+      'Sampled performer pages could not be read';
+
+  @override
+  String get catalogFc2SamplePages => 'Sampled performer pages';
+
+  @override
+  String get catalogRetiredSourceJob =>
+      'StashDB was removed. Start a new scrape from the performer card.';
 
   @override
   String catalogFc2WorksDenied(int status) {

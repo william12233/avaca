@@ -6,8 +6,7 @@ enum WebsiteVerificationSite {
   avwiki('AV-Wiki', {'av-wiki.net', 'www.av-wiki.net'}),
   fc2db('FC2DB', {'fc2db.net'}),
   fc2cmadb('FC2CMADB', {'fc2cmadb.com'}),
-  fc2('FC2', {'adult.contents.fc2.com'}),
-  stashdb('StashDB', {'stashdb.org'});
+  fc2('FC2', {'adult.contents.fc2.com'});
 
   const WebsiteVerificationSite(this.label, this.hosts);
 

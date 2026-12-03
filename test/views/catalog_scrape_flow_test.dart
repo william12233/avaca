@@ -41,11 +41,11 @@ void main() {
       ScrapeSourceId.avbase,
       ScrapeSourceId.javbus,
       ScrapeSourceId.fc2db,
-      ScrapeSourceId.stashdb,
+      ScrapeSourceId.perverzija,
     ]);
     expect(settings.confirmedPerformers, {
       ScrapeSourceId.fc2db: '2',
-      ScrapeSourceId.stashdb: '11111111-0000-0000-0000-000000000001',
+      ScrapeSourceId.perverzija: 'stage-name',
     });
   });
 }
@@ -68,21 +68,20 @@ class _CatalogDatabase extends AppDatabase {
       name: 'Performer',
     ),
     CatalogPerformer(
-      source: ScrapeSourceId.stashdb,
-      id: '11111111-0000-0000-0000-000000000001',
+      source: ScrapeSourceId.perverzija,
+      id: 'stage-name',
       name: 'Performer',
     ),
   ];
 
   @override
   Future<String?> getSetting(String key) async => switch (key) {
-    stashDbApiKeySetting => 'example-key',
     scrapeSourceSettingsKey => const ScrapeSourceSettings(
       worksSources: [
         ScrapeSourceId.avbase,
         ScrapeSourceId.javbus,
         ScrapeSourceId.fc2db,
-        ScrapeSourceId.stashdb,
+        ScrapeSourceId.perverzija,
       ],
     ).encode(asPreferences: true),
     _ => null,

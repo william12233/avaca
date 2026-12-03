@@ -429,15 +429,18 @@ class ScrapeJobCoordinator extends ChangeNotifier {
           .map((item) => item.canonicalCode)
           .toList(growable: false);
       final job = await repository.get(jobId);
+      if (job == null) return;
+      final sourceSettings = ScrapeSourceSettings.decode(
+        job.sourceSettingsSnapshot,
+      );
+      if (sourceSettings.onlyRetiredWorksSource) return;
       final retryCatalog =
-          job != null &&
-          ScrapeSourceSettings.decode(
-            job.sourceSettingsSnapshot,
-          ).confirmedPerformers.isNotEmpty &&
+          sourceSettings.confirmedPerformers.keys.any(
+            (source) => source.usesConfirmedPerformer,
+          ) &&
           (job.state == ScrapeJobState.partial ||
               job.state == ScrapeJobState.failed);
-      if (job == null ||
-          (retryCodes.isEmpty && !retryCatalog) ||
+      if ((retryCodes.isEmpty && !retryCatalog) ||
           job.state == ScrapeJobState.queued ||
           job.state == ScrapeJobState.running) {
         return;
@@ -529,6 +532,12 @@ class ScrapeJobCoordinator extends ChangeNotifier {
     _JobObserver? observer;
     var workDataChanged = false;
     try {
+      final sourceSettings = ScrapeSourceSettings.decode(
+        queued.sourceSettingsSnapshot,
+      );
+      if (sourceSettings.onlyRetiredWorksSource) {
+        throw StateError('StashDB 來源已移除，請從女優卡重新建立刮削工作。');
+      }
       await repository.updateJob(
         queued.id,
         state: ScrapeJobState.running,
@@ -565,9 +574,7 @@ class ScrapeJobCoordinator extends ChangeNotifier {
                 ? null
                 : queued.retryTargetCodes,
           ),
-          sourceSettings: ScrapeSourceSettings.decode(
-            queued.sourceSettingsSnapshot,
-          ),
+          sourceSettings: sourceSettings,
           policySnapshot: session.policySnapshot,
           cancellationToken: token,
           observer: observer,
