@@ -40,6 +40,7 @@ import '../services/avwiki/avwiki_client.dart';
 import '../services/avwiki/avwiki_transport.dart';
 import '../services/catalog/confirmed_catalog_source.dart';
 import '../services/catalog/fc2_source.dart';
+import '../services/catalog/public_western_catalog.dart';
 import '../services/catalog/stashdb_source.dart';
 import '../services/javbus/javbus_client.dart';
 import '../services/javbus/javbus_verification.dart';
@@ -829,6 +830,10 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
       database: widget.db,
       connectionTester:
           widget.scrapeSourceConnectionTester ?? _checkScrapeSourceConnection,
+      fc2ConnectionTester: widget.scrapeSourceConnectionTester == null
+          ? (source, onSample) =>
+                _checkScrapeSourceConnection(source, onFc2Sample: onSample)
+          : null,
       shrinkWrap: shrinkWrap,
     );
   }
@@ -845,7 +850,10 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
     );
   }
 
-  Future<void> _checkScrapeSourceConnection(ScrapeSourceId source) async {
+  Future<void> _checkScrapeSourceConnection(
+    ScrapeSourceId source, {
+    ValueChanged<Fc2ConnectionSample>? onFc2Sample,
+  }) async {
     final websiteAccess = WebsiteSessionManager.forDatabase(widget.db).forSite;
     switch (source) {
       case ScrapeSourceId.javbus:
@@ -903,7 +911,15 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
       case ScrapeSourceId.fc2cmadb:
         final client = Fc2CatalogClient(websiteAccess: websiteAccess);
         try {
-          await client.checkConnection(source);
+          await client.checkConnection(source, onSample: onFc2Sample);
+        } finally {
+          client.close();
+        }
+      case ScrapeSourceId.perverzija:
+      case ScrapeSourceId.adultEmbed:
+        final client = PublicWesternCatalogClient(source);
+        try {
+          await client.checkConnection();
         } finally {
           client.close();
         }
@@ -1548,11 +1564,17 @@ class _ScrapeSourcesSettingsBody extends StatefulWidget {
   const _ScrapeSourcesSettingsBody({
     required this.database,
     required this.connectionTester,
+    this.fc2ConnectionTester,
     this.shrinkWrap = false,
   });
 
   final AppDatabase database;
   final ScrapeSourceConnectionTester connectionTester;
+  final Future<void> Function(
+    ScrapeSourceId,
+    ValueChanged<Fc2ConnectionSample>,
+  )?
+  fc2ConnectionTester;
   final bool shrinkWrap;
 
   @override
@@ -1574,6 +1596,7 @@ class _ScrapeSourcesSettingsBodyState
   bool _isEditingStashKey = false;
   bool _stashKeyConfigured = false;
   Fc2CommunityWorksDenied? _fc2WorksDenied;
+  final _fc2Samples = <ScrapeSourceId, Fc2ConnectionSample>{};
 
   @override
   void initState() {
@@ -1640,6 +1663,7 @@ class _ScrapeSourcesSettingsBodyState
 
     setState(() {
       _isTestingConnections = true;
+      _fc2Samples.clear();
       for (final source in _connectionStatuses.keys) {
         _connectionStatuses[source] = _ScrapeSourceConnectionStatus.testing;
       }
@@ -1651,7 +1675,15 @@ class _ScrapeSourcesSettingsBodyState
           return;
         }
 
-        await _testConnection(source, () => widget.connectionTester(source));
+        final testFc2 = widget.fc2ConnectionTester;
+        await _testConnection(source, () {
+          if (!source.isFc2 || testFc2 == null) {
+            return widget.connectionTester(source);
+          }
+          return testFc2(source, (sample) {
+            if (mounted) setState(() => _fc2Samples[source] = sample);
+          });
+        });
       }
     } finally {
       if (mounted) {
@@ -1863,6 +1895,7 @@ class _ScrapeSourcesSettingsBodyState
         ? _fc2WorksDenied
         : null;
     final stash = source == ScrapeSourceId.stashdb;
+    final sample = _fc2Samples[source];
     final (label, icon, color) = switch (status) {
       _ScrapeSourceConnectionStatus.notTested => (
         localizations.scrapeSourceNotTested,
@@ -1921,8 +1954,25 @@ class _ScrapeSourcesSettingsBodyState
                   ? localizations.catalogStashManageKey
                   : localizations.catalogStashSetKey,
             )
-          : denial != null
-          ? Text(label, style: TextStyle(color: color))
+          : denial != null || sample != null
+          ? Text(
+              [
+                if (denial != null) label,
+                if (sample != null && denial == null)
+                  localizations.catalogFc2ListStatus(label),
+                if (sample != null)
+                  localizations.catalogFc2ConnectionSample(
+                    sample.singleWork
+                        ? localizations.scrapeSourceConnected
+                        : localizations.scrapeSourceConnectionFailed,
+                    switch (sample.cover) {
+                      final cover? => '${cover.width} × ${cover.height}',
+                      null => localizations.dataNotFound,
+                    },
+                  ),
+              ].join('\n'),
+              style: TextStyle(color: color),
+            )
           : null,
       onTap: _isTestingConnections
           ? null
@@ -1933,6 +1983,8 @@ class _ScrapeSourcesSettingsBodyState
           : null,
       trailing: denial != null
           ? Icon(Icons.chevron_right, color: color)
+          : sample != null
+          ? Icon(icon, color: color)
           : Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -1952,6 +2004,8 @@ class _ScrapeSourcesSettingsBodyState
       ScrapeSourceId.avwiki => localizations.scrapeSourceAvWiki,
       ScrapeSourceId.fc2db ||
       ScrapeSourceId.fc2cmadb ||
+      ScrapeSourceId.perverzija ||
+      ScrapeSourceId.adultEmbed ||
       ScrapeSourceId.stashdb => source.catalogLabel!,
     };
   }

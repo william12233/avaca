@@ -1510,6 +1510,19 @@ class AppLocalizationsEn extends AppLocalizations {
       'The in-app browser is unavailable on this device. You can still paste an existing API key.';
 
   @override
+  String catalogFc2ConnectionSample(String work, String cover) {
+    return 'Single work: $work · Cover: $cover';
+  }
+
+  @override
+  String catalogFc2ListStatus(String status) {
+    return 'Works list: $status';
+  }
+
+  @override
+  String get catalogPerverzijaCredit => 'Data from Perverzija DB';
+
+  @override
   String catalogFc2WorksDenied(int status) {
     return 'Works list denied ($status)';
   }

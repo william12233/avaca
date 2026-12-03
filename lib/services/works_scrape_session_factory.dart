@@ -11,6 +11,7 @@ import 'avwiki/avwiki_client.dart';
 import 'avwiki/avwiki_scrape_source.dart';
 import 'avwiki/avwiki_transport.dart';
 import 'catalog/fc2_source.dart';
+import 'catalog/public_western_catalog.dart';
 import 'catalog/stashdb_source.dart';
 import 'javbus/javbus_client.dart';
 import 'javbus/javbus_scrape_source.dart';
@@ -61,6 +62,9 @@ class WorksScrapeSessionFactory {
       sourceSettings.actressDetailsSource,
       ...ScrapeSourceRegistry.resolveWorksSources(sourceSettings.worksSources),
       ...categoryEvidenceSources,
+      if (options.replaceActressImage &&
+          confirmedPerformers.containsKey(ScrapeSourceId.fc2db))
+        ScrapeSourceId.fc2db,
     };
     if (options.scrapeAliases) {
       requestedSourceIds.add(sourceSettings.aliasSource);
@@ -124,6 +128,15 @@ class WorksScrapeSessionFactory {
         );
       }
     }
+    final pvSlug = confirmedPerformers[perverzijaSource];
+    if (requestedSourceIds.contains(perverzijaSource) &&
+        pvSlug != null &&
+        CatalogPerformer.validId(perverzijaSource, pvSlug)) {
+      configuredSources[perverzijaSource] = PerverzijaSource(
+        PublicWesternCatalogClient(perverzijaSource),
+        pvSlug,
+      );
+    }
 
     final detailsImageDownloader =
         switch (sourceSettings.actressDetailsSource) {
@@ -141,6 +154,8 @@ class WorksScrapeSessionFactory {
           ),
           ScrapeSourceId.fc2db ||
           ScrapeSourceId.fc2cmadb ||
+          ScrapeSourceId.perverzija ||
+          ScrapeSourceId.adultEmbed ||
           ScrapeSourceId.stashdb => HttpActressImageDownloader(),
         };
     final service = WorksScrapeService(

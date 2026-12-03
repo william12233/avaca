@@ -16,7 +16,7 @@ void main() {
         ScrapeSourceId.avbase,
         ScrapeSourceId.javbus,
         ScrapeSourceId.fc2db,
-        ScrapeSourceId.stashdb,
+        ScrapeSourceId.perverzija,
       ]);
       final disabled = preferences.copyWith(worksSources: []);
       expect(

@@ -449,6 +449,8 @@ class _ScrapeJobDetailViewState extends State<ScrapeJobDetailView> {
       ScrapeSourceId.avwiki => l10n.scrapeSourceAvWiki,
       ScrapeSourceId.fc2db ||
       ScrapeSourceId.fc2cmadb ||
+      ScrapeSourceId.perverzija ||
+      ScrapeSourceId.adultEmbed ||
       ScrapeSourceId.stashdb => progress.source.catalogLabel!,
     };
     final pages = progress.totalKnown

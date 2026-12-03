@@ -18,6 +18,7 @@ import 'support/ui_test_harness.dart';
 
 const _compactViewport = Size(390, 844);
 const _expandedViewport = Size(1280, 720);
+DateTime _goldenNow() => DateTime(2026, 12, 2);
 
 void main() {
   group('adaptive UI primary surfaces', () {
@@ -162,7 +163,7 @@ void main() {
     testWidgets('Detail compact golden', (tester) async {
       await pumpGoldenApp(
         tester,
-        DetailView(db: GoldenFixtureDatabase(), actressId: 1),
+        DetailView(db: GoldenFixtureDatabase(), actressId: 1, now: _goldenNow),
         size: _compactViewport,
       );
       await expectLater(
@@ -174,7 +175,7 @@ void main() {
     testWidgets('Detail expanded golden', (tester) async {
       await pumpGoldenApp(
         tester,
-        DetailView(db: GoldenFixtureDatabase(), actressId: 1),
+        DetailView(db: GoldenFixtureDatabase(), actressId: 1, now: _goldenNow),
         size: _expandedViewport,
       );
       await expectLater(

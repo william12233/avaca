@@ -57,6 +57,8 @@ abstract class ConfirmedCatalogSource
 
   Future<CatalogWorksPage> readWorksPage(int page);
 
+  Future<List<Uri>> fetchPortraits() async => const [];
+
   @override
   Future<List<ScrapeWorkSummary>> fetchActressWorks(
     ScrapeActressSearchResult actress, {

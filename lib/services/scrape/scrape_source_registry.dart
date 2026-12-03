@@ -19,6 +19,8 @@ class ScrapeSourceRegistry {
     ...aggregatePriority,
     ScrapeSourceId.fc2db,
     ScrapeSourceId.fc2cmadb,
+    ScrapeSourceId.perverzija,
+    ScrapeSourceId.adultEmbed,
     ScrapeSourceId.stashdb,
   ];
 

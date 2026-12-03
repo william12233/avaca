@@ -17,6 +17,10 @@ final class CatalogPerformer {
 
   static bool validId(ScrapeSourceId source, String id) {
     if (source.isFc2) return RegExp(r'^[1-9][0-9]{0,11}$').hasMatch(id);
+    if (source == ScrapeSourceId.perverzija ||
+        source == ScrapeSourceId.adultEmbed) {
+      return RegExp(r'^[a-z0-9][a-z0-9_-]{0,159}$').hasMatch(id);
+    }
     return source == ScrapeSourceId.stashdb && catalogUuid.hasMatch(id);
   }
 }

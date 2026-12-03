@@ -15,7 +15,9 @@ import '../models/work_scrape_options.dart';
 import 'avbase/avbase_models.dart';
 import 'avwiki/avwiki_models.dart';
 import 'catalog/confirmed_catalog_source.dart';
+import 'catalog/catalog_image.dart';
 import 'catalog/fc2_source.dart';
+import 'catalog/public_western_catalog.dart';
 import 'javbus/javbus_client.dart';
 import 'javbus/javbus_scrape_source.dart';
 import 'javbus/javbus_verification.dart';
@@ -241,6 +243,7 @@ class WorksScrapeResult {
     required this.cancelled,
     this.review = 0,
     this.actressImageStatus = ActressImageSyncStatus.notRequested,
+    this.actressImageDimensions,
     this.partialSuccess = false,
     this.sourceResults = const {},
     this.failedWorks = const [],
@@ -255,6 +258,7 @@ class WorksScrapeResult {
   final bool cancelled;
   final int review;
   final ActressImageSyncStatus actressImageStatus;
+  final ImageDimensions? actressImageDimensions;
   final bool partialSuccess;
   final Map<ScrapeSourceId, ScrapeSourceRunResult> sourceResults;
   final List<WorksScrapeFailure> failedWorks;
@@ -391,12 +395,18 @@ class WorksScrapeService {
         ? _indexExistingWorks(await db.getWorksForActress(actressId))
         : const <String, _ExistingWorkState>{};
     final existingActress = await db.getActressById(actressId);
-    final fetchActressDetails = _shouldFetchActressDetails(
-      options,
-      existingActress,
-    );
     final requestedWorkIds = ScrapeSourceRegistry.resolveWorksSources(
       settings.worksSources,
+    );
+    final useCatalogPortraits =
+        options.replaceActressImage &&
+        requestedWorkIds.any((source) => source.usesConfirmedPerformer);
+    final detailsOptions = useCatalogPortraits
+        ? options.copyWith(replaceActressImage: false)
+        : options;
+    final fetchActressDetails = _shouldFetchActressDetails(
+      detailsOptions,
+      existingActress,
     );
     final aliasSourceId = options.scrapeAliases ? settings.aliasSource : null;
     _detailsSource = settings.actressDetailsSource;
@@ -533,6 +543,7 @@ class WorksScrapeService {
     ActressImageSyncStatus actressImageStatus = options.replaceActressImage
         ? ActressImageSyncStatus.unavailable
         : ActressImageSyncStatus.notRequested;
+    ImageDimensions? actressImageDimensions;
     if (detailsSource != null &&
         detailsCollection != null &&
         detailsCollection.pages.isNotEmpty) {
@@ -565,7 +576,7 @@ class WorksScrapeService {
         actressId: actressId,
         details: details,
         source: detailsSource,
-        options: options,
+        options: detailsOptions,
         cancellationToken: cancellationToken,
       );
       if (_isCancelled(cancellationToken)) {
@@ -580,6 +591,13 @@ class WorksScrapeService {
           worksSources: _worksSources,
         );
       }
+    }
+    if (useCatalogPortraits && !_isCancelled(cancellationToken)) {
+      (actressImageStatus, actressImageDimensions) = await _syncCatalogPortrait(
+        actressId,
+        settings.confirmedPerformers[adultEmbedSource],
+        cancellationToken,
+      );
     }
 
     ScrapeSourceRunResult? aliasSyncResult;
@@ -1014,6 +1032,7 @@ class WorksScrapeService {
       cancelled: cancelled,
       review: review,
       actressImageStatus: actressImageStatus,
+      actressImageDimensions: actressImageDimensions,
       partialSuccess: partial,
       sourceResults: Map.unmodifiable(sourceResults),
       failedWorks: List.unmodifiable(failedWorks),
@@ -2401,6 +2420,88 @@ class WorksScrapeService {
     );
   }
 
+  Future<(ActressImageSyncStatus, ImageDimensions?)> _syncCatalogPortrait(
+    int actressId,
+    String? adultEmbedSlug,
+    WorksScrapeCancellationToken? cancellationToken,
+  ) async {
+    final candidates = <Uri>[];
+    final perverzijaPortraits = <Uri>{};
+    for (final source in sources.values.whereType<ConfirmedCatalogSource>()) {
+      if (_isCancelled(cancellationToken)) break;
+      try {
+        final urls = (await source.fetchPortraits()).where(
+          source.acceptsImageUri,
+        );
+        candidates.addAll(urls);
+        if (source.id == perverzijaSource) perverzijaPortraits.addAll(urls);
+      } on Exception {
+        // An independent portrait provider may still be available.
+      }
+    }
+    if (adultEmbedSlug != null && !_isCancelled(cancellationToken)) {
+      final client = PublicWesternCatalogClient(adultEmbedSource);
+      try {
+        final portrait = await client.portrait(adultEmbedSlug);
+        if (portrait != null) candidates.add(portrait);
+      } on Exception {
+        // The primary portrait can still be used.
+      } finally {
+        client.close();
+      }
+    }
+    if (candidates.isEmpty || _isCancelled(cancellationToken)) {
+      return (ActressImageSyncStatus.unavailable, null);
+    }
+    final best = await _imageSemaphore.withPermit(
+      () => bestCatalogImage(
+        candidates,
+        isCancelled: () => _isCancelled(cancellationToken),
+      ),
+    );
+    if (best == null) return (ActressImageSyncStatus.downloadFailed, null);
+    return db.runManagedImageLifecycle(() async {
+      final current = await db.getActressById(actressId);
+      final previous = current?['img_path']?.toString() ?? '';
+      final dimensions = await localCatalogImageDimensions(previous);
+      if (_isCancelled(cancellationToken) ||
+          current == null ||
+          (dimensions == null && File(previous).existsSync()) ||
+          (dimensions != null &&
+              dimensions.width * dimensions.height >= best.pixels)) {
+        return (ActressImageSyncStatus.unavailable, null);
+      }
+      final prefix = perverzijaPortraits.contains(best.sourceUri)
+          ? 'actress_perverzija'
+          : 'actress';
+      final newPath = path.join(
+        imageDirectory,
+        'actresses',
+        '${prefix}_${actressId}_${DateTime.now().microsecondsSinceEpoch}.jpg',
+      );
+      try {
+        await best.save(newPath);
+      } on FileSystemException {
+        return (ActressImageSyncStatus.downloadFailed, null);
+      }
+      var committed = false;
+      try {
+        if (!_isCancelled(cancellationToken)) {
+          committed = await db.syncActressDetails(
+            actressId: actressId,
+            details: ScrapedActressDetails(imagePath: newPath),
+            replaceImage: true,
+          );
+        }
+      } finally {
+        if (!committed) await _deleteManagedActressImage(newPath);
+      }
+      if (!committed) return (ActressImageSyncStatus.databaseFailed, null);
+      await _deletePreviousManagedAvatar(previous, newPath);
+      return (ActressImageSyncStatus.replaced, best.dimensions);
+    });
+  }
+
   Future<ActressImageSyncStatus> _syncActress({
     required int actressId,
     required ScrapedActressDetails details,
@@ -2629,6 +2730,22 @@ class WorksScrapeService {
     if (_isCancelled(cancellationToken)) {
       throw const _ScrapeCancelled();
     }
+    CatalogImage? catalogImage;
+    if (details.source.usesConfirmedPerformer &&
+        imageUriDownloader == null &&
+        (!missingOnly ||
+            !File(prepared.currentCard).existsSync() ||
+            !File(prepared.currentDetail).existsSync())) {
+      catalogImage = await _imageSemaphore.withPermit(
+        () => bestCatalogImage(
+          details.imageUris.where(
+            (uri) => _acceptsCatalogCover(details.source, uri),
+          ),
+          isCancelled: () => _isCancelled(cancellationToken),
+        ),
+      );
+    }
+    if (_isCancelled(cancellationToken)) throw const _ScrapeCancelled();
     final imageResults = await Future.wait<_WorkImageResult>([
       _downloadWorkImage(
         details: prepared.details,
@@ -2643,6 +2760,7 @@ class WorksScrapeService {
         ),
         currentPath: prepared.currentCard,
         missingOnly: missingOnly,
+        catalogImage: catalogImage,
         onImageDownload: onImageDownload,
       ),
       _downloadWorkImage(
@@ -2658,6 +2776,7 @@ class WorksScrapeService {
         ),
         currentPath: prepared.currentDetail,
         missingOnly: missingOnly,
+        catalogImage: catalogImage,
         onImageDownload: onImageDownload,
       ),
     ]);
@@ -2685,6 +2804,7 @@ class WorksScrapeService {
     required String targetPath,
     required String currentPath,
     required bool missingOnly,
+    required CatalogImage? catalogImage,
     void Function(String code, WorkImageVariant variant)? onImageDownload,
   }) async {
     if (missingOnly &&
@@ -2696,14 +2816,30 @@ class WorksScrapeService {
       final urls = details.imageUris.where(
         (uri) => _acceptsCatalogCover(details.source, uri),
       );
+      if (imageUriDownloader == null) {
+        if (catalogImage != null) {
+          final existing = await localCatalogImageDimensions(currentPath);
+          if ((existing == null && File(currentPath).existsSync()) ||
+              (existing != null &&
+                  existing.width * existing.height >= catalogImage.pixels)) {
+            return _WorkImageResult(path: currentPath);
+          }
+          try {
+            onImageDownload?.call(details.code, variant);
+            await catalogImage.save(targetPath);
+            return _WorkImageResult(path: targetPath);
+          } on FileSystemException {
+            // Leave the previous image in use when saving fails.
+          }
+        }
+        return _WorkImageResult(
+          path: currentPath.isEmpty ? null : currentPath,
+          failed: urls.isNotEmpty,
+        );
+      }
       for (final uri in urls) {
         onImageDownload?.call(details.code, variant);
-        final downloader =
-            imageUriDownloader ??
-            HttpScrapeImageUriDownloader(
-              isAllowed: (uri) => _acceptsCatalogCover(details.source, uri),
-              transport: HttpBinaryTransport(allowedHosts: {uri.host}),
-            );
+        final downloader = imageUriDownloader!;
         try {
           final saved = await _imageSemaphore.withPermit(
             () => downloader.download(uri: uri, targetPath: targetPath),
@@ -2711,8 +2847,6 @@ class WorksScrapeService {
           return _WorkImageResult(path: saved);
         } on Exception {
           continue;
-        } finally {
-          if (imageUriDownloader == null) downloader.close();
         }
       }
       return _WorkImageResult(

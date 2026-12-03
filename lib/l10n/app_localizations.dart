@@ -2828,6 +2828,24 @@ abstract class AppLocalizations {
   /// **'此裝置無法開啟內建瀏覽器，仍可在下方貼上已有的 API Key。'**
   String get catalogStashBrowserUnavailable;
 
+  /// No description provided for @catalogFc2ConnectionSample.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'單片：{work} · 封面：{cover}'**
+  String catalogFc2ConnectionSample(String work, String cover);
+
+  /// No description provided for @catalogFc2ListStatus.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'作品清單：{status}'**
+  String catalogFc2ListStatus(String status);
+
+  /// No description provided for @catalogPerverzijaCredit.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'資料來源 Perverzija DB'**
+  String get catalogPerverzijaCredit;
+
   /// No description provided for @catalogFc2WorksDenied.
   ///
   /// In zh_TW, this message translates to:

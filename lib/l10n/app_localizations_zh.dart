@@ -1456,6 +1456,19 @@ class AppLocalizationsZh extends AppLocalizations {
       '此设备无法打开内置浏览器，仍可在下方粘贴已有的 API Key。';
 
   @override
+  String catalogFc2ConnectionSample(String work, String cover) {
+    return '单片：$work · 封面：$cover';
+  }
+
+  @override
+  String catalogFc2ListStatus(String status) {
+    return '作品列表：$status';
+  }
+
+  @override
+  String get catalogPerverzijaCredit => '数据来源 Perverzija DB';
+
+  @override
   String catalogFc2WorksDenied(int status) {
     return '作品列表被拒绝（$status）';
   }
@@ -2943,6 +2956,19 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
       '此设备无法打开内置浏览器，仍可在下方粘贴已有的 API Key。';
 
   @override
+  String catalogFc2ConnectionSample(String work, String cover) {
+    return '单片：$work · 封面：$cover';
+  }
+
+  @override
+  String catalogFc2ListStatus(String status) {
+    return '作品列表：$status';
+  }
+
+  @override
+  String get catalogPerverzijaCredit => '数据来源 Perverzija DB';
+
+  @override
   String catalogFc2WorksDenied(int status) {
     return '作品列表被拒绝（$status）';
   }
@@ -4427,6 +4453,19 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   @override
   String get catalogStashBrowserUnavailable =>
       '此裝置無法開啟內建瀏覽器，仍可在下方貼上已有的 API Key。';
+
+  @override
+  String catalogFc2ConnectionSample(String work, String cover) {
+    return '單片：$work · 封面：$cover';
+  }
+
+  @override
+  String catalogFc2ListStatus(String status) {
+    return '作品清單：$status';
+  }
+
+  @override
+  String get catalogPerverzijaCredit => '資料來源 Perverzija DB';
 
   @override
   String catalogFc2WorksDenied(int status) {

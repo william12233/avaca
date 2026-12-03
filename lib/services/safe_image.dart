@@ -6,13 +6,27 @@ bool isSafeDecodableImage(
   Uint8List bytes, {
   int maxDimension = 10000,
   int maxPixels = 25000000,
+}) =>
+    safeImageDimensions(
+      bytes,
+      maxDimension: maxDimension,
+      maxPixels: maxPixels,
+    ) !=
+    null;
+
+typedef ImageDimensions = ({int width, int height});
+
+ImageDimensions? safeImageDimensions(
+  Uint8List bytes, {
+  int maxDimension = 10000,
+  int maxPixels = 25000000,
 }) {
   final decoder = image.findDecoderForData(bytes);
   if (decoder == null ||
       (decoder.format != image.ImageFormat.jpg &&
           decoder.format != image.ImageFormat.png &&
           decoder.format != image.ImageFormat.webp)) {
-    return false;
+    return null;
   }
 
   final info = decoder.startDecode(bytes);
@@ -22,8 +36,10 @@ bool isSafeDecodableImage(
       info.width > maxDimension ||
       info.height > maxDimension ||
       info.width * info.height > maxPixels) {
-    return false;
+    return null;
   }
 
-  return decoder.decodeFrame(0) != null;
+  return decoder.decodeFrame(0) == null
+      ? null
+      : (width: info.width, height: info.height);
 }

@@ -324,7 +324,7 @@ void main() {
       ScrapeSourceId.javbus,
       ScrapeSourceId.avwiki,
       ScrapeSourceId.fc2db,
-      ScrapeSourceId.stashdb,
+      ScrapeSourceId.perverzija,
     ]);
     expect(settings.aliasSource, ScrapeSourceId.avwiki);
 
@@ -351,7 +351,7 @@ void main() {
       ScrapeSourceId.javbus,
       ScrapeSourceId.avwiki,
       ScrapeSourceId.fc2db,
-      ScrapeSourceId.stashdb,
+      ScrapeSourceId.perverzija,
     ]);
     expect(reopenedSettings.aliasSource, ScrapeSourceId.avwiki);
   });
@@ -384,6 +384,8 @@ void main() {
             );
           case ScrapeSourceId.avbase:
           case ScrapeSourceId.avwiki:
+          case ScrapeSourceId.perverzija:
+          case ScrapeSourceId.adultEmbed:
             return;
         }
       },
@@ -416,7 +418,7 @@ void main() {
       find.byKey(const ValueKey('scrape-source-status-avwiki')),
       findsOneWidget,
     );
-    expect(find.text('Not tested'), findsNWidgets(6));
+    expect(find.text('Not tested'), findsNWidgets(8));
 
     final retest = find.byKey(const ValueKey('scrape-source-retest-button'));
     await tester.ensureVisible(retest);
@@ -430,9 +432,11 @@ void main() {
       ScrapeSourceId.javbus,
       ScrapeSourceId.fc2db,
       ScrapeSourceId.fc2cmadb,
+      ScrapeSourceId.perverzija,
+      ScrapeSourceId.adultEmbed,
       ScrapeSourceId.stashdb,
     ]);
-    expect(find.text('Connected'), findsNWidgets(2));
+    expect(find.text('Connected'), findsNWidgets(4));
     expect(find.text('Verification required'), findsNWidgets(2));
     expect(find.text('Page blocked'), findsOneWidget);
     expect(find.text('Check API key'), findsOneWidget);

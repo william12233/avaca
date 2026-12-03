@@ -84,7 +84,11 @@ class _Fc2LookupViewState extends State<Fc2LookupView> {
       final client = _client();
       final Fc2Lookup result;
       try {
-        result = await client.lookup(productId, sources: sources);
+        result = await client.lookup(
+          productId,
+          sources: sources,
+          includeOtherCovers: true,
+        );
       } finally {
         client.close();
       }

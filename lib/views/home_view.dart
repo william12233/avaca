@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../components/perverzija_credit.dart';
 import 'package:avaca/l10n/app_localizations.dart';
 import '../components/adaptive_page_layout.dart';
 import '../components/actress_card.dart';
@@ -121,6 +122,8 @@ class _HomeViewState extends State<HomeView> {
                     ),
                     const SizedBox(height: 4),
                     Text(work['title'] as String),
+                    if (PerverzijaCredit.isWork(work['code']))
+                      const PerverzijaCredit(),
                   ],
                 );
               },
@@ -357,7 +360,7 @@ class _HomeViewState extends State<HomeView> {
   }
 
   Widget _buildGallery(List<Map<String, Object?>> actressData) {
-    return LayoutBuilder(
+    final gallery = LayoutBuilder(
       builder: (context, constraints) {
         const double targetCardWidth = 120;
         const double spacing = 10;
@@ -405,6 +408,17 @@ class _HomeViewState extends State<HomeView> {
           },
         );
       },
+    );
+    if (!actressData.any(
+      (item) => PerverzijaCredit.isPortrait(item['img_path']),
+    )) {
+      return gallery;
+    }
+    return Column(
+      children: [
+        Expanded(child: gallery),
+        const PerverzijaCredit(),
+      ],
     );
   }
 

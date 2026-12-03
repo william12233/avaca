@@ -6,6 +6,7 @@ import '../components/aligned_app_bar_back_button.dart';
 import '../components/app_glass_components.dart';
 import '../components/app_scaffold.dart';
 import '../components/app_snackbar.dart';
+import '../components/perverzija_credit.dart';
 import '../components/adaptive_page_layout.dart';
 import '../core/app_motion.dart';
 import '../core/database.dart';
@@ -269,6 +270,7 @@ class _WorkDetailViewState extends State<WorkDetailView> {
             _labeledValue(l10n.publisher, work['publisher']?.toString()),
             _labeledValue(l10n.series, work['series']?.toString()),
             _buildRelatedActresses(work),
+            if (PerverzijaCredit.isWork(work['code'])) const PerverzijaCredit(),
           ],
         ),
       ),

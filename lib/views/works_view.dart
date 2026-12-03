@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../components/adaptive_page_layout.dart';
 import '../components/aligned_app_bar_back_button.dart';
+import '../components/perverzija_credit.dart';
 import '../components/app_glass_components.dart';
 import '../components/app_glass_menus.dart';
 import '../components/app_scaffold.dart';
@@ -605,7 +606,16 @@ class _WorksViewState extends State<WorksView> {
       return Center(child: Text(AppLocalizations.of(context).noMatchingWorks));
     }
 
-    return _buildWorksGrid(tokens, visibleWorks);
+    final grid = _buildWorksGrid(tokens, visibleWorks);
+    if (!visibleWorks.any((work) => PerverzijaCredit.isWork(work['code']))) {
+      return grid;
+    }
+    return Column(
+      children: [
+        Expanded(child: grid),
+        const PerverzijaCredit(),
+      ],
+    );
   }
 
   Widget _buildWorksGrid(
@@ -975,6 +985,8 @@ class _WorksViewState extends State<WorksView> {
           ),
           ScrapeSourceId.fc2db ||
           ScrapeSourceId.fc2cmadb ||
+          ScrapeSourceId.perverzija ||
+          ScrapeSourceId.adultEmbed ||
           ScrapeSourceId.stashdb => HttpActressImageDownloader(),
         };
     final service = WorksScrapeService(
@@ -2085,6 +2097,8 @@ String _scrapeSourceLabel(AppLocalizations l10n, ScrapeSourceId source) {
     ScrapeSourceId.avwiki => l10n.scrapeSourceAvWiki,
     ScrapeSourceId.fc2db ||
     ScrapeSourceId.fc2cmadb ||
+    ScrapeSourceId.perverzija ||
+    ScrapeSourceId.adultEmbed ||
     ScrapeSourceId.stashdb => source.catalogLabel!,
   };
 }

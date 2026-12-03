@@ -639,6 +639,14 @@ class ScrapeJobCoordinator extends ChangeNotifier {
               'image_failures': result.imageFailures.length,
             },
           );
+          if (result.actressImageDimensions case final dimensions?) {
+            await repository.appendEvent(
+              queued.id,
+              severity: ScrapeJobEventSeverity.info,
+              stage: ScrapeJobPhase.completed,
+              message: '女優頭像已更新（${dimensions.width} × ${dimensions.height}）',
+            );
+          }
           if (diagnostic != null) {
             await repository.appendEvent(
               queued.id,

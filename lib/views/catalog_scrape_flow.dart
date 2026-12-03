@@ -37,6 +37,9 @@ Future<ScrapeJob?> startCatalogScrape(
       AppSnackBar.showInfo(context, l10n.catalogNoEnabledSources);
       return null;
     }
+    final original = WorkScrapeOptions.decode(
+      await db.getSetting('works_scrape_options'),
+    );
 
     final savedProfiles =
         requested.any((source) => source.usesConfirmedPerformer)
@@ -70,27 +73,59 @@ Future<ScrapeJob?> startCatalogScrape(
       confirmed.addAll(matches ?? const []);
     }
 
+    Future<CatalogPerformer?> pick(ScrapeSourceId source) async {
+      if (!context.mounted) return null;
+      return Navigator.of(context).push<CatalogPerformer>(
+        MaterialPageRoute(
+          builder: (_) => CatalogPerformerLookupView(
+            db: db,
+            name: name,
+            aliases: aliases,
+            source: source,
+          ),
+        ),
+      );
+    }
+
+    const perverzija = ScrapeSourceId.perverzija;
+    if (requested.contains(perverzija) && !profiles.containsKey(perverzija)) {
+      final match = await pick(perverzija);
+      if (match != null) confirmed.add(match);
+    }
+
     const stash = ScrapeSourceId.stashdb;
     var stashReady = false;
     if (requested.contains(stash)) {
       final key = (await db.getSetting(stashDbApiKeySetting))?.trim() ?? '';
       stashReady = key.isNotEmpty;
       if (!context.mounted) return null;
-      if (!stashReady && profiles.containsKey(stash)) {
-        stashReady =
-            await editStashDbKey(context, db) == StashDbKeyUpdate.saved;
-      } else if (!profiles.containsKey(stash)) {
-        final match = await Navigator.of(context).push<CatalogPerformer>(
-          MaterialPageRoute(
-            builder: (_) =>
-                StashDbLookupView(db: db, name: name, aliases: aliases),
-          ),
-        );
-        if (match != null) {
-          confirmed.add(match);
-          stashReady = true;
+      if (stashReady || !requested.contains(perverzija)) {
+        if (!profiles.containsKey(stash)) {
+          final match = await pick(stash);
+          if (match != null) {
+            confirmed.add(match);
+            stashReady = true;
+          }
+        } else if (!stashReady) {
+          stashReady =
+              await editStashDbKey(context, db) == StashDbKeyUpdate.saved;
         }
       }
+    }
+
+    const adultEmbed = ScrapeSourceId.adultEmbed;
+    final westernReady =
+        (stashReady &&
+            (profiles.containsKey(stash) ||
+                confirmed.any((person) => person.source == stash))) ||
+        profiles.containsKey(perverzija) ||
+        confirmed.any((person) => person.source == perverzija);
+    if (original.replaceActressImage &&
+        westernReady &&
+        requested.any(ScrapeWorksGroup.western.sources.contains) &&
+        !profiles.containsKey(adultEmbed)) {
+      final match = await pick(adultEmbed);
+      if (match != null) confirmed.add(match);
     }
 
     if (!context.mounted) return null;
@@ -109,29 +144,29 @@ Future<ScrapeJob?> startCatalogScrape(
       if (source == stash && !stashReady) return false;
       return profiles.containsKey(source);
     }).toList();
-    if (enabled.length != requested.length) {
+    final unavailable = requested
+        .where(
+          (source) =>
+              !enabled.contains(source) &&
+              !(source == stash && !stashReady && enabled.contains(perverzija)),
+        )
+        .toList();
+    if (unavailable.isNotEmpty) {
       if (!context.mounted) return null;
       AppSnackBar.showInfo(
         context,
         l10n.catalogSourceIncomplete(
-          requested
-              .where((source) => !enabled.contains(source))
-              .map((source) => source.catalogLabel!)
-              .join(' · '),
+          unavailable.map((source) => source.catalogLabel!).join(' · '),
         ),
       );
     }
     if (enabled.isEmpty) return null;
 
-    final original = WorkScrapeOptions.decode(
-      await db.getSetting('works_scrape_options'),
-    );
     final options = enabled.any(ScrapeWorksGroup.japanese.sources.contains)
         ? original
         : original.copyWith(
             syncDetails: false,
             scrapeAliases: false,
-            replaceActressImage: false,
             selectedCategories: const [],
           );
     if (!context.mounted) return null;
@@ -144,6 +179,13 @@ Future<ScrapeJob?> startCatalogScrape(
         confirmedPerformers: {
           for (final source in enabled)
             if (profiles[source] case final String id) source: id,
+          if (options.replaceActressImage) ...{
+            if (enabled.any((source) => source.isFc2))
+              if (profiles[ScrapeSourceId.fc2db] case final String id)
+                ScrapeSourceId.fc2db: id,
+            if (enabled.any(ScrapeWorksGroup.western.sources.contains))
+              if (profiles[adultEmbed] case final String id) adultEmbed: id,
+          },
         },
       ),
     );

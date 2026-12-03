@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 
 import '../components/app_snackbar.dart';
+import '../components/perverzija_credit.dart';
 import '../components/website_verification_dialog.dart';
 import '../core/database.dart';
 import '../l10n/app_localizations.dart';
 import '../models/catalog_identity.dart';
 import '../models/scrape_source_settings.dart';
 import '../services/catalog/confirmed_catalog_source.dart';
+import '../services/catalog/catalog_image.dart';
+import '../services/catalog/public_western_catalog.dart';
 import '../services/catalog/stashdb_source.dart';
 import '../services/website_verification.dart';
 
@@ -223,23 +226,29 @@ class _StashDbKeyDialogState extends State<_StashDbKeyDialog> {
   }
 }
 
-class StashDbLookupView extends StatefulWidget {
-  const StashDbLookupView({
+class CatalogPerformerLookupView extends StatefulWidget {
+  const CatalogPerformerLookupView({
     super.key,
     required this.db,
     required this.name,
     required this.aliases,
+    this.source = ScrapeSourceId.stashdb,
   });
 
   final AppDatabase db;
   final String name;
   final List<String> aliases;
+  final ScrapeSourceId source;
 
   @override
-  State<StashDbLookupView> createState() => _StashDbLookupViewState();
+  State<CatalogPerformerLookupView> createState() =>
+      _CatalogPerformerLookupViewState();
 }
 
-class _StashDbLookupViewState extends State<StashDbLookupView> {
+class _CatalogPerformerLookupViewState
+    extends State<CatalogPerformerLookupView> {
+  bool get _usesStashKey => widget.source == ScrapeSourceId.stashdb;
+  String get _sourceLabel => widget.source.catalogLabel!;
   late final _name = TextEditingController(text: widget.name);
   List<CatalogPerformer>? _results;
   bool _busy = false;
@@ -264,6 +273,16 @@ class _StashDbLookupViewState extends State<StashDbLookupView> {
       _results = null;
     });
     try {
+      if (!_usesStashKey) {
+        final client = PublicWesternCatalogClient(widget.source);
+        try {
+          final result = await client.search(name);
+          if (mounted) setState(() => _results = result);
+        } finally {
+          client.close();
+        }
+        return;
+      }
       final key = (await widget.db.getSetting(stashDbApiKeySetting))?.trim();
       if (!mounted) return;
       if (key == null || key.isEmpty) {
@@ -280,13 +299,15 @@ class _StashDbLookupViewState extends State<StashDbLookupView> {
     } on CatalogSourceException catch (error) {
       if (!mounted) return;
       setState(
-        () => _notice = error.status == 401 || error.status == 403
-            ? l10n.catalogStashKeyNeeded
-            : l10n.catalogSourceIncomplete('StashDB'),
+        () => _notice = switch (error.status) {
+          401 || 403 when _usesStashKey => l10n.catalogStashKeyNeeded,
+          429 => l10n.scrapeStatusRateLimited,
+          _ => l10n.catalogSourceIncomplete(_sourceLabel),
+        },
       );
     } on Exception {
       if (mounted) {
-        setState(() => _notice = l10n.catalogSourceIncomplete('StashDB'));
+        setState(() => _notice = l10n.catalogSourceIncomplete(_sourceLabel));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -297,17 +318,47 @@ class _StashDbLookupViewState extends State<StashDbLookupView> {
     final l10n = AppLocalizations.of(context);
     setState(() => _busy = true);
     try {
-      final key = (await widget.db.getSetting(stashDbApiKeySetting))?.trim();
-      if (!mounted) return;
-      if (key == null || key.isEmpty) {
-        setState(() => _notice = l10n.catalogStashKeyNeeded);
-        return;
+      if (_usesStashKey) {
+        final key = (await widget.db.getSetting(stashDbApiKeySetting))?.trim();
+        if (!mounted) return;
+        if (key == null || key.isEmpty) {
+          setState(() => _notice = l10n.catalogStashKeyNeeded);
+          return;
+        }
       }
+      CatalogImage? portrait;
+      if (!_usesStashKey) {
+        final client = PublicWesternCatalogClient(widget.source);
+        try {
+          final uri = await client.portrait(person.id);
+          if (uri != null) portrait = await bestCatalogImage([uri]);
+        } on Exception {
+          // A portrait preview is optional for confirming the listing.
+        } finally {
+          client.close();
+        }
+      }
+      if (!mounted) return;
+      final preview = portrait;
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
           title: Text(l10n.catalogConfirmImport),
-          content: Text('${person.name} · StashDB\n${widget.name}'),
+          scrollable: true,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('${person.name} · $_sourceLabel\n${widget.name}'),
+              if (preview != null) ...[
+                const SizedBox(height: 8),
+                Image.memory(preview.bytes, height: 180, fit: BoxFit.contain),
+                Text(
+                  '${preview.dimensions.width} × ${preview.dimensions.height}',
+                ),
+              ],
+              if (widget.source == perverzijaSource) const PerverzijaCredit(),
+            ],
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
@@ -315,7 +366,11 @@ class _StashDbLookupViewState extends State<StashDbLookupView> {
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, true),
-              child: Text(l10n.catalogImportWorks),
+              child: Text(
+                widget.source == adultEmbedSource
+                    ? l10n.done
+                    : l10n.catalogImportWorks,
+              ),
             ),
           ],
         ),
@@ -334,17 +389,20 @@ class _StashDbLookupViewState extends State<StashDbLookupView> {
     final l10n = AppLocalizations.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: Text(l10n.catalogStashSearch),
+        title: Text(_usesStashKey ? l10n.catalogStashSearch : _sourceLabel),
         actions: [
           TextButton(
             onPressed: _busy ? null : () => Navigator.pop(context),
             child: Text(l10n.catalogSkipSource),
           ),
-          IconButton(
-            tooltip: l10n.catalogStashKey,
-            onPressed: _busy ? null : () => editStashDbKey(context, widget.db),
-            icon: const Icon(Icons.key_outlined),
-          ),
+          if (_usesStashKey)
+            IconButton(
+              tooltip: l10n.catalogStashKey,
+              onPressed: _busy
+                  ? null
+                  : () => editStashDbKey(context, widget.db),
+              icon: const Icon(Icons.key_outlined),
+            ),
         ],
       ),
       body: Center(
@@ -354,7 +412,7 @@ class _StashDbLookupViewState extends State<StashDbLookupView> {
             padding: const EdgeInsets.all(16),
             children: [
               TextField(
-                key: const Key('stashdb-performer-search'),
+                key: Key('${widget.source.storageValue}-performer-search'),
                 controller: _name,
                 enabled: !_busy,
                 textInputAction: TextInputAction.search,
@@ -387,16 +445,19 @@ class _StashDbLookupViewState extends State<StashDbLookupView> {
                 ),
               if (_results?.isEmpty == true)
                 ListTile(title: Text(l10n.dataNotFound)),
+              if (widget.source == perverzijaSource &&
+                  _results?.isNotEmpty == true)
+                const PerverzijaCredit(),
               for (final person in _results ?? const <CatalogPerformer>[])
                 ListTile(
-                  key: ValueKey('stashdb-${person.id}'),
+                  key: ValueKey('${widget.source.storageValue}-${person.id}'),
                   leading: const Icon(Icons.person_outline),
                   title: Text(person.name),
                   subtitle:
                       [
                         person.description,
                         ...person.aliases,
-                      ].whereType<String>().isEmpty
+                      ].whereType<String>().every((item) => item.isEmpty)
                       ? null
                       : Text(
                           [?person.description, ...person.aliases].join(' · '),

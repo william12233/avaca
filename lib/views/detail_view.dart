@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import '../components/perverzija_credit.dart';
 import 'package:avaca/l10n/app_localizations.dart';
 import '../components/aligned_app_bar_back_button.dart';
 import '../components/adaptive_page_layout.dart';
@@ -37,10 +38,16 @@ ButtonStyle _detailOutlinedButtonStyle({
 }
 
 class DetailView extends StatefulWidget {
-  const DetailView({super.key, required this.db, required this.actressId});
+  const DetailView({
+    super.key,
+    required this.db,
+    required this.actressId,
+    this.now = DateTime.now,
+  });
 
   final AppDatabase db;
   final int actressId;
+  final DateTime Function() now;
 
   @override
   State<DetailView> createState() => _DetailViewState();
@@ -835,7 +842,7 @@ class _DetailViewState extends State<DetailView> {
       );
     }
 
-    return ClipRRect(
+    final portrait = ClipRRect(
       key: const Key('detail-profile-image'),
       borderRadius: BorderRadius.circular(radius),
       child: Image.file(
@@ -844,6 +851,11 @@ class _DetailViewState extends State<DetailView> {
         height: imageSize,
         fit: BoxFit.cover,
       ),
+    );
+    if (!PerverzijaCredit.isPortrait(imgPath)) return portrait;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [portrait, const PerverzijaCredit()],
     );
   }
 
@@ -1295,7 +1307,7 @@ class _DetailViewState extends State<DetailView> {
             if (selectedDate != null)
               Text(
                 AppLocalizations.of(context).ageWithBirthDate(
-                  _ageOn(selectedDate, DateTime.now()),
+                  _ageOn(selectedDate, widget.now()),
                   _displayDate(selectedDate),
                 ),
                 style: TextStyle(

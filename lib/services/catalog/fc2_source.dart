@@ -8,11 +8,15 @@ import '../../models/catalog_identity.dart';
 import '../../models/scrape_source_settings.dart';
 import '../../models/work.dart';
 import '../http_safety.dart';
+import '../safe_image.dart';
 import '../scrape/scrape_models.dart';
 import '../website_verification.dart';
 import 'confirmed_catalog_source.dart';
+import 'catalog_image.dart';
 
 const fc2CatalogSources = [ScrapeSourceId.fc2db, ScrapeSourceId.fc2cmadb];
+
+typedef Fc2ConnectionSample = ({bool singleWork, ImageDimensions? cover});
 
 final class Fc2Lookup {
   const Fc2Lookup({
@@ -125,7 +129,10 @@ final class Fc2CatalogClient {
     return null;
   }
 
-  Future<void> checkConnection(ScrapeSourceId source) async {
+  Future<void> checkConnection(
+    ScrapeSourceId source, {
+    void Function(Fc2ConnectionSample)? onSample,
+  }) async {
     if (source == ScrapeSourceId.fc2db) {
       final directoryUri = Uri.https('fc2db.net', '/actress/');
       final directory = _databasePage(await _database.get(directoryUri));
@@ -134,7 +141,15 @@ final class Fc2CatalogClient {
         final profileUrl = directoryUri.resolve(link.attributes['href']!);
         final performer = readPerformerUrl(profileUrl.toString());
         if (performer?.$1 != source) continue;
-        await profile(source, performer!.$2, 1);
+        final catalog = await profile(source, performer!.$2, 1);
+        if (onSample != null) {
+          final code = catalog.details.firstOrNull?.code;
+          final id = code == null ? null : fc2ProductId(code);
+          await _reportConnectionSample(
+            onSample,
+            id == null ? null : () async => (await _databaseWork(id))?.$1,
+          );
+        }
         return;
       }
     } else if (source == ScrapeSourceId.fc2cmadb) {
@@ -148,6 +163,13 @@ final class Fc2CatalogClient {
       for (final id in ids.take(3)) {
         final article = await _communityArticle(id);
         if (article == null) continue;
+        if (onSample != null) {
+          await _reportConnectionSample(
+            onSample,
+            () async => _communityWork(id, article.work),
+          );
+          onSample = null;
+        }
         final cast = await _communityCast(article.uri, article.data);
         if (cast.isEmpty) continue;
         await profile(source, cast.first.id, 1);
@@ -160,6 +182,20 @@ final class Fc2CatalogClient {
       source,
       'Could not verify a performer catalog.',
     );
+  }
+
+  Future<void> _reportConnectionSample(
+    void Function(Fc2ConnectionSample) onSample,
+    Future<ScrapeWorkDetails?> Function()? load,
+  ) async {
+    ScrapeWorkDetails? work;
+    try {
+      work = await load?.call();
+    } on Exception {
+      // The independent catalog result remains available.
+    }
+    final cover = work == null ? null : await bestCatalogImage(work.imageUris);
+    onSample((singleWork: work != null, cover: cover?.dimensions));
   }
 
   Future<void> recheckCommunityWorks(Fc2CommunityWorksDenied denial) async {
@@ -177,6 +213,7 @@ final class Fc2CatalogClient {
   Future<Fc2Lookup> lookup(
     String productId, {
     Iterable<ScrapeSourceId> sources = fc2CatalogSources,
+    bool includeOtherCovers = false,
   }) async {
     final failed = <String>[];
     var needsAgeConfirmation = false;
@@ -222,10 +259,21 @@ final class Fc2CatalogClient {
     final cm = results[1];
     final official = results[2]?.$1;
     final base = db?.$1 ?? cm?.$1;
+    var work = base == null
+        ? official
+        : _mergeWork(cm == null ? base : _mergeWork(cm.$1, base), official);
+    if (work != null && includeOtherCovers) {
+      work = work.copyWith(
+        imageUris: await _collectCovers(
+          work.imageUris,
+          productId,
+          database: !sources.contains(ScrapeSourceId.fc2db),
+          community: !sources.contains(ScrapeSourceId.fc2cmadb),
+        ),
+      );
+    }
     return Fc2Lookup(
-      work: base == null
-          ? official
-          : _mergeWork(cm == null ? base : _mergeWork(cm.$1, base), official),
+      work: work,
       performers: [...?db?.$2, ...?cm?.$2],
       unavailableSources: [
         for (final label in ['FC2DB', 'FC2CMADB', 'FC2'])
@@ -233,6 +281,61 @@ final class Fc2CatalogClient {
       ],
       needsAgeConfirmation: needsAgeConfirmation,
     );
+  }
+
+  Future<List<Uri>> _collectCovers(
+    List<Uri> existing,
+    String productId, {
+    bool database = true,
+    bool community = true,
+  }) async {
+    final covers = {...existing};
+    if (database) {
+      try {
+        final result = await _databaseWork(productId);
+        covers.addAll(result?.$1.imageUris ?? const []);
+      } on Exception {
+        // Another source may still have the original.
+      }
+    }
+    if (community) {
+      try {
+        final article = await _communityArticle(productId);
+        if (article != null) {
+          covers.addAll(_communityWork(productId, article.work).imageUris);
+        }
+      } on Exception {
+        // Keep the other candidates when this article is unavailable.
+      }
+    }
+    return covers.toList();
+  }
+
+  Future<List<Uri>> databasePortraits(String performerId) async {
+    const source = ScrapeSourceId.fc2db;
+    if (!CatalogPerformer.validId(source, performerId)) return const [];
+    final uri = performerUri(source, performerId);
+    final response = await _database.get(uri);
+    final main = _databasePage(response).querySelector('main');
+    if (response.finalUri.path != uri.path ||
+        main?.querySelector('h1') == null) {
+      return const [];
+    }
+    final portrait = main?.querySelector(
+      'img.w-24.h-24.rounded-full.object-cover',
+    );
+    if (portrait == null) return const [];
+    final links = [
+      portrait.attributes['src'],
+      for (final item in (portrait.attributes['srcset'] ?? '').split(','))
+        item.trim().split(RegExp(r'\s+')).first,
+    ];
+    return {
+      for (final link in links)
+        if (link != null && link.isNotEmpty)
+          if (uri.resolve(link) case final Uri image)
+            if (acceptsFc2Portrait(image)) image,
+    }.toList();
   }
 
   Future<({Uri uri, Map<String, dynamic> data, Map<String, dynamic> work})?>
@@ -564,6 +667,11 @@ final class Fc2Source extends ConfirmedCatalogSource {
   final _details = <Uri, ScrapeWorkDetails>{};
 
   @override
+  Future<List<Uri>> fetchPortraits() => id == ScrapeSourceId.fc2db
+      ? client.databasePortraits(performerId)
+      : super.fetchPortraits();
+
+  @override
   Future<CatalogWorksPage> readWorksPage(int page) async {
     final result = await client.profile(id, performerId, page);
     for (final work in result.details) {
@@ -579,12 +687,15 @@ final class Fc2Source extends ConfirmedCatalogSource {
     if (details == null || productId == null) {
       throw CatalogSourceException(id, 'Missing catalog work details.');
     }
+    var enriched = details;
     try {
-      return _mergeWork(details, await client.officialWork(productId, id));
+      enriched = _mergeWork(details, await client.officialWork(productId, id));
     } on Exception {
       // Catalog data stays useful when the publisher removes or blocks a page.
-      return details;
     }
+    return enriched.copyWith(
+      imageUris: await client._collectCovers(enriched.imageUris, productId),
+    );
   }
 
   @override
@@ -594,12 +705,51 @@ final class Fc2Source extends ConfirmedCatalogSource {
   void close() => client.close();
 }
 
+bool acceptsFc2Portrait(Uri uri) =>
+    uri.scheme == 'https' &&
+    uri.userInfo.isEmpty &&
+    uri.port == 443 &&
+    uri.host == 'img.fc2db.net' &&
+    !RegExp(
+      r'(placeholder|no[-_]?image|default[-_]?avatar)',
+      caseSensitive: false,
+    ).hasMatch(uri.path);
+
 bool acceptsFc2Cover(Uri uri) =>
     uri.scheme == 'https' &&
     uri.userInfo.isEmpty &&
     (!uri.hasPort || uri.port == 443) &&
     (uri.host == 'img.fc2db.net' ||
-        RegExp(r'^storage\d+\.contents\.fc2\.com$').hasMatch(uri.host));
+        _fc2StorageHost.hasMatch(uri.host) ||
+        _fc2ThumbnailOriginal(uri) != null);
+
+final _fc2StorageHost = RegExp(r'^storage\d+\.contents\.fc2\.com$');
+
+Uri? _fc2ThumbnailOriginal(Uri uri) {
+  if (uri.scheme != 'https' ||
+      uri.userInfo.isNotEmpty ||
+      uri.port != 443 ||
+      uri.host != 'contents-thumbnail2.fc2.com') {
+    return null;
+  }
+  final segments = uri.pathSegments;
+  if (segments.length < 3 ||
+      segments.first != 'w276' ||
+      !_fc2StorageHost.hasMatch(segments[1])) {
+    return null;
+  }
+  final filePath = segments.skip(2);
+  if (filePath.any(
+    (part) =>
+        part == '.' ||
+        part == '..' ||
+        part.contains('/') ||
+        part.contains('\\'),
+  )) {
+    return null;
+  }
+  return Uri(scheme: 'https', host: segments[1], pathSegments: filePath);
+}
 
 String? _validId(Object? value) =>
     fc2ProductId(value?.toString() ?? '', allowBare: true);
@@ -629,7 +779,7 @@ List<Uri> _images(Object? source, Uri base) => [
         case final String path)
       if (Uri.tryParse(path) case final Uri relative)
         if (base.resolveUri(relative) case final Uri uri)
-          if (acceptsFc2Cover(uri)) uri,
+          if (acceptsFc2Cover(uri)) ...[?_fc2ThumbnailOriginal(uri), uri],
 ];
 
 String? _japaneseDate(Object? value) {

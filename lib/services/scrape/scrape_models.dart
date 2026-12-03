@@ -319,6 +319,7 @@ final class ScrapeWorkDetails {
   ScrapeWorkDetails copyWith({
     Uri? sourceUri,
     List<ScrapeCatalogWorkEvidence>? catalogEvidence,
+    List<Uri>? imageUris,
   }) => ScrapeWorkDetails(
     source: source,
     code: code,
@@ -337,7 +338,7 @@ final class ScrapeWorkDetails {
     genres: genres,
     coPerformance: coPerformance,
     provenanceFacts: provenanceFacts,
-    imageUris: imageUris,
+    imageUris: imageUris ?? this.imageUris,
     originalImageEvidenceUris: originalImageEvidenceUris,
     fieldSources: fieldSources,
     sourceUri: sourceUri ?? this.sourceUri,

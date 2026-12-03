@@ -543,6 +543,11 @@
   "catalogStashVerifyAndSave": "驗證並儲存",
   "catalogStashKeyRejected": "StashDB 拒絕了這把 API Key，請從帳號頁重新複製完整的金鑰。",
   "catalogStashBrowserUnavailable": "此裝置無法開啟內建瀏覽器，仍可在下方貼上已有的 API Key。",
+  "catalogFc2ConnectionSample": "單片：{work} · 封面：{cover}",
+  "@catalogFc2ConnectionSample": {"placeholders": {"work": {"type": "String"}, "cover": {"type": "String"}}},
+  "catalogFc2ListStatus": "作品清單：{status}",
+  "@catalogFc2ListStatus": {"placeholders": {"status": {"type": "String"}}},
+  "catalogPerverzijaCredit": "資料來源 Perverzija DB",
   "catalogFc2WorksDenied": "作品清單遭拒（{status}）",
   "@catalogFc2WorksDenied": {
     "placeholders": {

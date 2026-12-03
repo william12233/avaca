@@ -1467,6 +1467,19 @@ class AppLocalizationsJa extends AppLocalizations {
       'この端末では内蔵ブラウザーを開けません。取得済みの API キーは貼り付けられます。';
 
   @override
+  String catalogFc2ConnectionSample(String work, String cover) {
+    return '作品：$work · カバー：$cover';
+  }
+
+  @override
+  String catalogFc2ListStatus(String status) {
+    return '作品一覧：$status';
+  }
+
+  @override
+  String get catalogPerverzijaCredit => 'データ提供元 Perverzija DB';
+
+  @override
   String catalogFc2WorksDenied(int status) {
     return '作品一覧にアクセスできません（$status）';
   }
@@ -2965,6 +2978,19 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   @override
   String get catalogStashBrowserUnavailable =>
       'この端末では内蔵ブラウザーを開けません。取得済みの API キーは貼り付けられます。';
+
+  @override
+  String catalogFc2ConnectionSample(String work, String cover) {
+    return '作品：$work · カバー：$cover';
+  }
+
+  @override
+  String catalogFc2ListStatus(String status) {
+    return '作品一覧：$status';
+  }
+
+  @override
+  String get catalogPerverzijaCredit => 'データ提供元 Perverzija DB';
 
   @override
   String catalogFc2WorksDenied(int status) {

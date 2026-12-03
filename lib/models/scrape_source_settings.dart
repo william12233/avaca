@@ -10,7 +10,7 @@ enum ScrapeWorksGroup {
     ScrapeSourceId.avwiki,
   ]),
   fc2([ScrapeSourceId.fc2db, ScrapeSourceId.fc2cmadb]),
-  western([ScrapeSourceId.stashdb]);
+  western([ScrapeSourceId.perverzija, ScrapeSourceId.stashdb]);
 
   const ScrapeWorksGroup(this.sources);
   final List<ScrapeSourceId> sources;
@@ -49,19 +49,26 @@ enum ScrapeSourceId {
   avwiki('avwiki'),
   fc2db('fc2db'),
   fc2cmadb('fc2cmadb'),
-  stashdb('stashdb');
+  stashdb('stashdb'),
+  perverzija('perverzija'),
+  adultEmbed('adultembed');
 
   const ScrapeSourceId(this.storageValue);
 
   final String storageValue;
 
   bool get isFc2 => this == fc2db || this == fc2cmadb;
-  bool get usesConfirmedPerformer => isFc2 || this == stashdb;
+  bool get usesConfirmedPerformer =>
+      isFc2 || this == stashdb || this == perverzija;
+  bool get supportsCatalogPerformer =>
+      usesConfirmedPerformer || this == adultEmbed;
 
   String? get catalogLabel => switch (this) {
     fc2db => 'FC2DB',
     fc2cmadb => 'FC2CMADB',
     stashdb => 'StashDB',
+    perverzija => 'Perverzija DB',
+    adultEmbed => 'AdultEmbed',
     _ => null,
   };
 
@@ -103,6 +110,7 @@ final class ScrapeSourceSettings {
   String encode({bool asPreferences = false}) {
     return jsonEncode({
       if (asPreferences) 'groupedWorksSources': true,
+      if (asPreferences) 'keylessWesternDefault': true,
       'actressDetailsSource': actressDetailsSource.storageValue,
       'worksSources': worksSources
           .map((source) => source.storageValue)
@@ -140,8 +148,17 @@ final class ScrapeSourceSettings {
             .whereType<String>()
             .map(ScrapeSourceId.fromStorage)
             .whereType<ScrapeSourceId>()
+            .where((source) => source != ScrapeSourceId.adultEmbed)
             .toSet()
             .toList();
+        if (json['keylessWesternDefault'] != true &&
+            !sources.contains(ScrapeSourceId.perverzija) &&
+            sources.contains(ScrapeSourceId.stashdb)) {
+          sources.insert(
+            sources.indexOf(ScrapeSourceId.stashdb),
+            ScrapeSourceId.perverzija,
+          );
+        }
         return legacy.copyWith(worksSources: sources, confirmedPerformers: {});
       }
     } on FormatException {
@@ -151,7 +168,7 @@ final class ScrapeSourceSettings {
       worksSources: {
         ...legacy.worksSources,
         ScrapeSourceId.fc2db,
-        ScrapeSourceId.stashdb,
+        ScrapeSourceId.perverzija,
       }.toList(),
       confirmedPerformers: {},
     );
@@ -176,7 +193,7 @@ final class ScrapeSourceSettings {
       if (rawPerformers is Map) {
         for (final entry in rawPerformers.entries) {
           final source = ScrapeSourceId.fromStorage(entry.key.toString());
-          if (source?.usesConfirmedPerformer == true &&
+          if (source?.supportsCatalogPerformer == true &&
               entry.value is String &&
               (entry.value as String).trim().isNotEmpty) {
             performers[source!] = (entry.value as String).trim();
@@ -208,7 +225,9 @@ final class ScrapeSourceSettings {
     if (rawSources is Iterable) {
       for (final raw in rawSources) {
         final source = ScrapeSourceId.fromStorage(raw?.toString());
-        if ((_isWorksSource(source) || performers.containsKey(source)) &&
+        if ((_isWorksSource(source) ||
+                (source?.usesConfirmedPerformer == true &&
+                    performers.containsKey(source))) &&
             !decoded.contains(source)) {
           decoded.add(source!);
         }
