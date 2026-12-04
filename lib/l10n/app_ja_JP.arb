@@ -520,5 +520,7 @@
   "catalogCoverCheck": "カバー：{result}",
   "catalogPortraitCheck": "出演者の写真：{result}",
   "catalogImageDownloadFailed": "画像のダウンロードに失敗しました",
-  "catalogCoverMissing": "提供元にカバーがありません"
+  "catalogCoverMissing": "提供元にカバーがありません",
+  "catalogFc2SignIn": "FC2CMADB にログイン",
+  "catalogFc2ReturnToProfile": "出演者ページに戻る"
 }

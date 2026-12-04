@@ -1518,6 +1518,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get catalogCoverMissing => '提供元にカバーがありません';
+
+  @override
+  String get catalogFc2SignIn => 'FC2CMADB にログイン';
+
+  @override
+  String get catalogFc2ReturnToProfile => '出演者ページに戻る';
 }
 
 /// The translations for Japanese, as used in Japan (`ja_JP`).
@@ -3034,4 +3040,10 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get catalogCoverMissing => '提供元にカバーがありません';
+
+  @override
+  String get catalogFc2SignIn => 'FC2CMADB にログイン';
+
+  @override
+  String get catalogFc2ReturnToProfile => '出演者ページに戻る';
 }

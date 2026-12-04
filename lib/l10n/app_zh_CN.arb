@@ -521,5 +521,7 @@
   "catalogCoverCheck": "封面：{result}",
   "catalogPortraitCheck": "女优照片：{result}",
   "catalogImageDownloadFailed": "图片下载失败",
-  "catalogCoverMissing": "来源缺少封面"
+  "catalogCoverMissing": "来源缺少封面",
+  "catalogFc2SignIn": "登录 FC2CMADB",
+  "catalogFc2ReturnToProfile": "返回女优页面"
 }

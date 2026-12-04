@@ -104,6 +104,7 @@ class _WebsiteVerificationDialogState
   bool _failed = false;
   bool _loaded = false;
   bool _pageReadable = false;
+  bool _returnFromSignIn = false;
   int? _httpStatus;
   int _navigation = 0;
   Uri? _visitedUri;
@@ -118,6 +119,7 @@ class _WebsiteVerificationDialogState
   }
 
   Future<void> _continue() async {
+    if (_checking || !_loaded || _controller == null) return;
     setState(() {
       _checking = true;
       _failed = false;
@@ -186,12 +188,33 @@ class _WebsiteVerificationDialogState
     final page = await _readPage();
     if (mounted && navigation == _navigation && _loaded) {
       setState(() => _pageReadable = page != null);
-      if (page == null && remaining > 0 && _httpStatus == null) {
+      if (page != null && request.finishWhenPageReady) {
+        unawaited(_continue());
+      } else if (page == null && remaining > 0 && _httpStatus == null) {
         _pagePoll?.cancel();
         _pagePoll = Timer(const Duration(milliseconds: 750), () {
           unawaited(_refreshPageStatus(remaining: remaining - 1));
         });
       }
+    }
+  }
+
+  Future<void> _openSignInOrProfile() async {
+    final browser = _controller;
+    if (browser == null) return;
+    final returning = _returnFromSignIn;
+    final target = returning ? request.uri : request.uri.resolve('/login');
+    setState(() => _returnFromSignIn = !returning);
+    try {
+      await browser.loadUrl(
+        urlRequest: URLRequest(url: WebUri(target.toString())),
+      );
+    } on Exception {
+      if (!mounted) return;
+      setState(() {
+        _returnFromSignIn = returning;
+        _failed = true;
+      });
     }
   }
 
@@ -287,8 +310,15 @@ class _WebsiteVerificationDialogState
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final checksPage = request.matchesPage != null;
+    final canOpenSignIn =
+        request.site == WebsiteVerificationSite.fc2cmadb &&
+        checksPage &&
+        !_pageReadable &&
+        (_returnFromSignIn || _httpStatus == 401 || _httpStatus == 403);
     final pageStatus = _pageReadable
         ? l10n.catalogFc2ListAvailable
+        : _returnFromSignIn
+        ? l10n.catalogFc2SignIn
         : switch (_httpStatus) {
             401 || 403 => l10n.scrapeStatusBlocked,
             404 || 410 => l10n.dataNotFound,
@@ -362,14 +392,26 @@ class _WebsiteVerificationDialogState
               Padding(padding: const EdgeInsets.all(8), child: failure),
             Padding(
               padding: const EdgeInsets.all(12),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.end,
+              child: OverflowBar(
+                alignment: MainAxisAlignment.end,
+                overflowAlignment: OverflowBarAlignment.end,
+                spacing: 8,
                 children: [
+                  if (canOpenSignIn)
+                    TextButton(
+                      onPressed: _checking || _controller == null
+                          ? null
+                          : _openSignInOrProfile,
+                      child: Text(
+                        _returnFromSignIn
+                            ? l10n.catalogFc2ReturnToProfile
+                            : l10n.catalogFc2SignIn,
+                      ),
+                    ),
                   TextButton(
                     onPressed: () => Navigator.of(context).pop(),
                     child: Text(l10n.cancel),
                   ),
-                  const SizedBox(width: 8),
                   FilledButton(
                     onPressed: _checking || !_loaded || _controller == null
                         ? null

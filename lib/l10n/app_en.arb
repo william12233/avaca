@@ -521,5 +521,7 @@
   "catalogCoverCheck": "Cover: {result}",
   "catalogPortraitCheck": "Portrait: {result}",
   "catalogImageDownloadFailed": "Image download failed",
-  "catalogCoverMissing": "Source has no cover"
+  "catalogCoverMissing": "Source has no cover",
+  "catalogFc2SignIn": "Sign in to FC2CMADB",
+  "catalogFc2ReturnToProfile": "Return to performer page"
 }

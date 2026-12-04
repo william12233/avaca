@@ -1565,4 +1565,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get catalogCoverMissing => 'Source has no cover';
+
+  @override
+  String get catalogFc2SignIn => 'Sign in to FC2CMADB';
+
+  @override
+  String get catalogFc2ReturnToProfile => 'Return to performer page';
 }

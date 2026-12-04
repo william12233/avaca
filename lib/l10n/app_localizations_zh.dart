@@ -1503,6 +1503,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get catalogCoverMissing => '來源缺少封面';
+
+  @override
+  String get catalogFc2SignIn => '登入 FC2CMADB';
+
+  @override
+  String get catalogFc2ReturnToProfile => '回到女優頁';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -3004,6 +3010,12 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get catalogCoverMissing => '来源缺少封面';
+
+  @override
+  String get catalogFc2SignIn => '登录 FC2CMADB';
+
+  @override
+  String get catalogFc2ReturnToProfile => '返回女优页面';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -4505,4 +4517,10 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get catalogCoverMissing => '來源缺少封面';
+
+  @override
+  String get catalogFc2SignIn => '登入 FC2CMADB';
+
+  @override
+  String get catalogFc2ReturnToProfile => '回到女優頁';
 }

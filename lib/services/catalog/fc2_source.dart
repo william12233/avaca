@@ -15,8 +15,15 @@ import 'confirmed_catalog_source.dart';
 import 'catalog_image.dart';
 
 const fc2CatalogSources = [ScrapeSourceId.fc2db, ScrapeSourceId.fc2cmadb];
+const fc2CommunityConnectionPerformerKey = 'fc2cmadb_connection_performer';
+const _communitySamplePerformer = '12502';
+const _communitySampleWork = '5017485';
 
 typedef Fc2ConnectionSample = ({bool singleWork, ImageDimensions? cover});
+typedef Fc2CommunityConnection = ({
+  String performerId,
+  bool backgroundReadable,
+});
 typedef Fc2Profile = ({
   String? name,
   List<ScrapeWorkDetails> details,
@@ -67,18 +74,23 @@ final class Fc2CommunityWorksDenied extends CatalogSourceException {
   final Uri uri;
   final String _performerId;
 
+  String get performerId => _performerId;
+
   bool get canOpenBrowser => status == 401 || status == 403;
 }
 
 final class Fc2CommunitySamplesUnavailable extends CatalogSourceException {
-  Fc2CommunitySamplesUnavailable(List<Fc2CommunityWorksDenied> attempts)
-    : attempts = List.unmodifiable(attempts),
-      super(
-        ScrapeSourceId.fc2cmadb,
-        'Sampled performer pages could not be read.',
-      );
+  Fc2CommunitySamplesUnavailable(
+    List<Fc2CommunityWorksDenied> attempts, {
+    this.verificationOffered = false,
+  }) : attempts = List.unmodifiable(attempts),
+       super(
+         ScrapeSourceId.fc2cmadb,
+         'Sampled performer pages could not be read.',
+       );
 
   final List<Fc2CommunityWorksDenied> attempts;
+  final bool verificationOffered;
 }
 
 final class Fc2CatalogClient {
@@ -177,86 +189,12 @@ final class Fc2CatalogClient {
         return;
       }
     } else if (source == ScrapeSourceId.fc2cmadb) {
-      final sampled = <String>{};
-      final failed = <Fc2CommunityWorksDenied>[];
-      Future<bool> samplePerformer(String id) async {
-        if (!sampled.add(id)) return false;
-        try {
-          final catalog = await profile(source, id, 1);
-          final work = catalog.details.firstOrNull;
-          final product = fc2ProductId(work?.code ?? '');
-          if (onSample case final report? when product != null) {
-            await _reportConnectionSample(report, () async {
-              final article = await _communityArticle(product);
-              return article == null
-                  ? null
-                  : _communityWork(product, article.work);
-            });
-            onSample = null;
-          }
-          return true;
-        } on Fc2CommunityWorksDenied catch (error) {
-          failed.add(error);
-        } on CatalogSourceException catch (error) {
-          if (error.status == 429) rethrow;
-        }
-        return false;
-      }
-
-      final confirmed = confirmedCommunityIds
-          .where((id) => CatalogPerformer.validId(source, id))
-          .toSet()
-          .take(3);
-      var listAvailable = false;
-      for (final id in confirmed) {
-        if (await samplePerformer(id)) {
-          listAvailable = true;
-          if (onSample == null) return;
-          break;
-        }
-      }
-      final Set<String> ids;
-      try {
-        final home = await _community.get(Uri.https('fc2cmadb.com', '/'));
-        final data = _inertia(home, component: 'Home');
-        final ranked = catalogRows(catalogMap(data?['props'])['ranking']);
-        ids = ranked
-            .map((row) => _validId(row['video_id']))
-            .whereType<String>()
-            .toSet();
-      } on Exception {
-        onSample?.call((singleWork: false, cover: null));
-        if (listAvailable) return;
-        if (failed.isNotEmpty) throw Fc2CommunitySamplesUnavailable(failed);
-        rethrow;
-      }
-      for (final id in ids.take(3)) {
-        final List<CatalogPerformer> cast;
-        try {
-          final article = await _communityArticle(id);
-          if (article == null) continue;
-          if (onSample case final report?) {
-            await _reportConnectionSample(
-              report,
-              () async => _communityWork(id, article.work),
-            );
-            onSample = null;
-          }
-          if (listAvailable) return;
-          if (sampled.length >= 3) break;
-          cast = await _communityCast(article.uri, article.data);
-        } on CatalogSourceException catch (error) {
-          if (error.status == 429 && !listAvailable) rethrow;
-          continue;
-        }
-        for (final person in cast) {
-          if (await samplePerformer(person.id)) return;
-          if (sampled.length == 3) throw Fc2CommunitySamplesUnavailable(failed);
-        }
-      }
-      onSample?.call((singleWork: false, cover: null));
-      if (listAvailable) return;
-      throw Fc2CommunitySamplesUnavailable(failed);
+      await checkCommunityConnection(
+        confirmedIds: confirmedCommunityIds,
+        openBrowser: false,
+        onSample: onSample,
+      );
+      return;
     } else {
       throw ArgumentError.value(source, 'source');
     }
@@ -264,6 +202,125 @@ final class Fc2CatalogClient {
       source,
       'Could not verify a performer catalog.',
     );
+  }
+
+  Future<Fc2CommunityConnection> checkCommunityConnection({
+    String? preferredId,
+    Iterable<String> confirmedIds = const [],
+    bool openBrowser = true,
+    void Function(Fc2ConnectionSample)? onSample,
+  }) async {
+    const source = ScrapeSourceId.fc2cmadb;
+    final sampled = <String>{};
+    final failed = <Fc2CommunityWorksDenied>[];
+
+    Future<void> reportWork(String id, {_CommunityArticle? article}) async {
+      if (onSample case final report?) {
+        onSample = null;
+        await _reportConnectionSample(report, () async {
+          final work = article ?? await _communityArticle(id);
+          return work == null ? null : _communityWork(id, work.work);
+        });
+      }
+    }
+
+    Future<Fc2CommunityConnection?> samplePerformer(String id) async {
+      if (!sampled.add(id)) return null;
+      try {
+        final catalog = await profile(source, id, 1);
+        final product = fc2ProductId(catalog.details.firstOrNull?.code ?? '');
+        if (product != null) {
+          await reportWork(product);
+        } else if (openBrowser) {
+          await reportWork(_communitySampleWork);
+        }
+        return (performerId: id, backgroundReadable: true);
+      } on Fc2CommunityWorksDenied catch (error) {
+        failed.add(error);
+      } on CatalogSourceException catch (error) {
+        if (error.status == 429) rethrow;
+      }
+      return null;
+    }
+
+    Future<Fc2CommunityConnection> finishUnavailable() async {
+      final denial = failed
+          .where((attempt) => attempt.canOpenBrowser)
+          .firstOrNull;
+      if (openBrowser && denial != null) {
+        try {
+          final backgroundReadable = await recheckCommunityWorks(
+            denial,
+            finishWhenPageReady: true,
+          );
+          await reportWork(_communitySampleWork);
+          return (
+            performerId: denial.performerId,
+            backgroundReadable: backgroundReadable,
+          );
+        } on Fc2CommunityWorksDenied {
+          await reportWork(_communitySampleWork);
+          throw Fc2CommunitySamplesUnavailable(
+            failed,
+            verificationOffered: true,
+          );
+        }
+      }
+      onSample?.call((singleWork: false, cover: null));
+      throw Fc2CommunitySamplesUnavailable(failed);
+    }
+
+    final candidates = {
+      ?preferredId,
+      ...confirmedIds
+          .where((id) => CatalogPerformer.validId(source, id))
+          .take(3),
+      // A fresh install can check the same known page used for manual verification.
+      if (openBrowser) _communitySamplePerformer,
+    };
+    for (final id in candidates.where(
+      (id) => CatalogPerformer.validId(source, id),
+    )) {
+      final result = await samplePerformer(id);
+      if (result != null) return result;
+    }
+    if (openBrowser && failed.any((attempt) => attempt.canOpenBrowser)) {
+      return finishUnavailable();
+    }
+
+    final Set<String> ids;
+    try {
+      final home = await _community.get(Uri.https('fc2cmadb.com', '/'));
+      final data = _inertia(home, component: 'Home');
+      final ranked = catalogRows(catalogMap(data?['props'])['ranking']);
+      ids = ranked
+          .map((row) => _validId(row['video_id']))
+          .whereType<String>()
+          .toSet();
+    } on Exception {
+      if (failed.isNotEmpty) return finishUnavailable();
+      onSample?.call((singleWork: false, cover: null));
+      rethrow;
+    }
+    final limit = sampled.length + 3;
+    for (final id in ids.take(3)) {
+      final List<CatalogPerformer> cast;
+      try {
+        final article = await _communityArticle(id);
+        if (article == null) continue;
+        await reportWork(id, article: article);
+        cast = await _communityCast(article.uri, article.data);
+      } on CatalogSourceException catch (error) {
+        if (error.status == 429) rethrow;
+        continue;
+      }
+      for (final person in cast) {
+        final result = await samplePerformer(person.id);
+        if (result != null) return result;
+        if (sampled.length >= limit) return finishUnavailable();
+      }
+    }
+    return finishUnavailable();
   }
 
   Future<void> _reportConnectionSample(
@@ -280,9 +337,15 @@ final class Fc2CatalogClient {
     onSample((singleWork: work != null, cover: cover?.dimensions));
   }
 
-  Future<bool> recheckCommunityWorks(Fc2CommunityWorksDenied denial) async {
+  Future<bool> recheckCommunityWorks(
+    Fc2CommunityWorksDenied denial, {
+    bool finishWhenPageReady = false,
+  }) async {
     if (!denial.canOpenBrowser) throw denial;
-    final access = await _openCommunityWorks(denial);
+    final access = await _openCommunityWorks(
+      denial,
+      finishWhenPageReady: finishWhenPageReady,
+    );
     if (!access.backgroundReadable && access.page == null) throw denial;
     return access.backgroundReadable;
   }
@@ -297,11 +360,13 @@ final class Fc2CatalogClient {
   }
 
   Future<({bool backgroundReadable, WebsitePage? page})> _openCommunityWorks(
-    Fc2CommunityWorksDenied denial,
-  ) {
+    Fc2CommunityWorksDenied denial, {
+    bool finishWhenPageReady = false,
+  }) {
     final page = _pageNumber(denial._requestUri);
     return _community.openDeniedPage(
       uri: denial._requestUri,
+      finishWhenPageReady: finishWhenPageReady,
       isExpectedPage: (get, response) async {
         await _communityPerformerWorks(
           response,

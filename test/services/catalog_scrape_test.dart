@@ -156,6 +156,85 @@ void main() {
   );
 
   test(
+    'FC2CMADB default test verifies a known page on a clean install',
+    () async {
+      final db = await _database();
+      final manager = WebsiteSessionManager.forDatabase(db);
+      final requests = <Uri>[];
+      final transport = MockClient((request) async {
+        final uri = request.url;
+        requests.add(uri);
+        if (request.headers['cookie'] != 'session=confirmed') {
+          return http.Response('', 403);
+        }
+        return _inertia('Actresses/Show', {
+          'actress': {'id': uri.pathSegments.last},
+          'articles': {'data': []},
+        });
+      });
+      addTearDown(transport.close);
+
+      var prompts = 0;
+      var exportSession = false;
+      manager.handler = (verification) async {
+        prompts++;
+        expect(verification.finishWhenPageReady, isTrue);
+        expect(
+          verification.uri,
+          Uri.https('fc2cmadb.com', '/actresses/12502', {'page': '1'}),
+        );
+        verification.acceptPage!((
+          uri: verification.uri,
+          heading: 'Test performer',
+          data: null,
+          links: ['https://fc2cmadb.com/articles/5017485'],
+          emptyWorks: false,
+        ));
+        return exportSession
+            ? verification.testSession(
+                const WebsiteSession(cookieHeader: 'session=confirmed'),
+              )
+            : null;
+      };
+
+      final first = Fc2CatalogClient(
+        client: transport,
+        websiteAccess: manager.forSite,
+      );
+      addTearDown(first.close);
+      expect(await first.checkCommunityConnection(), (
+        performerId: '12502',
+        backgroundReadable: false,
+      ));
+      expect(prompts, 1);
+      expect(requests.every((uri) => uri.path == '/actresses/12502'), isTrue);
+
+      exportSession = true;
+      expect(await first.checkCommunityConnection(), (
+        performerId: '12502',
+        backgroundReadable: true,
+      ));
+      expect(prompts, 2);
+
+      final reopened = Fc2CatalogClient(
+        client: transport,
+        websiteAccess: manager.forSite,
+      );
+      addTearDown(reopened.close);
+      requests.clear();
+      expect(
+        await reopened.checkCommunityConnection(
+          preferredId: '7',
+          confirmedIds: ['8'],
+        ),
+        (performerId: '7', backgroundReadable: true),
+      );
+      expect(requests.single.path, '/actresses/7');
+      expect(prompts, 2);
+    },
+  );
+
+  test(
     'database upgrade removes old credentials and preserves StashDB works',
     () async {
       final db = await _database();

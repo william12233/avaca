@@ -85,6 +85,7 @@ final class WebsiteVerification {
     this.accessDenied = false,
     this.matchesPage,
     this.acceptPage,
+    this.finishWhenPageReady = false,
   });
 
   final WebsiteVerificationSite site;
@@ -93,6 +94,7 @@ final class WebsiteVerification {
   final bool accessDenied;
   final bool Function(WebsitePage)? matchesPage;
   final void Function(WebsitePage)? acceptPage;
+  final bool finishWhenPageReady;
 }
 
 typedef WebsiteVerificationHandler =

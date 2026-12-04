@@ -2911,6 +2911,18 @@ abstract class AppLocalizations {
   /// In zh_TW, this message translates to:
   /// **'來源缺少封面'**
   String get catalogCoverMissing;
+
+  /// No description provided for @catalogFc2SignIn.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'登入 FC2CMADB'**
+  String get catalogFc2SignIn;
+
+  /// No description provided for @catalogFc2ReturnToProfile.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'回到女優頁'**
+  String get catalogFc2ReturnToProfile;
 }
 
 class _AppLocalizationsDelegate

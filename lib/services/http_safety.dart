@@ -141,6 +141,7 @@ class SafeHttpFetcher {
     required Future<bool> Function(WebsitePageRequest, SafeHttpResponse)
     isExpectedPage,
     required bool Function(WebsitePage) matchesPage,
+    bool finishWhenPageReady = false,
   }) async {
     final access = websiteAccess;
     if (access == null || !access.site.allows(uri)) {
@@ -152,6 +153,7 @@ class SafeHttpFetcher {
         site: access.site,
         uri: uri,
         accessDenied: true,
+        finishWhenPageReady: finishWhenPageReady,
         matchesPage: matchesPage,
         acceptPage: (candidate) {
           if (access.site.allows(candidate.uri) && matchesPage(candidate)) {

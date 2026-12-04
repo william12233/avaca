@@ -829,8 +829,7 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
       connectionTester:
           widget.scrapeSourceConnectionTester ?? _checkScrapeSourceConnection,
       fc2ConnectionTester: widget.scrapeSourceConnectionTester == null
-          ? (source, onSample) =>
-                _checkScrapeSourceConnection(source, onFc2Sample: onSample)
+          ? _checkFc2Connection
           : null,
       westernConnectionTester: widget.scrapeSourceConnectionTester == null
           ? (source, onSample) =>
@@ -854,7 +853,6 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
 
   Future<void> _checkScrapeSourceConnection(
     ScrapeSourceId source, {
-    ValueChanged<Fc2ConnectionSample>? onFc2Sample,
     ValueChanged<WesternConnectionSample>? onWesternSample,
   }) async {
     final websiteAccess = WebsiteSessionManager.forDatabase(widget.db).forSite;
@@ -912,18 +910,7 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
         }
       case ScrapeSourceId.fc2db:
       case ScrapeSourceId.fc2cmadb:
-        final client = Fc2CatalogClient(websiteAccess: websiteAccess);
-        try {
-          await client.checkConnection(
-            source,
-            onSample: onFc2Sample,
-            confirmedCommunityIds: source == ScrapeSourceId.fc2cmadb
-                ? await widget.db.recentCatalogPerformerIds(source, limit: 3)
-                : const [],
-          );
-        } finally {
-          client.close();
-        }
+        await _checkFc2Connection(source, null);
       case ScrapeSourceId.perverzija:
       case ScrapeSourceId.adultEmbed:
         final client = PublicWesternCatalogClient(source);
@@ -935,6 +922,34 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
         }
       case ScrapeSourceId.stashdb:
         throw ArgumentError.value(source, 'source');
+    }
+  }
+
+  Future<bool> _checkFc2Connection(
+    ScrapeSourceId source,
+    ValueChanged<Fc2ConnectionSample>? onSample,
+  ) async {
+    final db = widget.db;
+    final client = Fc2CatalogClient(
+      websiteAccess: WebsiteSessionManager.forDatabase(db).forSite,
+    );
+    try {
+      if (source == ScrapeSourceId.fc2db) {
+        await client.checkConnection(source, onSample: onSample);
+        return true;
+      }
+      final result = await client.checkCommunityConnection(
+        preferredId: await db.getSetting(fc2CommunityConnectionPerformerKey),
+        confirmedIds: await db.recentCatalogPerformerIds(source, limit: 3),
+        onSample: onSample,
+      );
+      await db.setSetting(
+        fc2CommunityConnectionPerformerKey,
+        result.performerId,
+      );
+      return result.backgroundReadable;
+    } finally {
+      client.close();
     }
   }
 
@@ -1568,7 +1583,7 @@ class _ScrapeSourcesSettingsBody extends StatefulWidget {
 
   final AppDatabase database;
   final ScrapeSourceConnectionTester connectionTester;
-  final Future<void> Function(
+  final Future<bool> Function(
     ScrapeSourceId,
     ValueChanged<Fc2ConnectionSample>,
   )?
@@ -1679,7 +1694,7 @@ class _ScrapeSourcesSettingsBodyState
 
         final testFc2 = widget.fc2ConnectionTester;
         final testWestern = widget.westernConnectionTester;
-        await _testConnection(source, () {
+        await _testConnection(source, () async {
           if (source.isFc2 && testFc2 != null) {
             return testFc2(source, (sample) {
               if (mounted) setState(() => _fc2Samples[source] = sample);
@@ -1687,11 +1702,13 @@ class _ScrapeSourcesSettingsBodyState
           }
           if ((source == perverzijaSource || source == adultEmbedSource) &&
               testWestern != null) {
-            return testWestern(source, (sample) {
+            await testWestern(source, (sample) {
               if (mounted) setState(() => _westernSamples[source] = sample);
             });
+          } else {
+            await widget.connectionTester(source);
           }
-          return widget.connectionTester(source);
+          return true;
         });
       }
     } finally {
@@ -1703,12 +1720,12 @@ class _ScrapeSourcesSettingsBodyState
 
   Future<void> _testConnection(
     ScrapeSourceId source,
-    Future<void> Function() check,
+    Future<bool> Function() check,
   ) async {
     var status = _ScrapeSourceConnectionStatus.connected;
     Fc2CommunitySamplesUnavailable? unavailable;
     try {
-      await check();
+      if (!await check()) status = _ScrapeSourceConnectionStatus.browserOnly;
     } on JavBusVerificationCancelledException {
       status = _ScrapeSourceConnectionStatus.verificationRequired;
     } on Fc2DbAgeConfirmationRequired {
@@ -1717,7 +1734,9 @@ class _ScrapeSourcesSettingsBodyState
       status = _ScrapeSourceConnectionStatus.verificationRequired;
     } on Fc2CommunitySamplesUnavailable catch (error) {
       unavailable = error;
-      status = _ScrapeSourceConnectionStatus.sampledWorksUnavailable;
+      status = error.verificationOffered
+          ? _ScrapeSourceConnectionStatus.verificationRequired
+          : _ScrapeSourceConnectionStatus.sampledWorksUnavailable;
     } on CatalogSourceException catch (error) {
       status = switch (error.status) {
         401 || 403 => _ScrapeSourceConnectionStatus.blocked,
@@ -1767,7 +1786,7 @@ class _ScrapeSourcesSettingsBodyState
     );
     if (!mounted) return;
     if (choice is Fc2CommunityWorksDenied) {
-      await _testFc2Works((client) async {
+      await _testFc2Works(choice.performerId, (client) async {
         try {
           return await client.recheckCommunityWorks(choice);
         } on Fc2CommunityWorksDenied {
@@ -1793,10 +1812,12 @@ class _ScrapeSourcesSettingsBodyState
       AppSnackBar.showError(context, l10n.catalogProfileUrl);
       return;
     }
-    await _testFc2Works((client) => client.checkCommunityProfile(profile!.$2));
+    final id = profile!.$2;
+    await _testFc2Works(id, (client) => client.checkCommunityProfile(id));
   }
 
   Future<void> _testFc2Works(
+    String performerId,
     Future<bool> Function(Fc2CatalogClient) check,
   ) async {
     if (_isTestingConnections) return;
@@ -1809,16 +1830,14 @@ class _ScrapeSourcesSettingsBodyState
       websiteAccess: WebsiteSessionManager.forDatabase(widget.database).forSite,
     );
     try {
-      var backgroundReadable = true;
       await _testConnection(ScrapeSourceId.fc2cmadb, () async {
-        backgroundReadable = await check(client);
+        final backgroundReadable = await check(client);
+        await widget.database.setSetting(
+          fc2CommunityConnectionPerformerKey,
+          performerId,
+        );
+        return backgroundReadable;
       });
-      if (mounted && !backgroundReadable) {
-        setState(() {
-          _connectionStatuses[ScrapeSourceId.fc2cmadb] =
-              _ScrapeSourceConnectionStatus.browserOnly;
-        });
-      }
     } finally {
       client.close();
       if (mounted) setState(() => _isTestingConnections = false);
@@ -1948,9 +1967,7 @@ class _ScrapeSourcesSettingsBodyState
     final colorScheme = Theme.of(context).colorScheme;
     final status =
         _connectionStatuses[source] ?? _ScrapeSourceConnectionStatus.notTested;
-    final unavailable =
-        source == ScrapeSourceId.fc2cmadb &&
-            status == _ScrapeSourceConnectionStatus.sampledWorksUnavailable
+    final unavailable = source == ScrapeSourceId.fc2cmadb
         ? _fc2SamplesUnavailable
         : null;
     final canOpenPages =

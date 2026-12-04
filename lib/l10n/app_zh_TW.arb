@@ -565,5 +565,7 @@
   "catalogPortraitCheck": "女優照：{result}",
   "@catalogPortraitCheck": {"placeholders": {"result": {"type": "String"}}},
   "catalogImageDownloadFailed": "圖片下載失敗",
-  "catalogCoverMissing": "來源缺少封面"
+  "catalogCoverMissing": "來源缺少封面",
+  "catalogFc2SignIn": "登入 FC2CMADB",
+  "catalogFc2ReturnToProfile": "回到女優頁"
 }
