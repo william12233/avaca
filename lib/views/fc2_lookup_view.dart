@@ -112,7 +112,12 @@ class _Fc2LookupViewState extends State<Fc2LookupView> {
       final client = _client();
       final String? name;
       try {
-        name = (await client.profile(profile.$1, profile.$2, 1)).name;
+        name = (await client.profile(
+          profile.$1,
+          profile.$2,
+          1,
+          allowBrowser: true,
+        )).name;
       } finally {
         client.close();
       }

@@ -83,6 +83,7 @@ class HttpActressImageDownloader implements ActressImageDownloader {
 enum ActressImageSyncStatus {
   notRequested,
   replaced,
+  kept,
   unavailable,
   downloadFailed,
   databaseFailed,
@@ -151,10 +152,15 @@ final class WorksScrapeFailure {
 }
 
 final class WorksScrapeImageFailure {
-  const WorksScrapeImageFailure({required this.code, required this.variants});
+  const WorksScrapeImageFailure({
+    required this.code,
+    required this.variants,
+    this.missingFromSource = false,
+  });
 
   final String code;
   final List<WorkImageVariant> variants;
+  final bool missingFromSource;
 }
 
 final class WorksScrapeSourceProgress {
@@ -399,8 +405,15 @@ class WorksScrapeService {
       settings.worksSources,
     );
     final useCatalogPortraits =
-        options.replaceActressImage &&
-        requestedWorkIds.any((source) => source.usesConfirmedPerformer);
+        existingActress != null &&
+        ((options.replaceActressImage &&
+                requestedWorkIds.any(
+                  (source) => source.usesConfirmedPerformer,
+                )) ||
+            (sources.containsKey(perverzijaSource) &&
+                !File(
+                  existingActress['img_path']?.toString() ?? '',
+                ).existsSync()));
     final detailsOptions = useCatalogPortraits
         ? options.copyWith(replaceActressImage: false)
         : options;
@@ -540,7 +553,8 @@ class WorksScrapeService {
       recordCollectionOutcome(detailsSourceId, detailsOutcome);
     }
     final detailsCollection = detailsOutcome?.collected;
-    ActressImageSyncStatus actressImageStatus = options.replaceActressImage
+    ActressImageSyncStatus actressImageStatus =
+        options.replaceActressImage || useCatalogPortraits
         ? ActressImageSyncStatus.unavailable
         : ActressImageSyncStatus.notRequested;
     ImageDimensions? actressImageDimensions;
@@ -597,6 +611,7 @@ class WorksScrapeService {
         actressId,
         settings.confirmedPerformers[adultEmbedSource],
         cancellationToken,
+        replaceExisting: options.replaceActressImage,
       );
     }
 
@@ -736,6 +751,7 @@ class WorksScrapeService {
       required _CanonicalWorkStatus status,
       WorksScrapeFailure? failure,
       Set<WorkImageVariant> imageFailures = const <WorkImageVariant>{},
+      bool imageMissingFromSource = false,
       String? reason,
       bool review = false,
       Map<String, Object?> metadata = const <String, Object?>{},
@@ -747,6 +763,7 @@ class WorksScrapeService {
           status: status,
           failure: failure,
           imageFailures: imageFailures,
+          imageMissingFromSource: imageMissingFromSource,
           reason: reason,
           review: review,
           metadata: metadata,
@@ -754,6 +771,7 @@ class WorksScrapeService {
         return;
       }
       existing.imageFailures.addAll(imageFailures);
+      existing.imageMissingFromSource |= imageMissingFromSource;
       if (status == _CanonicalWorkStatus.saved ||
           existing.status == _CanonicalWorkStatus.excluded) {
         existing.status = status;
@@ -929,6 +947,7 @@ class WorksScrapeService {
               code: code,
               status: _CanonicalWorkStatus.saved,
               imageFailures: savedWork.failedVariants,
+              imageMissingFromSource: savedWork.missingFromSource,
               reason: decision.reason,
               review: decision.reviewRequired,
               metadata: decisionMetadata,
@@ -998,6 +1017,7 @@ class WorksScrapeService {
           (outcome) => WorksScrapeImageFailure(
             code: outcome.code,
             variants: List.unmodifiable(outcome.imageFailures),
+            missingFromSource: outcome.imageMissingFromSource,
           ),
         )
         .toList(growable: false);
@@ -1011,6 +1031,10 @@ class WorksScrapeService {
         ) ||
         failed > 0 ||
         imageFailures.isNotEmpty ||
+        (useCatalogPortraits &&
+            (actressImageStatus == ActressImageSyncStatus.unavailable ||
+                actressImageStatus == ActressImageSyncStatus.downloadFailed ||
+                actressImageStatus == ActressImageSyncStatus.databaseFailed)) ||
         resolvedGroups.any((group) => group.hadSourceFailure);
     if (!cancelled) {
       _notify(
@@ -2423,10 +2447,12 @@ class WorksScrapeService {
   Future<(ActressImageSyncStatus, ImageDimensions?)> _syncCatalogPortrait(
     int actressId,
     String? adultEmbedSlug,
-    WorksScrapeCancellationToken? cancellationToken,
-  ) async {
+    WorksScrapeCancellationToken? cancellationToken, {
+    required bool replaceExisting,
+  }) async {
     final candidates = <Uri>[];
     final perverzijaPortraits = <Uri>{};
+    var lookupFailed = false;
     for (final source in sources.values.whereType<ConfirmedCatalogSource>()) {
       if (_isCancelled(cancellationToken)) break;
       try {
@@ -2436,7 +2462,7 @@ class WorksScrapeService {
         candidates.addAll(urls);
         if (source.id == perverzijaSource) perverzijaPortraits.addAll(urls);
       } on Exception {
-        // An independent portrait provider may still be available.
+        lookupFailed = true;
       }
     }
     if (adultEmbedSlug != null && !_isCancelled(cancellationToken)) {
@@ -2445,13 +2471,21 @@ class WorksScrapeService {
         final portrait = await client.portrait(adultEmbedSlug);
         if (portrait != null) candidates.add(portrait);
       } on Exception {
-        // The primary portrait can still be used.
+        lookupFailed = true;
       } finally {
         client.close();
       }
     }
-    if (candidates.isEmpty || _isCancelled(cancellationToken)) {
+    if (_isCancelled(cancellationToken)) {
       return (ActressImageSyncStatus.unavailable, null);
+    }
+    if (candidates.isEmpty) {
+      return (
+        lookupFailed
+            ? ActressImageSyncStatus.downloadFailed
+            : ActressImageSyncStatus.unavailable,
+        null,
+      );
     }
     final best = await _imageSemaphore.withPermit(
       () => bestCatalogImage(
@@ -2464,12 +2498,14 @@ class WorksScrapeService {
       final current = await db.getActressById(actressId);
       final previous = current?['img_path']?.toString() ?? '';
       final dimensions = await localCatalogImageDimensions(previous);
-      if (_isCancelled(cancellationToken) ||
-          current == null ||
-          (dimensions == null && File(previous).existsSync()) ||
+      if (_isCancelled(cancellationToken) || current == null) {
+        return (ActressImageSyncStatus.unavailable, null);
+      }
+      if (((!replaceExisting || dimensions == null) &&
+              File(previous).existsSync()) ||
           (dimensions != null &&
               dimensions.width * dimensions.height >= best.pixels)) {
-        return (ActressImageSyncStatus.unavailable, null);
+        return (ActressImageSyncStatus.kept, null);
       }
       final prefix = perverzijaPortraits.contains(best.sourceUri)
           ? 'actress_perverzija'
@@ -2791,6 +2827,8 @@ class WorksScrapeService {
     );
     await db.runManagedImageLifecycle(() => upsert(work));
     return _WorkImageSaveResult(
+      missingFromSource:
+          details.source == perverzijaSource && details.imageUris.isEmpty,
       failedVariants: {
         if (cardPath.failed) WorkImageVariant.card,
         if (detailPath.failed) WorkImageVariant.detail,
@@ -2816,6 +2854,10 @@ class WorksScrapeService {
       final urls = details.imageUris.where(
         (uri) => _acceptsCatalogCover(details.source, uri),
       );
+      final failed =
+          urls.isNotEmpty ||
+          (details.source == perverzijaSource &&
+              !File(currentPath).existsSync());
       if (imageUriDownloader == null) {
         if (catalogImage != null) {
           final existing = await localCatalogImageDimensions(currentPath);
@@ -2834,7 +2876,7 @@ class WorksScrapeService {
         }
         return _WorkImageResult(
           path: currentPath.isEmpty ? null : currentPath,
-          failed: urls.isNotEmpty,
+          failed: failed,
         );
       }
       for (final uri in urls) {
@@ -2851,7 +2893,7 @@ class WorksScrapeService {
       }
       return _WorkImageResult(
         path: currentPath.isEmpty ? null : currentPath,
-        failed: urls.isNotEmpty,
+        failed: failed,
       );
     }
     onImageDownload?.call(details.code, variant);
@@ -3232,6 +3274,7 @@ final class _CanonicalWorkOutcome {
     required this.status,
     this.failure,
     Set<WorkImageVariant> imageFailures = const <WorkImageVariant>{},
+    this.imageMissingFromSource = false,
     this.reason,
     this.review = false,
     Map<String, Object?> metadata = const <String, Object?>{},
@@ -3245,6 +3288,7 @@ final class _CanonicalWorkOutcome {
   bool review;
   Map<String, Object?> metadata;
   final Set<WorkImageVariant> imageFailures;
+  bool imageMissingFromSource;
 }
 
 final class _WorkImageResult {
@@ -3267,9 +3311,13 @@ final class _PreparedWorkImage {
 }
 
 final class _WorkImageSaveResult {
-  const _WorkImageSaveResult({required this.failedVariants});
+  const _WorkImageSaveResult({
+    required this.failedVariants,
+    required this.missingFromSource,
+  });
 
   final Set<WorkImageVariant> failedVariants;
+  final bool missingFromSource;
 }
 
 final class _SourceDetailScheduler {

@@ -54,6 +54,8 @@ final class WebsiteSessionManager {
           site: source,
           uri: verification.uri,
           accessDenied: verification.accessDenied,
+          matchesPage: verification.matchesPage,
+          acceptPage: verification.acceptPage,
           testSession: (candidate) async =>
               tested = await verification.testSession(candidate),
         ),

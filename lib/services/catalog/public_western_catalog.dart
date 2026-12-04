@@ -6,12 +6,20 @@ import '../../models/catalog_identity.dart';
 import '../../models/scrape_source_settings.dart';
 import '../../models/work.dart';
 import '../http_safety.dart';
+import '../safe_image.dart';
 import '../scrape/scrape_models.dart';
+import 'catalog_image.dart';
 import 'confirmed_catalog_source.dart';
 
 const perverzijaSource = ScrapeSourceId.perverzija;
 const adultEmbedSource = ScrapeSourceId.adultEmbed;
 final perverzijaAttributionUri = Uri.https('db.perverzija.com');
+
+typedef WesternImageCheck = ({bool failed, ImageDimensions? dimensions});
+typedef WesternConnectionSample = ({
+  WesternImageCheck portrait,
+  WesternImageCheck? cover,
+});
 
 bool acceptsWesternCatalogImage(Uri uri) =>
     uri.scheme == 'https' &&
@@ -41,10 +49,60 @@ final class PublicWesternCatalogClient {
   final String _host;
   late final SafeHttpFetcher _fetcher;
 
-  Future<void> checkConnection() async {
-    final data = await _get('/performers', {'per_page': '1'});
+  Future<WesternConnectionSample> checkConnection() async {
+    final data = await _get('/performers', {'per_page': '3'});
     final rows = data[source == perverzijaSource ? 'data' : 'results'];
-    _requireList(rows);
+    final slugs = _requireList(rows)
+        .map((row) => catalogText(row['slug']))
+        .whereType<String>()
+        .where((slug) => CatalogPerformer.validId(source, slug))
+        .take(3);
+    const missing = (failed: false, dimensions: null);
+    WesternImageCheck portraitCheck = missing;
+    WesternImageCheck? coverCheck = source == perverzijaSource ? missing : null;
+    for (final slug in slugs) {
+      final checks = await Future.wait<WesternImageCheck?>([
+        if (portraitCheck.dimensions == null)
+          _checkImages(() async => [?(await portrait(slug))])
+        else
+          Future.value(portraitCheck),
+        if (coverCheck?.dimensions == null && coverCheck != null)
+          _checkImages(() async {
+            final page = await works(slug, 1, perPage: 3);
+            return page.rows.map((row) => _imageUri(row['cover'])).nonNulls;
+          })
+        else
+          Future.value(coverCheck),
+      ]);
+      if (checks[0] case final check?
+          when check.dimensions != null || !portraitCheck.failed) {
+        portraitCheck = check;
+      }
+      if (checks[1] case final check?
+          when check.dimensions != null || coverCheck?.failed != true) {
+        coverCheck = check;
+      }
+      if (portraitCheck.dimensions != null &&
+          (coverCheck == null || coverCheck.dimensions != null)) {
+        break;
+      }
+    }
+    return (portrait: portraitCheck, cover: coverCheck);
+  }
+
+  static Future<WesternImageCheck> _checkImages(
+    Future<Iterable<Uri>> Function() load,
+  ) async {
+    try {
+      final urls = (await load()).toList();
+      final image = await bestCatalogImage(urls);
+      return (
+        failed: image == null && urls.isNotEmpty,
+        dimensions: image?.dimensions,
+      );
+    } on Exception {
+      return (failed: true, dimensions: null);
+    }
   }
 
   Future<List<CatalogPerformer>> search(String name) async {
@@ -97,12 +155,13 @@ final class PublicWesternCatalogClient {
 
   Future<({List<Map<String, dynamic>> rows, int pages})> works(
     String slug,
-    int page,
-  ) async {
+    int page, {
+    int perPage = 50,
+  }) async {
     _validateSlug(slug);
     final response = await _get('/performers/$slug/scenes', {
       'page': '$page',
-      'per_page': '50',
+      'per_page': '$perPage',
     });
     final meta = catalogMap(response['meta']);
     final pages = catalogInt(meta['pages']);

@@ -556,5 +556,14 @@
   "catalogJapaneseSources": "日系",
   "catalogNoEnabledSources": "這張女優卡沒有適用的已啟用作品來源。",
   "webVerificationUnavailable": "此裝置無法開啟內建瀏覽器，請返回刮削流程。",
-  "catalogSkipSource": "略過"
+  "catalogSkipSource": "略過",
+  "catalogFc2CheckingPage": "正在檢查女優頁…",
+  "catalogFc2BrowserInstructions": "作品清單載入後，請重新測試，確認背景刮削能否使用此工作階段。",
+  "catalogFc2BrowserOnly": "作品清單僅能在內建瀏覽器讀取",
+  "catalogCoverCheck": "封面：{result}",
+  "@catalogCoverCheck": {"placeholders": {"result": {"type": "String"}}},
+  "catalogPortraitCheck": "女優照：{result}",
+  "@catalogPortraitCheck": {"placeholders": {"result": {"type": "String"}}},
+  "catalogImageDownloadFailed": "圖片下載失敗",
+  "catalogCoverMissing": "來源缺少封面"
 }

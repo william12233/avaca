@@ -514,5 +514,12 @@
   "catalogJapaneseSources": "Japanese",
   "catalogNoEnabledSources": "No enabled work source matches this performer card.",
   "webVerificationUnavailable": "This device could not open the in-app browser. Return to scraping.",
-  "catalogSkipSource": "Skip"
+  "catalogSkipSource": "Skip",
+  "catalogFc2CheckingPage": "Checking performer page…",
+  "catalogFc2BrowserInstructions": "When the works list loads, retest to check whether background scraping can use this session.",
+  "catalogFc2BrowserOnly": "Works list readable in the browser only",
+  "catalogCoverCheck": "Cover: {result}",
+  "catalogPortraitCheck": "Portrait: {result}",
+  "catalogImageDownloadFailed": "Image download failed",
+  "catalogCoverMissing": "Source has no cover"
 }

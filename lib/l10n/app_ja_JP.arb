@@ -513,5 +513,12 @@
   "catalogJapaneseSources": "日本",
   "catalogNoEnabledSources": "この女優カードに利用できる取得元が有効になっていません。",
   "webVerificationUnavailable": "内蔵ブラウザーを開けません。取得画面に戻ってください。",
-  "catalogSkipSource": "スキップ"
+  "catalogSkipSource": "スキップ",
+  "catalogFc2CheckingPage": "出演者ページを確認しています…",
+  "catalogFc2BrowserInstructions": "作品一覧が表示されたら再テストし、バックグラウンドでこのセッションを利用できるか確認します。",
+  "catalogFc2BrowserOnly": "作品一覧は内蔵ブラウザでのみ閲覧できます",
+  "catalogCoverCheck": "カバー：{result}",
+  "catalogPortraitCheck": "出演者の写真：{result}",
+  "catalogImageDownloadFailed": "画像のダウンロードに失敗しました",
+  "catalogCoverMissing": "提供元にカバーがありません"
 }

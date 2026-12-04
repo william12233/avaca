@@ -422,12 +422,12 @@ void main() {
       expect(await db.getSetting(site.settingKey), isNull);
 
       publiclyReadable = true;
-      await client.recheckCommunityWorks(denial);
+      expect(await client.recheckCommunityWorks(denial), isTrue);
       expect(await db.getSetting(site.settingKey), isNull);
       publiclyReadable = false;
 
       allow = true;
-      await client.recheckCommunityWorks(denial);
+      expect(await client.recheckCommunityWorks(denial), isTrue);
       expect(prompts, 3);
       expect(
         WebsiteSession.decode(
@@ -442,6 +442,111 @@ void main() {
       );
       addTearDown(fresh.close);
       await fresh.checkConnection(ScrapeSourceId.fc2cmadb);
+      expect(prompts, 3);
+    },
+  );
+
+  test(
+    'FC2CMADB can import the same performer page visible only in WebView',
+    () async {
+      final db = await _database();
+      final manager = WebsiteSessionManager.forDatabase(db);
+      const source = ScrapeSourceId.fc2cmadb;
+      var status = 403;
+      var prompts = 0;
+      final requests = <String>[];
+      final transport = MockClient((request) async {
+        requests.add(request.url.path);
+        return request.url.path == '/actresses/7'
+            ? http.Response('', status)
+            : _inertia('Home', {'ranking': []});
+      });
+      addTearDown(transport.close);
+      final client = Fc2CatalogClient(
+        client: transport,
+        websiteAccess: manager.forSite,
+      );
+      addTearDown(client.close);
+      manager.handler = (request) async {
+        prompts++;
+        final firstPage = request.uri.queryParameters['page'] == '1';
+        final snapshot = (
+          uri: firstPage ? request.uri.replace(query: '') : request.uri,
+          data: firstPage
+              ? jsonEncode({
+                  'component': 'Actresses/Show',
+                  'props': {
+                    'actress': {'id': 7, 'name': 'Confirmed performer'},
+                    'articles': {
+                      'current_page': 1,
+                      'last_page': 2,
+                      'data': [
+                        {'video_id': '5017485'},
+                      ],
+                    },
+                  },
+                })
+              : null,
+          heading: 'Confirmed performer',
+          links: [
+            'https://fc2cmadb.com/articles/5017291',
+            'https://other.example/articles/9999',
+            'https://fc2cmadb.com/actresses/8?page=3',
+          ],
+        );
+        final other = (
+          uri: snapshot.uri.replace(path: '/actresses/8'),
+          data: snapshot.data,
+          heading: snapshot.heading,
+          links: snapshot.links,
+        );
+        expect(request.matchesPage!(other), isFalse);
+        request.acceptPage!(other);
+        expect(request.matchesPage!(snapshot), isTrue);
+        request.acceptPage!(snapshot);
+        expect(
+          await request.testSession(
+            const WebsiteSession(cookieHeader: 'access=denied'),
+          ),
+          isNull,
+        );
+        return null;
+      };
+
+      final sampleFailure = await client
+          .checkConnection(source, confirmedCommunityIds: ['7'])
+          .then<Fc2CommunitySamplesUnavailable>(
+            (_) => fail('Background request should remain denied'),
+            onError: (Object e) => e as Fc2CommunitySamplesUnavailable,
+          );
+      expect(requests.first, '/actresses/7');
+      expect(
+        await client.recheckCommunityWorks(sampleFailure.attempts.single),
+        isFalse,
+      );
+      final first = await client.profile(source, '7', 1, allowBrowser: true);
+      expect(first.name, 'Confirmed performer');
+      expect(first.details.single.code, 'FC2-PPV-5017485');
+      expect(first.page.nextPage, 2);
+      final second = await client.profile(source, '7', 2, allowBrowser: true);
+      expect(second.details.single.code, 'FC2-PPV-5017291');
+      expect(second.page.nextPage, isNull);
+      expect(
+        await db.getSetting(WebsiteVerificationSite.fc2cmadb.settingKey),
+        isNull,
+      );
+      for (status in [404, 429]) {
+        await expectLater(
+          client.profile(source, '7', 1, allowBrowser: true),
+          throwsA(
+            isA<CatalogSourceException>().having(
+              (e) => e.status,
+              'HTTP status',
+              status,
+            ),
+          ),
+        );
+      }
       expect(prompts, 3);
     },
   );

@@ -104,6 +104,12 @@ void main() {
                 {'slug': 'example', 'name': 'Example Performer'},
               ],
             });
+          case '/api/v1/performers':
+            return _json({
+              'results': [
+                {'slug': 'confirmed-example', 'name': 'Example Performer'},
+              ],
+            });
           case '/v1/performers/example':
             return _json({
               'data': {'slug': 'example', 'image': portrait},
@@ -141,7 +147,23 @@ void main() {
       }
 
       await http.runWithClient(() async {
-        Future<WorksScrapeResult> run() async {
+        final pvCheck = PublicWesternCatalogClient(perverzijaSource);
+        final aeCheck = PublicWesternCatalogClient(adultEmbedSource);
+        try {
+          final sample = await pvCheck.checkConnection();
+          expect(sample.portrait.dimensions, (width: 32, height: 48));
+          expect(sample.cover?.dimensions, (width: 192, height: 108));
+          final alternative = await aeCheck.checkConnection();
+          expect(alternative.portrait.dimensions, (width: 96, height: 128));
+          expect(alternative.cover, isNull);
+          fetchedPages.clear();
+          coverRequests = 0;
+        } finally {
+          pvCheck.close();
+          aeCheck.close();
+        }
+
+        Future<WorksScrapeResult> run({bool replacePortrait = false}) async {
           final api = PublicWesternCatalogClient(perverzijaSource);
           final people = await api.search('Example');
           expect(people.single.id, 'example');
@@ -153,9 +175,9 @@ void main() {
             return await service.scrape(
               actressId: actressId,
               actressName: 'Example Performer',
-              options: const WorkScrapeOptions(
+              options: WorkScrapeOptions(
                 syncDetails: false,
-                replaceActressImage: true,
+                replaceActressImage: replacePortrait,
                 fillMissingOnly: false,
               ),
               sourceSettings: const ScrapeSourceSettings(
@@ -174,10 +196,16 @@ void main() {
         final first = await run();
         expect(first.saved, 2);
         expect(first.actressImageDimensions, (width: 96, height: 128));
+        expect(first.imageFailures.single.code, 'PVDB-42');
+        expect(first.imageFailures.single.missingFromSource, isTrue);
         expect(fetchedPages, ['1', '2']);
         expect(coverRequests, 1);
         final avatarPath =
             (await db.getActressById(actressId))!['img_path'] as String;
+        expect(await localCatalogImageDimensions(avatarPath), (
+          width: 96,
+          height: 128,
+        ));
         final works = await db.getWorksForActress(actressId);
         final work = works.singleWhere((row) => row['code'] == 'PVDB-41');
         final cardPath = work['card_image_path'] as String;
@@ -188,7 +216,11 @@ void main() {
 
         largerImagesAvailable = false;
         final second = await run();
+        expect(second.actressImageStatus, ActressImageSyncStatus.notRequested);
         expect(second.actressImageDimensions, isNull);
+        final third = await run(replacePortrait: true);
+        expect(third.actressImageStatus, ActressImageSyncStatus.kept);
+        expect(third.actressImageDimensions, isNull);
         expect((await db.getActressById(actressId))!['img_path'], avatarPath);
         expect(await localCatalogImageDimensions(cardPath), (
           width: 192,

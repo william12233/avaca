@@ -1478,6 +1478,31 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get catalogSkipSource => '略過';
+
+  @override
+  String get catalogFc2CheckingPage => '正在檢查女優頁…';
+
+  @override
+  String get catalogFc2BrowserInstructions => '作品清單載入後，請重新測試，確認背景刮削能否使用此工作階段。';
+
+  @override
+  String get catalogFc2BrowserOnly => '作品清單僅能在內建瀏覽器讀取';
+
+  @override
+  String catalogCoverCheck(String result) {
+    return '封面：$result';
+  }
+
+  @override
+  String catalogPortraitCheck(String result) {
+    return '女優照：$result';
+  }
+
+  @override
+  String get catalogImageDownloadFailed => '圖片下載失敗';
+
+  @override
+  String get catalogCoverMissing => '來源缺少封面';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -2954,6 +2979,31 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get catalogSkipSource => '跳过';
+
+  @override
+  String get catalogFc2CheckingPage => '正在检查女优页面…';
+
+  @override
+  String get catalogFc2BrowserInstructions => '作品列表加载后，请重新测试，确认后台刮削能否使用此会话。';
+
+  @override
+  String get catalogFc2BrowserOnly => '作品列表仅能在内置浏览器读取';
+
+  @override
+  String catalogCoverCheck(String result) {
+    return '封面：$result';
+  }
+
+  @override
+  String catalogPortraitCheck(String result) {
+    return '女优照片：$result';
+  }
+
+  @override
+  String get catalogImageDownloadFailed => '图片下载失败';
+
+  @override
+  String get catalogCoverMissing => '来源缺少封面';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -4430,4 +4480,29 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get catalogSkipSource => '略過';
+
+  @override
+  String get catalogFc2CheckingPage => '正在檢查女優頁…';
+
+  @override
+  String get catalogFc2BrowserInstructions => '作品清單載入後，請重新測試，確認背景刮削能否使用此工作階段。';
+
+  @override
+  String get catalogFc2BrowserOnly => '作品清單僅能在內建瀏覽器讀取';
+
+  @override
+  String catalogCoverCheck(String result) {
+    return '封面：$result';
+  }
+
+  @override
+  String catalogPortraitCheck(String result) {
+    return '女優照：$result';
+  }
+
+  @override
+  String get catalogImageDownloadFailed => '圖片下載失敗';
+
+  @override
+  String get catalogCoverMissing => '來源缺少封面';
 }

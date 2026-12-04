@@ -1166,6 +1166,22 @@ class AppDatabase {
     ];
   }
 
+  Future<List<String>> recentCatalogPerformerIds(
+    ScrapeSourceId source, {
+    required int limit,
+  }) async {
+    final db = await database;
+    final rows = await db.query(
+      'actress_catalog_profiles',
+      columns: ['external_id'],
+      where: 'source = ?',
+      whereArgs: [source.storageValue],
+      orderBy: 'rowid DESC',
+      limit: limit,
+    );
+    return [for (final row in rows) row['external_id'] as String];
+  }
+
   Future<int?> getCatalogPerformerOwner(CatalogPerformer person) async {
     final db = await database;
     final rows = await db.query(

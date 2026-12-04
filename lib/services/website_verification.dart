@@ -69,18 +69,29 @@ final class WebsiteSession {
 
 typedef TestWebsiteSession = Future<WebsiteSession?> Function(WebsiteSession);
 
+typedef WebsitePage = ({
+  Uri uri,
+  String? data,
+  String? heading,
+  List<String> links,
+});
+
 final class WebsiteVerification {
   const WebsiteVerification({
     required this.site,
     required this.uri,
     required this.testSession,
     this.accessDenied = false,
+    this.matchesPage,
+    this.acceptPage,
   });
 
   final WebsiteVerificationSite site;
   final Uri uri;
   final TestWebsiteSession testSession;
   final bool accessDenied;
+  final bool Function(WebsitePage)? matchesPage;
+  final void Function(WebsitePage)? acceptPage;
 }
 
 typedef WebsiteVerificationHandler =

@@ -1492,6 +1492,32 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get catalogSkipSource => 'スキップ';
+
+  @override
+  String get catalogFc2CheckingPage => '出演者ページを確認しています…';
+
+  @override
+  String get catalogFc2BrowserInstructions =>
+      '作品一覧が表示されたら再テストし、バックグラウンドでこのセッションを利用できるか確認します。';
+
+  @override
+  String get catalogFc2BrowserOnly => '作品一覧は内蔵ブラウザでのみ閲覧できます';
+
+  @override
+  String catalogCoverCheck(String result) {
+    return 'カバー：$result';
+  }
+
+  @override
+  String catalogPortraitCheck(String result) {
+    return '出演者の写真：$result';
+  }
+
+  @override
+  String get catalogImageDownloadFailed => '画像のダウンロードに失敗しました';
+
+  @override
+  String get catalogCoverMissing => '提供元にカバーがありません';
 }
 
 /// The translations for Japanese, as used in Japan (`ja_JP`).
@@ -2982,4 +3008,30 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get catalogSkipSource => 'スキップ';
+
+  @override
+  String get catalogFc2CheckingPage => '出演者ページを確認しています…';
+
+  @override
+  String get catalogFc2BrowserInstructions =>
+      '作品一覧が表示されたら再テストし、バックグラウンドでこのセッションを利用できるか確認します。';
+
+  @override
+  String get catalogFc2BrowserOnly => '作品一覧は内蔵ブラウザでのみ閲覧できます';
+
+  @override
+  String catalogCoverCheck(String result) {
+    return 'カバー：$result';
+  }
+
+  @override
+  String catalogPortraitCheck(String result) {
+    return '出演者の写真：$result';
+  }
+
+  @override
+  String get catalogImageDownloadFailed => '画像のダウンロードに失敗しました';
+
+  @override
+  String get catalogCoverMissing => '提供元にカバーがありません';
 }

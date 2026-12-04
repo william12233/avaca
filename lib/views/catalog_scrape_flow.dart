@@ -151,12 +151,12 @@ Future<ScrapeJob?> startCatalogScrape(
         confirmedPerformers: {
           for (final source in enabled)
             if (profiles[source] case final String id) source: id,
+          if (enabled.any(ScrapeWorksGroup.western.sources.contains))
+            if (profiles[adultEmbed] case final String id) adultEmbed: id,
           if (options.replaceActressImage) ...{
             if (enabled.any((source) => source.isFc2))
               if (profiles[ScrapeSourceId.fc2db] case final String id)
                 ScrapeSourceId.fc2db: id,
-            if (enabled.any(ScrapeWorksGroup.western.sources.contains))
-              if (profiles[adultEmbed] case final String id) adultEmbed: id,
           },
         },
       ),

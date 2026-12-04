@@ -514,5 +514,12 @@
   "catalogJapaneseSources": "日系",
   "catalogNoEnabledSources": "这张女优卡没有适用的已启用作品来源。",
   "webVerificationUnavailable": "此设备无法打开内置浏览器，请返回刮削流程。",
-  "catalogSkipSource": "跳过"
+  "catalogSkipSource": "跳过",
+  "catalogFc2CheckingPage": "正在检查女优页面…",
+  "catalogFc2BrowserInstructions": "作品列表加载后，请重新测试，确认后台刮削能否使用此会话。",
+  "catalogFc2BrowserOnly": "作品列表仅能在内置浏览器读取",
+  "catalogCoverCheck": "封面：{result}",
+  "catalogPortraitCheck": "女优照片：{result}",
+  "catalogImageDownloadFailed": "图片下载失败",
+  "catalogCoverMissing": "来源缺少封面"
 }

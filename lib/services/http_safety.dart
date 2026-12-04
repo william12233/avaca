@@ -133,22 +133,30 @@ class SafeHttpFetcher {
     if (session != null && session.usable) _applyWebsiteSession(session);
   }
 
-  Future<bool> openDeniedPage({
+  Future<({bool backgroundReadable, WebsitePage? page})> openDeniedPage({
     required Uri uri,
     required Uri requestUri,
     required bool Function(SafeHttpResponse) isExpectedPage,
+    required bool Function(WebsitePage) matchesPage,
   }) async {
     final access = websiteAccess;
     if (access == null ||
         !access.site.allows(uri) ||
         !access.site.allows(requestUri)) {
-      return false;
+      return (backgroundReadable: false, page: null);
     }
+    WebsitePage? page;
     final session = await access.verify(
       WebsiteVerification(
         site: access.site,
         uri: uri,
         accessDenied: true,
+        matchesPage: matchesPage,
+        acceptPage: (candidate) {
+          if (access.site.allows(candidate.uri) && matchesPage(candidate)) {
+            page = candidate;
+          }
+        },
         testSession: (session) => _testWebsiteSession(
           session,
           access.site,
@@ -161,7 +169,7 @@ class SafeHttpFetcher {
     );
     if (session != null && session.usable) {
       _applyWebsiteSession(session);
-      return true;
+      return (backgroundReadable: true, page: page);
     }
 
     // Access can recover without a new browser cookie. Recheck after the
@@ -169,11 +177,13 @@ class SafeHttpFetcher {
     try {
       await (_websiteSessionLoad ??= _loadWebsiteSession(access));
       final response = await _request('GET', requestUri);
-      return response.statusCode == 200 &&
+      final readable =
+          response.statusCode == 200 &&
           !_requiresWebsiteVerification(response, access.site) &&
           isExpectedPage(response);
+      return (backgroundReadable: readable, page: page);
     } on Exception {
-      return false;
+      return (backgroundReadable: false, page: page);
     }
   }
 

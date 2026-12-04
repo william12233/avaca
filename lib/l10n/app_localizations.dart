@@ -2869,6 +2869,48 @@ abstract class AppLocalizations {
   /// In zh_TW, this message translates to:
   /// **'略過'**
   String get catalogSkipSource;
+
+  /// No description provided for @catalogFc2CheckingPage.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'正在檢查女優頁…'**
+  String get catalogFc2CheckingPage;
+
+  /// No description provided for @catalogFc2BrowserInstructions.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'作品清單載入後，請重新測試，確認背景刮削能否使用此工作階段。'**
+  String get catalogFc2BrowserInstructions;
+
+  /// No description provided for @catalogFc2BrowserOnly.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'作品清單僅能在內建瀏覽器讀取'**
+  String get catalogFc2BrowserOnly;
+
+  /// No description provided for @catalogCoverCheck.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'封面：{result}'**
+  String catalogCoverCheck(String result);
+
+  /// No description provided for @catalogPortraitCheck.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'女優照：{result}'**
+  String catalogPortraitCheck(String result);
+
+  /// No description provided for @catalogImageDownloadFailed.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'圖片下載失敗'**
+  String get catalogImageDownloadFailed;
+
+  /// No description provided for @catalogCoverMissing.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'來源缺少封面'**
+  String get catalogCoverMissing;
 }
 
 class _AppLocalizationsDelegate

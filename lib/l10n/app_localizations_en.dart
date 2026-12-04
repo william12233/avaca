@@ -1539,4 +1539,30 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get catalogSkipSource => 'Skip';
+
+  @override
+  String get catalogFc2CheckingPage => 'Checking performer page…';
+
+  @override
+  String get catalogFc2BrowserInstructions =>
+      'When the works list loads, retest to check whether background scraping can use this session.';
+
+  @override
+  String get catalogFc2BrowserOnly => 'Works list readable in the browser only';
+
+  @override
+  String catalogCoverCheck(String result) {
+    return 'Cover: $result';
+  }
+
+  @override
+  String catalogPortraitCheck(String result) {
+    return 'Portrait: $result';
+  }
+
+  @override
+  String get catalogImageDownloadFailed => 'Image download failed';
+
+  @override
+  String get catalogCoverMissing => 'Source has no cover';
 }

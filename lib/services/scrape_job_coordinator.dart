@@ -262,6 +262,18 @@ String? buildScrapeJobResultDiagnostic(WorksScrapeResult result) {
   for (final imageFailure in result.imageFailures) {
     lines.add(scrapeJobImageFailureMessage(imageFailure));
   }
+  switch (result.actressImageStatus) {
+    case ActressImageSyncStatus.unavailable:
+      lines.add('來源未提供可用的女優照');
+    case ActressImageSyncStatus.downloadFailed:
+      lines.add('女優照下載失敗');
+    case ActressImageSyncStatus.databaseFailed:
+      lines.add('女優照儲存失敗');
+    case ActressImageSyncStatus.notRequested:
+    case ActressImageSyncStatus.kept:
+    case ActressImageSyncStatus.replaced:
+      break;
+  }
   if (lines.isEmpty && result.partialSuccess) {
     lines.add('部分來源或作品有警告，請查看事件紀錄');
   }
@@ -274,6 +286,9 @@ String? buildScrapeJobResultDiagnostic(WorksScrapeResult result) {
 }
 
 String scrapeJobImageFailureMessage(WorksScrapeImageFailure failure) {
+  if (failure.missingFromSource) {
+    return '作品 ${failure.code}：來源缺少封面';
+  }
   final variants = failure.variants.map((variant) => variant.name).join('、');
   return '作品 ${failure.code}：圖片下載失敗（$variants）';
 }

@@ -859,6 +859,7 @@ class _WorksViewState extends State<WorksView> {
         case ActressImageSyncStatus.databaseFailed:
           notices.add(l10n.scrapeAvatarFailed);
         case ActressImageSyncStatus.notRequested:
+        case ActressImageSyncStatus.kept:
         case ActressImageSyncStatus.replaced:
           break;
       }
@@ -1417,6 +1418,7 @@ class _ScrapeResultDetailsBody extends StatelessWidget {
       ActressImageSyncStatus.downloadFailed ||
       ActressImageSyncStatus.databaseFailed => l10n.scrapeAvatarFailed,
       ActressImageSyncStatus.notRequested ||
+      ActressImageSyncStatus.kept ||
       ActressImageSyncStatus.replaced => null,
     };
     return _ScrapeSourceRow(
@@ -1532,7 +1534,9 @@ class _ScrapeResultDownloadBody extends StatelessWidget {
               for (final failure in failures)
                 _ScrapeFailureRow(
                   code: failure.code,
-                  reason: _scrapeImageFailureLabel(l10n, failure.variants),
+                  reason: failure.missingFromSource
+                      ? l10n.catalogCoverMissing
+                      : _scrapeImageFailureLabel(l10n, failure.variants),
                 ),
             ],
           ),
