@@ -596,7 +596,7 @@ void main() {
 
     expect(find.text('第一部測試作品'), findsOneWidget);
 
-    expect(find.text('135 分鐘'), findsOneWidget);
+    expect(find.text('收錄時間：135 分鐘'), findsOneWidget);
 
     expect(find.textContaining('プレステージ'), findsOneWidget);
 

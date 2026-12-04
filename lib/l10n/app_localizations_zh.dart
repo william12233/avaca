@@ -27,6 +27,36 @@ class AppLocalizationsZh extends AppLocalizations {
   String get saveCard => '儲存卡片';
 
   @override
+  String get avatarImportAndCrop => '匯入裁切';
+
+  @override
+  String get avatarCropFromWork => '從作品圖裁切';
+
+  @override
+  String get avatarChooseWork => '選擇作品';
+
+  @override
+  String get avatarChooseWorkImage => '選擇要裁切的作品圖';
+
+  @override
+  String get avatarPortraitImage => '直圖';
+
+  @override
+  String get avatarLargeImage => '大圖';
+
+  @override
+  String get avatarNoWorksWithImages => '這張女優卡片沒有可用的作品圖片。';
+
+  @override
+  String get workActresses => '女優';
+
+  @override
+  String get workRuntime => '收錄時間';
+
+  @override
+  String get fc2Seller => '販賣者';
+
+  @override
   String get changePhoto => '更換照片';
 
   @override
@@ -1537,6 +1567,36 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get saveCard => '保存卡片';
 
   @override
+  String get avatarImportAndCrop => '导入裁切';
+
+  @override
+  String get avatarCropFromWork => '从作品图裁切';
+
+  @override
+  String get avatarChooseWork => '选择作品';
+
+  @override
+  String get avatarChooseWorkImage => '选择要裁切的作品图';
+
+  @override
+  String get avatarPortraitImage => '竖图';
+
+  @override
+  String get avatarLargeImage => '大图';
+
+  @override
+  String get avatarNoWorksWithImages => '这张女优卡片没有可用的作品图片。';
+
+  @override
+  String get workActresses => '女优';
+
+  @override
+  String get workRuntime => '收录时间';
+
+  @override
+  String get fc2Seller => '销售者';
+
+  @override
   String get changePhoto => '更换照片';
 
   @override
@@ -3045,6 +3105,36 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get saveCard => '儲存卡片';
+
+  @override
+  String get avatarImportAndCrop => '匯入裁切';
+
+  @override
+  String get avatarCropFromWork => '從作品圖裁切';
+
+  @override
+  String get avatarChooseWork => '選擇作品';
+
+  @override
+  String get avatarChooseWorkImage => '選擇要裁切的作品圖';
+
+  @override
+  String get avatarPortraitImage => '直圖';
+
+  @override
+  String get avatarLargeImage => '大圖';
+
+  @override
+  String get avatarNoWorksWithImages => '這張女優卡片沒有可用的作品圖片。';
+
+  @override
+  String get workActresses => '女優';
+
+  @override
+  String get workRuntime => '收錄時間';
+
+  @override
+  String get fc2Seller => '販賣者';
 
   @override
   String get changePhoto => '更換照片';

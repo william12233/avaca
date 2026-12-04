@@ -71,6 +71,99 @@ void main() {
   );
 
   test(
+    'FC2CMADB portrait wins over larger FC2DB portrait and falls back when unavailable',
+    () async {
+      final folder = await Directory.systemTemp.createTemp(
+        'avaca_fc2_portrait_',
+      );
+      final db = AppDatabase.forTesting(
+        baseDir: folder.path,
+        databaseFactory: databaseFactoryFfi,
+      );
+      await db.init();
+      addTearDown(() async {
+        await db.close();
+        await folder.delete(recursive: true);
+      });
+      const database = ScrapeSourceId.fc2db;
+      const community = ScrapeSourceId.fc2cmadb;
+      const settings = ScrapeSourceSettings(
+        worksSources: [database, community],
+        confirmedPerformers: {database: '3', community: '7'},
+      );
+      for (final scenario in ['valid', 'placeholder', 'blocked', 'bad-image']) {
+        final actressName = 'Portrait $scenario';
+        await db.addActress(name: actressName, mainType: 'FC2');
+        final actress = (await db.getAllActresses()).singleWhere(
+          (row) => row['name'] == actressName,
+        );
+        final actressId = actress['id'] as int;
+        http.Response respond(http.Request request) {
+          final uri = request.url;
+          if (uri.host == 'fc2db.net' && uri.path == '/actress/3/') {
+            return http.Response('''
+              <main><h1>$actressName</h1>
+                <img class="w-24 h-24 rounded-full object-cover" src="https://img.fc2db.net/photo.png">
+                <a href="/work/110001/"><span class="line-clamp-2">Work</span></a>
+              </main>
+            ''', 200);
+          }
+          if (uri.host == 'fc2cmadb.com' && uri.path == '/actresses/7') {
+            if (scenario == 'blocked') return http.Response('', 403);
+            return _json({
+              'component': 'Actresses/Show',
+              'props': {
+                'actress': {
+                  'id': 7,
+                  'name': actressName,
+                  'image_url': scenario == 'placeholder'
+                      ? '/images/no-image.png'
+                      : '/storage/portrait.png',
+                },
+                'articles': {'data': [], 'last_page': 1},
+              },
+            });
+          }
+          if (uri.host == 'img.fc2db.net') return _png(80, 82);
+          if (uri.path == '/storage/portrait.png') {
+            return scenario == 'bad-image'
+                ? http.Response('not an image', 200)
+                : _png(22, 25);
+          }
+          return http.Response('', 404);
+        }
+
+        await http.runWithClient(() async {
+          final service = WorksScrapeService(
+            db: db,
+            sources: {
+              database: Fc2Source(Fc2CatalogClient(), database, '3'),
+              community: Fc2Source(Fc2CatalogClient(), community, '7'),
+            },
+          );
+          try {
+            final result = await service.scrape(
+              actressId: actressId,
+              actressName: actressName,
+              options: const WorkScrapeOptions(syncDetails: false),
+              sourceSettings: settings,
+            );
+            expect(
+              result.actressImageDimensions,
+              scenario == 'valid'
+                  ? (width: 22, height: 25)
+                  : (width: 80, height: 82),
+              reason: scenario,
+            );
+          } finally {
+            service.close();
+          }
+        }, () => MockClient((request) async => respond(request)));
+      }
+    },
+  );
+
+  test(
     'keyless works and confirmed portraits import native images without replacing larger files',
     () async {
       final folder = await Directory.systemTemp.createTemp(

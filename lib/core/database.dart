@@ -1326,11 +1326,13 @@ class AppDatabase {
       return null;
     }
     final work = Map<String, Object?>.from(rows.first);
-    work['related_performers'] = await _getRelatedPerformers(
+    final (performers, related) = await _getWorkPerformers(
       db,
       workId,
       currentActressId: currentActressId,
     );
+    work['performers'] = performers;
+    work['related_performers'] = related;
     final provenanceRows = await db.query(
       'work_field_provenance',
       columns: const [
@@ -1383,7 +1385,8 @@ class AppDatabase {
     }
   }
 
-  Future<List<Map<String, Object?>>> _getRelatedPerformers(
+  Future<(List<Map<String, Object?>>, List<Map<String, Object?>>)>
+  _getWorkPerformers(
     DatabaseExecutor executor,
     int workId, {
     int? currentActressId,
@@ -1425,7 +1428,6 @@ class AppDatabase {
         .map((row) => row['name']?.toString().trim() ?? '')
         .where((name) => name.isNotEmpty)
         .map((name) => name.toLowerCase())
-        .where((name) => !currentActressNames.contains(name))
         .toSet();
     final canonicalIds = <String, Set<int>>{};
     final aliasIds = <String, Set<int>>{};
@@ -1453,23 +1455,64 @@ class AppDatabase {
       }
     }
 
-    final result = <Map<String, Object?>>[];
+    final creditsByName = <String, List<Map<String, Object?>>>{};
     for (final row in rows) {
       final name = row['name']?.toString().trim() ?? '';
-      final key = name.toLowerCase();
-      if (name.isEmpty || currentActressNames.contains(key)) continue;
+      if (name.isEmpty) continue;
+      creditsByName.putIfAbsent(name.toLowerCase(), () => []).add(row);
+    }
+
+    final result = <Map<String, Object?>>[];
+    for (final entry in creditsByName.entries) {
+      final key = entry.key;
+      var credit = entry.value.first;
+      final confirmedIds = <int>{};
+      for (final row in entry.value) {
+        final profile = readFc2PerformerProfileUrl(
+          row['source_uri']?.toString() ?? '',
+        );
+        if (profile == null) continue;
+        // Older merged FC2 credits may carry the other site's source label.
+        final (source, id) = profile;
+        final owners = await executor.query(
+          'actress_catalog_profiles',
+          columns: ['actress_id'],
+          where: 'source = ? AND external_id = ?',
+          whereArgs: [source.storageValue, id],
+        );
+        if (owners.firstOrNull?['actress_id'] case final int owner) {
+          confirmedIds.add(owner);
+          credit = row;
+        }
+      }
       final canonical = canonicalIds[key] ?? const <int>{};
       final aliases = aliasIds[key] ?? const <int>{};
-      final matches = canonical.isNotEmpty ? canonical : aliases;
+      final matches = confirmedIds.isNotEmpty
+          ? confirmedIds
+          : canonical.isNotEmpty
+          ? canonical
+          : aliases;
       final actressId = matches.length == 1 ? matches.single : null;
       result.add({
-        'name': name,
-        'source': row['source'],
-        'source_uri': row['source_uri'],
+        'name': credit['name']?.toString().trim(),
+        'source': credit['source'],
+        'source_uri': credit['source_uri'],
         'actress_id': actressId,
       });
     }
-    return List.unmodifiable(result);
+    final performers = List<Map<String, Object?>>.unmodifiable(result);
+    final related = currentActressId == null
+        ? performers
+        : List<Map<String, Object?>>.unmodifiable(
+            performers.where(
+              (item) =>
+                  item['actress_id'] != currentActressId &&
+                  !currentActressNames.contains(
+                    item['name']?.toString().toLowerCase(),
+                  ),
+            ),
+          );
+    return (performers, related);
   }
 
   // 計算指定女優目前在本機建立關聯的作品數。
@@ -1512,6 +1555,8 @@ class AppDatabase {
 
   Future<int> upsertUnidentifiedFc2Work({
     required Work work,
+    String? performerSource,
+    Iterable<WorkPerformer>? performers,
     Iterable<WorkFieldProvenance>? provenance,
   }) async {
     if (fc2ProductId(work.code) == null) {
@@ -1520,6 +1565,8 @@ class AppDatabase {
     return (await _upsertCollectedWork(
       work: work,
       missingOnly: true,
+      performerSource: performerSource,
+      performers: performers,
       provenance: provenance,
     )).workId;
   }
@@ -1654,12 +1701,20 @@ class AppDatabase {
           );
         }
         if (performerSource != null && performers != null) {
-          await _replaceWorkPerformers(
-            transaction,
-            workId: workId,
-            source: performerSource,
-            performers: performers,
-          );
+          final bySource = <String, List<WorkPerformer>>{};
+          for (final performer in performers) {
+            final source = performer.source?.storageValue ?? performerSource;
+            bySource.putIfAbsent(source, () => []).add(performer);
+          }
+          if (bySource.isEmpty) bySource[performerSource] = [];
+          for (final entry in bySource.entries) {
+            await _replaceWorkPerformers(
+              transaction,
+              workId: workId,
+              source: entry.key,
+              performers: entry.value,
+            );
+          }
         }
         return (actressId: targetActressId, workId: workId);
       });

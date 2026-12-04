@@ -404,6 +404,8 @@ void main() {
               '@type': 'VideoObject',
               'url': 'https://fc2db.net/work/$id/',
               'name': 'Community title',
+              'duration': '01:54:51',
+              'publisher': {'name': 'Database seller'},
               'actor': [
                 {'name': '別名', 'url': 'https://fc2db.net/actress/3/'},
               ],
@@ -435,6 +437,9 @@ void main() {
               'sku': id,
               'name': 'Publisher title',
               'brand': {'name': 'Studio'},
+              'offers': {
+                'seller': {'name': 'Official seller'},
+              },
               'image': {
                 'url': 'https://storage202000.contents.fc2.com/file/cover.jpg',
               },
@@ -446,6 +451,10 @@ void main() {
       addTearDown(client.close);
       final primary = await client.lookup('110001');
       expect(primary.work?.title, 'Publisher title');
+      expect(primary.work?.publisher, 'Official seller');
+      expect(primary.work?.durationMinutes, 115);
+      expect(primary.work?.fieldSources['publisher']?.source, 'fc2');
+      expect(primary.work?.fieldSources['duration_minutes']?.source, 'fc2db');
       expect(primary.work?.fieldSources['title']?.source, 'fc2');
       expect(
         primary.work?.imageUris.single.host,
@@ -457,6 +466,10 @@ void main() {
       final secondary = await client.lookup('110002');
       expect(secondary.work?.code, 'FC2-PPV-110002');
       expect(secondary.performers.map((person) => person.id), ['7', '8']);
+      expect(secondary.work?.performers?.map((person) => person.name), [
+        'Other Alias',
+        'Co-star',
+      ]);
       expect(secondary.unavailableSources, isEmpty);
       final uncredited = await client.lookup('110003');
       expect(uncredited.work?.title, 'Publisher title');
@@ -804,6 +817,20 @@ void main() {
       final transport = MockClient((request) async {
         final url = request.url;
         if (url.host == 'fc2db.net') {
+          if (url.path == '/work/110001/') {
+            return _structuredPage({
+              '@type': 'VideoObject',
+              'url': url.toString(),
+              'name': 'Database work',
+              'duration': '01:02:03',
+              'publisher': {'name': 'Database seller'},
+              'actor': {
+                'name': 'New credited name',
+                'url': 'https://fc2db.net/actress/3/',
+              },
+            });
+          }
+          if (url.path.startsWith('/work/')) return http.Response('', 404);
           final ids = url.queryParameters['wpage'] == '2'
               ? ['110003']
               : ['110001', '110002'];
@@ -815,6 +842,26 @@ void main() {
         ''', 200);
         }
         if (url.host == 'fc2cmadb.com') {
+          if (url.path == '/articles/110002') {
+            if (request.headers['x-inertia-partial-data'] == 'actresses') {
+              return _inertia('Articles/Show', {
+                'actresses': [
+                  {'id': 7, 'name': 'Community credit'},
+                  {'id': 8, 'name': 'Unregistered co-star'},
+                ],
+              });
+            }
+            return _inertia('Articles/Show', {
+              'article': {
+                'video_id': '110002',
+                'title': 'Source title 110002',
+                'writer': {'name': 'Community seller'},
+              },
+            });
+          }
+          if (url.path.startsWith('/articles/') || url.path == '/search') {
+            return http.Response('', 404);
+          }
           final second = url.queryParameters['page'] == '2';
           if (second && block) return http.Response('', 403);
           return _inertia('Actresses/Show', {
@@ -892,6 +939,27 @@ void main() {
       final merged = await db.getWorkById(legacyId);
       expect(merged?['title'], 'Saved legacy work');
       expect(merged?['duration_minutes'], 17);
+      expect(merged?['publisher'], 'Community seller');
+      final communityCast = (merged?['performers'] as List).cast<Map>();
+      expect(communityCast.map((row) => row['name']), [
+        'Community credit',
+        'Unregistered co-star',
+      ]);
+      expect(communityCast.first['actress_id'], id);
+      expect(communityCast.last['actress_id'], isNull);
+
+      final databaseWorkId =
+          works.singleWhere((row) => row['code'] == 'FC2-PPV-110001')['id']
+              as int;
+      final databaseWork = await db.getWorkById(
+        databaseWorkId,
+        currentActressId: id,
+      );
+      expect(databaseWork?['publisher'], 'Database seller');
+      expect(databaseWork?['duration_minutes'], 63);
+      final databaseCast = (databaseWork?['performers'] as List).cast<Map>();
+      expect(databaseCast.single['name'], 'New credited name');
+      expect(databaseCast.single['actress_id'], id);
       final provenance = await ScrapeJobRepository(
         db: db,
       ).listWorkProvenance(legacyId);

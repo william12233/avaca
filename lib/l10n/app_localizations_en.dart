@@ -27,6 +27,37 @@ class AppLocalizationsEn extends AppLocalizations {
   String get saveCard => 'Save Card';
 
   @override
+  String get avatarImportAndCrop => 'Import and crop';
+
+  @override
+  String get avatarCropFromWork => 'Crop from a work image';
+
+  @override
+  String get avatarChooseWork => 'Choose a work';
+
+  @override
+  String get avatarChooseWorkImage => 'Choose an image to crop';
+
+  @override
+  String get avatarPortraitImage => 'Portrait cover';
+
+  @override
+  String get avatarLargeImage => 'Large image';
+
+  @override
+  String get avatarNoWorksWithImages =>
+      'This performer has no works with available images.';
+
+  @override
+  String get workActresses => 'Performers';
+
+  @override
+  String get workRuntime => 'Runtime';
+
+  @override
+  String get fc2Seller => 'Seller';
+
+  @override
   String get changePhoto => 'Change Photo';
 
   @override

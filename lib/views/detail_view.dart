@@ -16,6 +16,7 @@ import '../core/app_motion.dart';
 import '../core/database.dart';
 import '../core/layout.dart';
 import '../core/shapes.dart';
+import 'avatar_work_picker.dart';
 
 const double _detailPickerOverlayRadius = 6.0;
 const double _detailActionHeight = 52.0;
@@ -24,6 +25,8 @@ const double _detailReadOnlyRowHeight = 28.0;
 const double _detailEditableFieldGap = 8.0;
 
 enum _DetailMenuAction { edit, delete }
+
+enum _AvatarPhotoSource { importFile, workImage }
 
 enum _DetailLayoutMode { compact, intermediate, wide }
 
@@ -378,6 +381,7 @@ class _DetailViewState extends State<DetailView> {
   }
 
   void _cancelEditMode() {
+    if (_saving) return;
     _dismissKeyboard();
     controller.cancelEditMode();
     _syncFieldsFromController();
@@ -894,10 +898,7 @@ class _DetailViewState extends State<DetailView> {
             height: 32,
             child: OutlinedButton(
               key: const Key('detail-change-photo-button'),
-              onPressed: () {
-                _dismissKeyboard();
-                controller.changePhoto(context);
-              },
+              onPressed: _saving ? null : _changePhoto,
               style: changeStyle,
               child: Text(AppLocalizations.of(context).changePhoto),
             ),
@@ -909,13 +910,56 @@ class _DetailViewState extends State<DetailView> {
             height: 32,
             child: OutlinedButton(
               key: const Key('detail-delete-photo-button'),
-              onPressed: controller.deletePhoto,
+              onPressed: _saving ? null : controller.deletePhoto,
               style: deleteStyle,
               child: Text(AppLocalizations.of(context).deletePhoto),
             ),
           ),
         ),
       ],
+    );
+  }
+
+  Future<void> _changePhoto() async {
+    _dismissKeyboard();
+    final l10n = AppLocalizations.of(context);
+    final source = await showAppModalBottomSheet<_AvatarPhotoSource>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              title: Text(l10n.avatarImportAndCrop),
+              leading: const Icon(Icons.file_open_outlined),
+              onTap: () =>
+                  Navigator.pop(context, _AvatarPhotoSource.importFile),
+            ),
+            ListTile(
+              title: Text(l10n.avatarCropFromWork),
+              leading: const Icon(Icons.movie_outlined),
+              onTap: () => Navigator.pop(context, _AvatarPhotoSource.workImage),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || source == null) return;
+    if (source == _AvatarPhotoSource.importFile) {
+      await controller.changePhoto(context);
+      return;
+    }
+    final pickedPath = await Navigator.of(context).push<String>(
+      MaterialPageRoute(
+        builder: (_) =>
+            AvatarWorkPicker(db: widget.db, actressId: widget.actressId),
+      ),
+    );
+    if (!mounted || pickedPath == null || !controller.isEditing) return;
+    await controller.processPickedImage(
+      context: context,
+      pickedPath: pickedPath,
     );
   }
 

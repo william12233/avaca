@@ -13,6 +13,28 @@ import 'package:html/parser.dart' as html;
 void main() {
   final parser = AvWikiHtmlParser();
 
+  test('reads an explicitly listed runtime or a structured work duration', () {
+    final uri = Uri.parse('https://av-wiki.net/example-101/');
+    final labeled = parser.parseWorkPage('''
+      <article><h1>EXAMPLE-101</h1><dl class="dltable">
+        <dt>収録時間</dt><dd>1時間35分12秒</dd>
+      </dl></article>
+    ''', pageUri: uri);
+    final structured = parser.parseWorkPage('''
+      <script type="application/ld+json">
+        {"@type": "VideoObject", "duration": "PT1H35M"}
+      </script>
+      <article><h1>EXAMPLE-101</h1></article>
+    ''', pageUri: uri);
+    final missing = parser.parseWorkPage(
+      '<article><h1>EXAMPLE-101</h1><p>紹介文 100分</p></article>',
+      pageUri: uri,
+    );
+    expect(labeled.durationMinutes, 96);
+    expect(structured.durationMinutes, 95);
+    expect(missing.durationMinutes, isNull);
+  });
+
   test('parses exact actress search, paginated catalog, and dedupe fields', () {
     final searchUri = Uri.parse(
       'https://av-wiki.net/?s=%E6%B2%B3%E5%8C%97%E5%BD%A9%E8%8A%B1',

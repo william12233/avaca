@@ -6,6 +6,7 @@ import '../../models/scraped_actress_details.dart';
 import '../../models/work.dart';
 import '../scrape/scrape_models.dart';
 import '../scrape/provenance_semantics.dart';
+import '../scrape/work_duration.dart';
 import 'javbus_models.dart';
 import 'work_code.dart';
 
@@ -50,8 +51,11 @@ class JavBusHtmlParser {
       fields[key] = value;
     }
 
-    final durationText = _field(fields, const ['長度', '长度', '収録時間']);
-    final duration = RegExp(r'\d+').firstMatch(durationText ?? '')?.group(0);
+    final duration =
+        parseWorkDurationMinutes(
+          _field(fields, const ['長度', '长度', '収録時間', '再生時間']),
+        ) ??
+        structuredWorkDurationMinutes(document);
     final rawCode =
         _field(fields, const ['識別碼', '识别码', '品番']) ?? _codeFromUri(pageUri);
     final code = canonicalizeJavBusWorkCode(rawCode);
@@ -77,7 +81,7 @@ class JavBusHtmlParser {
       rawCode: rawCode,
       title: parsedTitle,
       releaseDate: _field(fields, const ['發行日期', '发行日期', '発売日']),
-      durationMinutes: int.tryParse(duration ?? ''),
+      durationMinutes: duration,
       studio: _field(fields, const ['製作商', '制作商', 'メーカー']),
       publisher: _field(fields, const ['發行商', '发行商', 'レーベル']),
       series: _field(fields, const ['系列', 'シリーズ']),

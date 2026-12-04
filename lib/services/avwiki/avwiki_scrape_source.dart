@@ -137,6 +137,7 @@ final class AvWikiScrapeSource
       rawCode: details.rawCode ?? details.code,
       title: details.title,
       releaseDate: details.releaseDate,
+      durationMinutes: details.durationMinutes,
       studio: details.studio,
       publisher: details.publisher,
       series: details.series,

@@ -8,6 +8,7 @@ import '../safe_image.dart';
 import '../scrape/provenance_semantics.dart';
 import '../scrape/scrape_models.dart';
 import '../scrape/work_identity.dart';
+import '../scrape/work_duration.dart';
 import 'avwiki_models.dart';
 
 final class AvWikiHtmlParser {
@@ -213,6 +214,11 @@ final class AvWikiHtmlParser {
       rawCode: makerCode ?? code,
       title: title,
       releaseDate: _firstField(fields, const ['配信開始日', '発売日', 'リリース日']),
+      durationMinutes:
+          parseWorkDurationMinutes(
+            _firstField(fields, const ['収録時間', '収録分数', '再生時間']),
+          ) ??
+          structuredWorkDurationMinutes(document),
       studio: manufacturer,
       publisher: label,
       series: series,

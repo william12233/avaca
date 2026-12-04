@@ -210,13 +210,20 @@ class _Fc2LookupViewState extends State<Fc2LookupView> {
                   contentPadding: EdgeInsets.zero,
                   title: Text(work.title),
                   subtitle: Text(
-                    [work.code, ?work.releaseDate, ?work.studio].join(' · '),
+                    [
+                      [work.code, ?work.releaseDate].join(' · '),
+                      if (work.publisher case final seller?)
+                        '${l10n.fc2Seller}：$seller',
+                      if (work.durationMinutes case final minutes?)
+                        '${l10n.workRuntime}：${l10n.durationMinutes(minutes)}',
+                    ].join('\n'),
                   ),
                 ),
                 const Divider(),
               ],
               if (work != null && people.isEmpty) Text(l10n.catalogNoCast),
               if (work != null) ...[
+                if (people.isNotEmpty) Text(l10n.workActresses),
                 for (final person in people)
                   ListTile(
                     key: ValueKey(

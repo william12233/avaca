@@ -42,6 +42,7 @@ final class AvWikiWorkDetails {
     this.rawCode,
     required this.title,
     this.releaseDate,
+    this.durationMinutes,
     this.studio,
     this.publisher,
     this.series,
@@ -58,6 +59,7 @@ final class AvWikiWorkDetails {
   final String? rawCode;
   final String title;
   final String? releaseDate;
+  final int? durationMinutes;
   final String? studio;
   final String? publisher;
   final String? series;

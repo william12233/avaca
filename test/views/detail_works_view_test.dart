@@ -1,13 +1,17 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:avaca/core/config.dart';
 import 'package:avaca/core/database.dart';
 import 'package:avaca/l10n/app_localizations.dart';
 import 'package:avaca/main.dart';
+import 'package:avaca/views/avatar_work_picker.dart';
 import 'package:avaca/views/detail_view.dart';
 import 'package:avaca/views/works_view.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as image;
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _FakeAppDatabase extends AppDatabase {
@@ -69,6 +73,101 @@ class _FailingAppDatabase extends _FakeAppDatabase {
 }
 
 void main() {
+  testWidgets('changes an avatar through import or local work previews', (
+    tester,
+  ) async {
+    final directory = Directory.systemTemp.createTempSync('avaca_avatar_crop_');
+    addTearDown(() => directory.deleteSync(recursive: true));
+    final db = _AvatarDatabase(directory);
+    const pickerChannel = MethodChannel(
+      'miguelruivo.flutter.plugins.filepicker',
+    );
+    final messenger = tester.binding.defaultBinaryMessenger;
+    var openedImport = false;
+    messenger.setMockMethodCallHandler(pickerChannel, (call) async {
+      openedImport = true;
+      return [
+        {'name': 'original.png', 'path': db.originalPath, 'size': 1},
+      ];
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(pickerChannel, null));
+
+    await _pumpDetail(tester, size: const Size(390, 844), db: db);
+    await _enterDetailEditMode(tester);
+    final change = find.byKey(const Key('detail-change-photo-button'));
+    final confirmCrop = find.text('確定裁切');
+    await tester.tap(change);
+    await tester.pumpAndSettle();
+    expect(find.text('匯入裁切'), findsOneWidget);
+    expect(find.text('從作品圖裁切'), findsOneWidget);
+    await tester.tap(find.text('匯入裁切'));
+    await _waitForRealFrame(tester, () => confirmCrop.evaluate().isNotEmpty);
+    expect(openedImport, isTrue);
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    expect(db.savedPath, isNull);
+
+    await tester.tap(change);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('從作品圖裁切'));
+    await _waitForRealFrame(
+      tester,
+      () => find.text('DEMO-001').evaluate().isNotEmpty,
+    );
+    expect(find.byType(AvatarWorkPicker), findsOneWidget);
+    expect(find.byType(WorksView), findsNothing);
+    expect(find.text('DEMO-003'), findsNothing);
+    expect(db.queriedActresses, [7]);
+
+    await tester.tap(find.text('DEMO-002'));
+    await _waitForRealFrame(
+      tester,
+      () => find.text('無法使用').evaluate().isNotEmpty,
+    );
+    expect(
+      tester
+          .widget<OutlinedButton>(find.widgetWithText(OutlinedButton, '直圖'))
+          .onPressed,
+      isNull,
+    );
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('DEMO-001'));
+    final portrait = find.widgetWithText(OutlinedButton, '直圖');
+    final large = find.widgetWithText(OutlinedButton, '大圖');
+    bool canSelect(Finder finder) => finder.evaluate().any(
+      (element) => (element.widget as OutlinedButton).onPressed != null,
+    );
+    await _waitForRealFrame(
+      tester,
+      () => canSelect(portrait) && canSelect(large),
+    );
+    expect(
+      find.descendant(of: portrait, matching: find.byType(RawImage)),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: large, matching: find.byType(RawImage)),
+      findsOneWidget,
+    );
+    await tester.tap(large);
+    await _waitForRealFrame(tester, () => confirmCrop.evaluate().isNotEmpty);
+    expect(find.byType(AvatarWorkPicker), findsNothing);
+    await tester.tap(confirmCrop);
+    await _waitForRealFrame(
+      tester,
+      () => find.byType(Slider).evaluate().isEmpty,
+    );
+    expect(db.savedPath, isNull);
+    await tester.tap(find.byKey(const Key('detail-save-button')));
+    await tester.pumpAndSettle();
+    final crop = image.decodeJpg(File(db.savedPath!).readAsBytesSync());
+    expect(crop?.width, 30);
+    expect(crop?.height, 30);
+    expect(File(db.largePath).existsSync(), isTrue);
+  });
+
   group('DetailView responsive profile layout', () {
     testWidgets('places the image left and keeps both actions as full rows', (
       tester,
@@ -670,6 +769,7 @@ Future<void> _pumpDetail(
   WidgetTester tester, {
   required Size size,
   TextScaler textScaler = TextScaler.noScaling,
+  AppDatabase? db,
 }) async {
   await tester.pumpWidget(const SizedBox.shrink());
 
@@ -686,9 +786,86 @@ Future<void> _pumpDetail(
       supportedLocales: AppLocalizations.supportedLocales,
       home: MediaQuery(
         data: MediaQueryData(size: size, textScaler: textScaler),
-        child: DetailView(db: _FakeAppDatabase(), actressId: 7),
+        child: DetailView(db: db ?? _FakeAppDatabase(), actressId: 7),
       ),
     ),
   );
   await tester.pumpAndSettle();
+}
+
+Future<void> _waitForRealFrame(
+  WidgetTester tester,
+  bool Function() ready,
+) async {
+  for (var attempt = 0; attempt < 100; attempt++) {
+    await tester.pump(const Duration(milliseconds: 40));
+    if (ready()) {
+      await tester.pump(const Duration(milliseconds: 400));
+      return;
+    }
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 12)),
+    );
+  }
+  fail('The image picker did not reach the expected state.');
+}
+
+class _AvatarDatabase extends _FakeAppDatabase {
+  _AvatarDatabase(Directory directory) {
+    imgDir = directory.path;
+    String createImage(String name, int width, int height) {
+      final file = File('${directory.path}/$name.png');
+      file.writeAsBytesSync(
+        image.encodePng(image.Image(width: width, height: height)),
+      );
+      return file.path;
+    }
+
+    originalPath = createImage('original', 20, 20);
+    portraitPath = createImage('portrait', 25, 50);
+    largePath = createImage('large', 60, 30);
+  }
+
+  late final String originalPath;
+  late final String portraitPath;
+  late final String largePath;
+  final queriedActresses = <int>[];
+  String? savedPath;
+
+  @override
+  Future<Map<String, Object?>?> getActressById(int actressId) async => {
+    ...(await super.getActressById(actressId))!,
+    'img_path': savedPath ?? originalPath,
+  };
+
+  @override
+  Future<List<Map<String, Object?>>> getWorksForActress(int actressId) async {
+    queriedActresses.add(actressId);
+    return [
+      {
+        'code': 'DEMO-001',
+        'card_image_path': portraitPath,
+        'detail_image_path': largePath,
+      },
+      {'code': 'DEMO-002', 'detail_image_path': largePath},
+      {'code': 'DEMO-003'},
+    ];
+  }
+
+  @override
+  Future<bool> updateActress({
+    required int actressId,
+    required String name,
+    String imgPath = '',
+    String mainType = '',
+    String memo = '',
+    String height = '',
+    String weight = '',
+    String bwh = '',
+    String cup = '',
+    String? birthDate,
+  }) async {
+    savedPath = imgPath;
+    return true;
+  }
 }

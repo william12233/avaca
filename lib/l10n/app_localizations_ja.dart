@@ -27,6 +27,36 @@ class AppLocalizationsJa extends AppLocalizations {
   String get saveCard => 'カードを保存';
 
   @override
+  String get avatarImportAndCrop => '画像を読み込んで切り抜く';
+
+  @override
+  String get avatarCropFromWork => '作品画像から切り抜く';
+
+  @override
+  String get avatarChooseWork => '作品を選択';
+
+  @override
+  String get avatarChooseWorkImage => '切り抜く作品画像を選択';
+
+  @override
+  String get avatarPortraitImage => '縦長画像';
+
+  @override
+  String get avatarLargeImage => '大きい画像';
+
+  @override
+  String get avatarNoWorksWithImages => 'この女優カードに使用できる作品画像はありません。';
+
+  @override
+  String get workActresses => '女優';
+
+  @override
+  String get workRuntime => '収録時間';
+
+  @override
+  String get fc2Seller => '販売者';
+
+  @override
   String get changePhoto => '写真を変更';
 
   @override
@@ -1550,6 +1580,36 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get saveCard => 'カードを保存';
+
+  @override
+  String get avatarImportAndCrop => '画像を読み込んで切り抜く';
+
+  @override
+  String get avatarCropFromWork => '作品画像から切り抜く';
+
+  @override
+  String get avatarChooseWork => '作品を選択';
+
+  @override
+  String get avatarChooseWorkImage => '切り抜く作品画像を選択';
+
+  @override
+  String get avatarPortraitImage => '縦長画像';
+
+  @override
+  String get avatarLargeImage => '大きい画像';
+
+  @override
+  String get avatarNoWorksWithImages => 'この女優カードに使用できる作品画像はありません。';
+
+  @override
+  String get workActresses => '女優';
+
+  @override
+  String get workRuntime => '収録時間';
+
+  @override
+  String get fc2Seller => '販売者';
 
   @override
   String get changePhoto => '写真を変更';

@@ -139,6 +139,66 @@ abstract class AppLocalizations {
   /// **'儲存卡片'**
   String get saveCard;
 
+  /// No description provided for @avatarImportAndCrop.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'匯入裁切'**
+  String get avatarImportAndCrop;
+
+  /// No description provided for @avatarCropFromWork.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'從作品圖裁切'**
+  String get avatarCropFromWork;
+
+  /// No description provided for @avatarChooseWork.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'選擇作品'**
+  String get avatarChooseWork;
+
+  /// No description provided for @avatarChooseWorkImage.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'選擇要裁切的作品圖'**
+  String get avatarChooseWorkImage;
+
+  /// No description provided for @avatarPortraitImage.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'直圖'**
+  String get avatarPortraitImage;
+
+  /// No description provided for @avatarLargeImage.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'大圖'**
+  String get avatarLargeImage;
+
+  /// No description provided for @avatarNoWorksWithImages.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'這張女優卡片沒有可用的作品圖片。'**
+  String get avatarNoWorksWithImages;
+
+  /// No description provided for @workActresses.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'女優'**
+  String get workActresses;
+
+  /// No description provided for @workRuntime.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'收錄時間'**
+  String get workRuntime;
+
+  /// No description provided for @fc2Seller.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'販賣者'**
+  String get fc2Seller;
+
   /// No description provided for @changePhoto.
   ///
   /// In zh_TW, this message translates to:

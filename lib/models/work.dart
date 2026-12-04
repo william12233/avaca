@@ -1,8 +1,11 @@
+import 'scrape_source_settings.dart';
+
 class WorkPerformer {
-  const WorkPerformer({required this.name, this.sourceUri});
+  const WorkPerformer({required this.name, this.sourceUri, this.source});
 
   final String name;
   final Uri? sourceUri;
+  final ScrapeSourceId? source;
 }
 
 class Work {

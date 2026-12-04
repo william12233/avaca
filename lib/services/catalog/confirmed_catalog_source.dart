@@ -62,6 +62,8 @@ abstract class ConfirmedCatalogSource
 
   Future<List<Uri>> fetchPortraits() async => const [];
 
+  bool acceptsPortraitUri(Uri uri) => acceptsImageUri(uri);
+
   @override
   Future<List<ScrapeWorkSummary>> fetchActressWorks(
     ScrapeActressSearchResult actress, {

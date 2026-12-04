@@ -318,6 +318,9 @@ final class ScrapeWorkDetails {
 
   ScrapeWorkDetails copyWith({
     Uri? sourceUri,
+    int? durationMinutes,
+    List<WorkPerformer>? performers,
+    Map<String, WorkFieldSourceEvidence>? fieldSources,
     List<ScrapeCatalogWorkEvidence>? catalogEvidence,
     List<Uri>? imageUris,
   }) => ScrapeWorkDetails(
@@ -326,12 +329,12 @@ final class ScrapeWorkDetails {
     rawCode: rawCode,
     title: title,
     releaseDate: releaseDate,
-    durationMinutes: durationMinutes,
+    durationMinutes: durationMinutes ?? this.durationMinutes,
     studio: studio,
     publisher: publisher,
     series: series,
     performerCount: performerCount,
-    performers: performers,
+    performers: performers ?? this.performers,
     description: description,
     includedWorks: includedWorks,
     parentWorks: parentWorks,
@@ -340,7 +343,7 @@ final class ScrapeWorkDetails {
     provenanceFacts: provenanceFacts,
     imageUris: imageUris ?? this.imageUris,
     originalImageEvidenceUris: originalImageEvidenceUris,
-    fieldSources: fieldSources,
+    fieldSources: fieldSources ?? this.fieldSources,
     sourceUri: sourceUri ?? this.sourceUri,
     externalIdentity: externalIdentity,
     catalogEvidence: catalogEvidence ?? this.catalogEvidence,

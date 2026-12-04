@@ -5,6 +5,7 @@ import 'package:avaca/core/database.dart';
 import 'package:avaca/models/scrape_source_settings.dart';
 import 'package:avaca/models/scrape_work_category.dart';
 import 'package:avaca/models/scraped_actress_details.dart';
+import 'package:avaca/models/work.dart';
 import 'package:avaca/models/work_scrape_options.dart';
 import 'package:avaca/services/javbus/work_image_downloader.dart';
 import 'package:avaca/services/javbus/work_image_policy.dart';
@@ -17,6 +18,106 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
   sqfliteFfiInit();
+
+  test(
+    'fills missing Japanese runtimes only from matching enabled works',
+    () async {
+      final fixture = await _Fixture.create();
+      addTearDown(fixture.dispose);
+      final primary = _EscalationSource(
+        id: ScrapeSourceId.javbus,
+        works: [
+          for (final code in ['ABC-101', 'ABC-102', 'ABC-103'])
+            _summary(ScrapeSourceId.javbus, code),
+        ],
+        detailsByCode: const {
+          'ABC-101': ScrapeWorkDetails(
+            source: ScrapeSourceId.javbus,
+            code: 'ABC-101',
+            title: 'Primary work',
+            performers: [WorkPerformer(name: 'Primary credit')],
+          ),
+          'ABC-102': ScrapeWorkDetails(
+            source: ScrapeSourceId.javbus,
+            code: 'ABC-102',
+            title: 'Wrong-number case',
+          ),
+          'ABC-103': ScrapeWorkDetails(
+            source: ScrapeSourceId.javbus,
+            code: 'ABC-103',
+            title: 'Existing runtime case',
+          ),
+        },
+      );
+      final secondary = _DirectEscalationSource(
+        id: ScrapeSourceId.avbase,
+        works: [],
+        detailsByCode: const {
+          'ABC-101': ScrapeWorkDetails(
+            source: ScrapeSourceId.avbase,
+            code: 'ABC-101',
+            title: 'Alternate title',
+            durationMinutes: 92,
+            performers: [WorkPerformer(name: 'Secondary credit')],
+          ),
+          'ABC-102': ScrapeWorkDetails(
+            source: ScrapeSourceId.avbase,
+            code: 'ABC-999',
+            title: 'Different work',
+            durationMinutes: 150,
+          ),
+        },
+      );
+      await fixture.database.upsertActressWork(
+        actressId: fixture.actressId,
+        work: const Work(
+          code: 'ABC-103',
+          title: 'Saved title',
+          durationMinutes: 54,
+        ),
+      );
+      final service = fixture.service(
+        sources: {primary.id: primary, secondary.id: secondary},
+      );
+      addTearDown(service.close);
+      final result = await service.scrape(
+        actressId: fixture.actressId,
+        actressName: '测试女优',
+        options: const WorkScrapeOptions(fillMissingOnly: true),
+        sourceSettings: const ScrapeSourceSettings(
+          worksSources: [ScrapeSourceId.javbus, ScrapeSourceId.avbase],
+        ),
+      );
+
+      expect(result.saved, 3);
+      expect(secondary.directRequests, ['ABC-101', 'ABC-102']);
+      final works = {
+        for (final row in await fixture.database.getWorksForActress(
+          fixture.actressId,
+        ))
+          row['code']: row,
+      };
+      expect(works['ABC-101']?['title'], 'Primary work');
+      expect(works['ABC-101']?['duration_minutes'], 92);
+      expect(works['ABC-102']?['duration_minutes'], isNull);
+      expect(works['ABC-103']?['duration_minutes'], 54);
+      final detail = await fixture.database.getWorkById(
+        works['ABC-101']!['id'] as int,
+      );
+      final fields = (detail?['field_provenance'] as List).cast<Map>();
+      expect(
+        fields.singleWhere(
+          (item) => item['field'] == 'duration_minutes',
+        )['source'],
+        'avbase',
+      );
+      final credits = (detail?['performers'] as List).cast<Map>();
+      expect(credits.map((credit) => credit['name']), [
+        'Primary credit',
+        'Secondary credit',
+      ]);
+    },
+  );
 
   test(
     'does not call the secondary source for confident primary evidence',

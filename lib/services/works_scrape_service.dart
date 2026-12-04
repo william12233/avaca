@@ -415,6 +415,8 @@ class WorksScrapeService {
                   (source) => source.usesConfirmedPerformer,
                 )) ||
             (sources.containsKey(perverzijaSource) &&
+                !_hasActressImage(existingActress)) ||
+            (requestedWorkIds.any((source) => source.isFc2) &&
                 !_hasActressImage(existingActress)));
     final detailsOptions = usesJapaneseSources
         ? options
@@ -619,6 +621,8 @@ class WorksScrapeService {
       }
     }
     if (useCatalogPortraits && !_isCancelled(cancellationToken)) {
+      // A verified FC2CMADB catalog page can also supply the profile photo.
+      await collectionFutures[ScrapeSourceId.fc2cmadb];
       (actressImageStatus, actressImageDimensions) = await _syncCatalogPortrait(
         actressId,
         settings.confirmedPerformers[adultEmbedSource],
@@ -756,6 +760,16 @@ class WorksScrapeService {
       );
     }
     final outcomes = <String, _CanonicalWorkOutcome>{};
+    final durationSchedulers = {
+      for (final source in requestedWorkIds)
+        if (ScrapeWorksGroup.japanese.sources.contains(source) &&
+            sources[source] is ScrapeSourceWorkCodeLookup)
+          source: _SourceDetailScheduler(
+            delay: source == ScrapeSourceId.avwiki
+                ? Duration.zero
+                : javBusDetailDelay,
+          ),
+    };
 
     void recordOutcome({
       required String identityKey,
@@ -944,9 +958,23 @@ class WorksScrapeService {
           );
         } else {
           try {
+            final detailsToSave =
+                ScrapeWorksGroup.japanese.sources.contains(
+                  selectedDetails.source,
+                )
+                ? await _enrichJapaneseMetadata(
+                    resolved,
+                    selectedDetails,
+                    durationSchedulers,
+                    cancellationToken,
+                    lookupDuration:
+                        existingWorkStates[_workCodeKey(code)]?.hasDuration !=
+                        true,
+                  )
+                : selectedDetails;
             final savedWork = await _saveWork(
               actressId: actressId,
-              details: selectedDetails,
+              details: detailsToSave,
               missingOnly: options.fillMissingOnly,
               cancellationToken: cancellationToken,
               onImageDownload: (imageCode, _) {
@@ -1056,6 +1084,8 @@ class WorksScrapeService {
         failed > 0 ||
         imageFailures.isNotEmpty ||
         (useCatalogPortraits &&
+            (options.replaceActressImage ||
+                sources.containsKey(perverzijaSource)) &&
             (actressImageStatus == ActressImageSyncStatus.unavailable ||
                 actressImageStatus == ActressImageSyncStatus.downloadFailed ||
                 actressImageStatus == ActressImageSyncStatus.databaseFailed)) ||
@@ -2496,15 +2526,20 @@ class WorksScrapeService {
     required bool replaceExisting,
   }) async {
     final candidates = <Uri>[];
+    final communityPortraits = <Uri>[];
     final perverzijaPortraits = <Uri>{};
     var lookupFailed = false;
     for (final source in sources.values.whereType<ConfirmedCatalogSource>()) {
       if (_isCancelled(cancellationToken)) break;
       try {
         final urls = (await source.fetchPortraits()).where(
-          source.acceptsImageUri,
+          source.acceptsPortraitUri,
         );
-        candidates.addAll(urls);
+        if (source.id == ScrapeSourceId.fc2cmadb) {
+          communityPortraits.addAll(urls);
+        } else {
+          candidates.addAll(urls);
+        }
         if (source.id == perverzijaSource) perverzijaPortraits.addAll(urls);
       } on Exception {
         lookupFailed = true;
@@ -2524,7 +2559,7 @@ class WorksScrapeService {
     if (_isCancelled(cancellationToken)) {
       return (ActressImageSyncStatus.unavailable, null);
     }
-    if (candidates.isEmpty) {
+    if (candidates.isEmpty && communityPortraits.isEmpty) {
       return (
         lookupFailed
             ? ActressImageSyncStatus.downloadFailed
@@ -2533,10 +2568,15 @@ class WorksScrapeService {
       );
     }
     final best = await _imageSemaphore.withPermit(
-      () => bestCatalogImage(
-        candidates,
-        isCancelled: () => _isCancelled(cancellationToken),
-      ),
+      () async =>
+          await bestCatalogImage(
+            communityPortraits,
+            isCancelled: () => _isCancelled(cancellationToken),
+          ) ??
+          await bestCatalogImage(
+            candidates,
+            isCancelled: () => _isCancelled(cancellationToken),
+          ),
     );
     if (best == null) return (ActressImageSyncStatus.downloadFailed, null);
     return db.runManagedImageLifecycle(() async {
@@ -2817,12 +2857,10 @@ class WorksScrapeService {
         fallbackReleaseDate: details.releaseDate,
       );
     }
-    final performerSource =
-        details.source == ScrapeSourceId.javbus ||
-            details.source.usesConfirmedPerformer
+    final performers = details.performers;
+    final performerSource = performers?.isNotEmpty == true
         ? details.source.storageValue
         : null;
-    final performers = performerSource == null ? null : details.performers;
     var targetActressId = actressId;
     Future<int> upsert(Work work) async {
       if (targetActressId case final int target) {
@@ -2849,6 +2887,8 @@ class WorksScrapeService {
       }
       return db.upsertUnidentifiedFc2Work(
         work: work,
+        performerSource: performerSource,
+        performers: performers,
         provenance: details.provenanceFor(0),
       );
     }
@@ -3059,6 +3099,70 @@ class WorksScrapeService {
     );
   }
 
+  Future<ScrapeWorkDetails> _enrichJapaneseMetadata(
+    _ResolvedWorkGroup work,
+    ScrapeWorkDetails primary,
+    Map<ScrapeSourceId, _SourceDetailScheduler> durationSchedulers,
+    WorksScrapeCancellationToken? cancellationToken, {
+    required bool lookupDuration,
+  }) async {
+    final matchedDetails = work.details
+        .where(
+          (detail) => ScrapeWorksGroup.japanese.sources.contains(detail.source),
+        )
+        .toList();
+    var runtime = matchedDetails
+        .where((detail) => detail.durationMinutes != null)
+        .firstOrNull;
+    if (runtime == null && lookupDuration) {
+      final checked = matchedDetails.map((detail) => detail.source).toSet();
+      for (final entry in durationSchedulers.entries) {
+        if (_isCancelled(cancellationToken)) break;
+        if (checked.contains(entry.key)) continue;
+        final adapter = sources[entry.key] as ScrapeSourceWorkCodeLookup;
+        try {
+          final detail = await entry.value.add(
+            () => adapter.fetchWorkDetailsByCode(work.code),
+          );
+          if (detail == null ||
+              (scrapeWorkIdentityKeyForDetails(detail) != work.identityKey &&
+                  _workCodeKey(detail.code) != _workCodeKey(work.code))) {
+            continue;
+          }
+          matchedDetails.add(detail);
+          if (detail.durationMinutes != null) {
+            runtime = detail;
+            break;
+          }
+        } on Exception {
+          // Optional metadata must not hold up an otherwise complete work.
+        }
+      }
+    }
+    return primary.copyWith(
+      durationMinutes: runtime?.durationMinutes,
+      performers: [
+        for (final detail in matchedDetails)
+          for (final performer in detail.performers ?? const <WorkPerformer>[])
+            WorkPerformer(
+              name: performer.name,
+              source: performer.source ?? detail.source,
+              sourceUri: performer.sourceUri,
+            ),
+      ],
+      fieldSources: {
+        ...primary.fieldSources,
+        if (runtime case final provider?)
+          'duration_minutes':
+              provider.fieldSources['duration_minutes'] ??
+              WorkFieldSourceEvidence(
+                source: provider.source.storageValue,
+                sourceUri: provider.sourceUri,
+              ),
+      },
+    );
+  }
+
   bool _hasExactMatch(Iterable<ScrapeSourceRunResult> results) {
     return results.any(
       (result) =>
@@ -3078,6 +3182,7 @@ class WorksScrapeService {
       final canonicalCode = scrapeWorkCanonicalStorageCode(rawCode) ?? rawCode;
       result[_workCodeKey(canonicalCode)] = _ExistingWorkState(
         needsScrape: _existingWorkNeedsScrape(row),
+        hasDuration: _hasStoredValue(row['duration_minutes']),
       );
     }
     return result;
@@ -3303,9 +3408,13 @@ final class _GlobalCandidateSelection {
 }
 
 final class _ExistingWorkState {
-  const _ExistingWorkState({required this.needsScrape});
+  const _ExistingWorkState({
+    required this.needsScrape,
+    required this.hasDuration,
+  });
 
   final bool needsScrape;
+  final bool hasDuration;
 }
 
 final class _SourcePipelineOutcome {

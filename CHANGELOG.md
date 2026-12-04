@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.7.0 - 2026-12-04
+
+- FC2 scraping now collects sellers, credited performers, and available
+  runtimes. Portrait scraping prefers FC2CMADB and falls back to FC2DB.
+- Japanese work scraping can fill missing runtimes from another enabled source
+  after verifying the work number.
+- Work details show credited performers and link to other matching local cards.
+- Avatar editing supports importing an image or previewing and cropping a
+  portrait cover or large image from a work on the current performer card.
+
 ## 1.6.4 - 2026-12-02
 
 - Grouped Japanese, FC2, and Western work sources and use performer card

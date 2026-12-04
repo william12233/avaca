@@ -10,6 +10,7 @@ import '../../models/work.dart';
 import '../http_safety.dart';
 import '../safe_image.dart';
 import '../scrape/scrape_models.dart';
+import '../scrape/work_duration.dart';
 import '../website_verification.dart';
 import 'confirmed_catalog_source.dart';
 import 'catalog_image.dart';
@@ -118,6 +119,7 @@ final class Fc2CatalogClient {
   final SafeHttpFetcher _database;
   final SafeHttpFetcher _community;
   final SafeHttpFetcher _official;
+  final _communityPortraitsById = <String, List<Uri>>{};
 
   static SafeHttpFetcher _fetcher(
     WebsiteVerificationSite site,
@@ -145,24 +147,8 @@ final class Fc2CatalogClient {
     _ => throw ArgumentError.value(source),
   };
 
-  static (ScrapeSourceId, String)? readPerformerUrl(String input) {
-    final uri = Uri.tryParse(input.trim());
-    if (uri == null ||
-        uri.scheme != 'https' ||
-        uri.userInfo.isNotEmpty ||
-        (uri.hasPort && uri.port != 443)) {
-      return null;
-    }
-    for (final source in fc2CatalogSources) {
-      if (performerUri(source, '1').host != uri.host) continue;
-      final id = _pathId(
-        uri.path,
-        source == ScrapeSourceId.fc2db ? 'actress' : 'actresses',
-      );
-      if (id != null) return (source, id);
-    }
-    return null;
-  }
+  static (ScrapeSourceId, String)? readPerformerUrl(String input) =>
+      readFc2PerformerProfileUrl(input);
 
   Future<void> checkConnection(
     ScrapeSourceId source, {
@@ -563,7 +549,10 @@ final class Fc2CatalogClient {
                   'FC2CMADB',
                   () => _communityCast(article.uri, article.data),
                 );
-          return (work, cast ?? const <CatalogPerformer>[]);
+          return (
+            work.copyWith(performers: cast?.map(_workPerformer).toList()),
+            cast ?? const <CatalogPerformer>[],
+          );
         })
       else
         Future.value(null),
@@ -576,13 +565,8 @@ final class Fc2CatalogClient {
     final db = results[0];
     final cm = results[1];
     final official = results[2]?.$1;
-    final base = db?.$1 ?? cm?.$1;
-    var work = base == null
-        ? official
-        : mergeFc2WorkMetadata(
-            cm == null ? base : mergeFc2WorkMetadata(cm.$1, base),
-            official,
-          );
+    final base = cm == null ? db?.$1 : mergeFc2WorkMetadata(cm.$1, db?.$1);
+    var work = base == null ? official : mergeFc2WorkMetadata(base, official);
     if (work != null && includeOtherCovers) {
       work = work.copyWith(
         imageUris: await _collectCovers(
@@ -657,6 +641,36 @@ final class Fc2CatalogClient {
           if (uri.resolve(link) case final Uri image)
             if (acceptsFc2Portrait(image)) image,
     }.toList();
+  }
+
+  Future<List<Uri>> communityPortraits(String performerId) async {
+    const source = ScrapeSourceId.fc2cmadb;
+    if (!CatalogPerformer.validId(source, performerId)) return const [];
+    final cached = _communityPortraitsById[performerId];
+    if (cached != null) return cached;
+    final uri = performerUri(source, performerId);
+    final response = await _community.get(uri);
+    final data = _inertia(response, component: 'Actresses/Show')!;
+    final person = catalogMap(catalogMap(data['props'])['actress']);
+    if (_pathId(response.finalUri.path, 'actresses') != performerId ||
+        person['id']?.toString() != performerId) {
+      return const [];
+    }
+    _rememberCommunityPortrait(performerId, person, response.finalUri);
+    return _communityPortraitsById[performerId]!;
+  }
+
+  void _rememberCommunityPortrait(
+    String performerId,
+    Map<String, dynamic> person,
+    Uri profileUri,
+  ) {
+    final value = catalogText(person['image_url']);
+    final reference = value == null ? null : Uri.tryParse(value);
+    final image = reference == null ? null : profileUri.resolveUri(reference);
+    _communityPortraitsById[performerId] = [
+      if (image != null && _acceptsCommunityPortrait(image)) image,
+    ];
   }
 
   Future<_CommunityArticle?> _communityArticle(
@@ -742,11 +756,22 @@ final class Fc2CatalogClient {
       throw const CatalogSourceException(source, 'Invalid product page.');
     }
     final cast = <CatalogPerformer>[];
-    for (final row in catalogRows(video['actor'])) {
+    final performers = <WorkPerformer>[];
+    final actors = video['actor'];
+    for (final row in catalogRows(actors is List ? actors : [actors])) {
       final profile = readPerformerUrl(catalogText(row['url']) ?? '');
       final name = catalogText(row['name']);
-      if (profile?.$1 == source && name != null) {
-        cast.add(CatalogPerformer(source: source, id: profile!.$2, name: name));
+      if (name == null) continue;
+      if (profile?.$1 == source) {
+        final person = CatalogPerformer(
+          source: source,
+          id: profile!.$2,
+          name: name,
+        );
+        cast.add(person);
+        performers.add(_workPerformer(person));
+      } else {
+        performers.add(WorkPerformer(name: name, source: source));
       }
     }
     return (
@@ -755,15 +780,16 @@ final class Fc2CatalogClient {
         code: fc2WorkCode(productId),
         title: catalogText(video['name']) ?? fc2WorkCode(productId),
         releaseDate: catalogDate(video['uploadDate']),
-        studio: catalogText(catalogMap(video['publisher'])['name']),
-        durationMinutes: _duration(video['duration']),
-        performers: [
-          for (final person in cast)
-            WorkPerformer(
-              name: person.name,
-              sourceUri: performerUri(source, person.id),
-            ),
-        ],
+        publisher:
+            catalogText(catalogMap(video['publisher'])['name']) ??
+            _labeledValue(doc, const {'販売者'}, catalogText),
+        durationMinutes:
+            parseWorkDurationMinutes(video['duration'], numericSeconds: true) ??
+            _labeledValue(doc, const {
+              '収録時間',
+              '再生時間',
+            }, parseWorkDurationMinutes),
+        performers: performers,
         imageUris: _images(video['thumbnailUrl'], uri),
         sourceUri: uri,
       ),
@@ -794,7 +820,7 @@ final class Fc2CatalogClient {
     );
     final partial = _inertia(response, component: 'Articles/Show');
     final people = catalogMap(partial?['props'])['actresses'];
-    if (people is! List) {
+    if (response.finalUri.path != uri.path || people is! List) {
       throw const CatalogSourceException(
         source,
         'The cast panel was unavailable.',
@@ -834,14 +860,23 @@ final class Fc2CatalogClient {
           ).firstMatch(doc.body?.text ?? '')?.group(1),
         );
     final duration =
-        _duration(product['duration']) ??
-        _labeledValue(doc, const {'再生時間', '収録時間', '時間'}, _duration) ??
+        parseWorkDurationMinutes(product['duration'], numericSeconds: true) ??
+        _labeledValue(doc, const {
+          '再生時間',
+          '収録時間',
+          '時間',
+        }, parseWorkDurationMinutes) ??
         _clockDuration(doc.querySelector('p.items_article_info')?.text);
+    final offer = catalogMap(product['offers']);
+    final seller =
+        catalogText(catalogMap(offer['seller'])['name']) ??
+        _labeledValue(doc, const {'販売者'}, catalogText) ??
+        catalogText(catalogMap(product['brand'])['name']);
     return ScrapeWorkDetails(
       source: source,
       code: fc2WorkCode(productId),
       title: catalogText(product['name']) ?? fc2WorkCode(productId),
-      studio: catalogText(catalogMap(product['brand'])['name']),
+      publisher: seller,
       releaseDate: date,
       durationMinutes: duration,
       imageUris: _images(product['image'], uri),
@@ -849,7 +884,7 @@ final class Fc2CatalogClient {
       fieldSources: {
         for (final field in [
           'title',
-          'studio',
+          'publisher',
           'release_date',
           'duration_minutes',
         ])
@@ -989,8 +1024,7 @@ final class Fc2CatalogClient {
     );
   }
 
-  static Future<(Map<String, dynamic>, Map<String, dynamic>)>
-  _communityPerformerWorks(
+  Future<(Map<String, dynamic>, Map<String, dynamic>)> _communityPerformerWorks(
     SafeHttpResponse response,
     String performerId,
     int page,
@@ -1008,6 +1042,7 @@ final class Fc2CatalogClient {
       );
     }
     var paginator = catalogMap(props['articles']);
+    _rememberCommunityPortrait(performerId, person, response.finalUri);
     final version = catalogText(data['version']);
     if (paginator['data'] is! List && version != null) {
       final deferred = await get(response.finalUri, {
@@ -1041,7 +1076,7 @@ final class Fc2CatalogClient {
     return (person, paginator);
   }
 
-  static Fc2Profile? _readCommunityBrowserPage(
+  Fc2Profile? _readCommunityBrowserPage(
     WebsitePage snapshot,
     String performerId,
     int page,
@@ -1066,6 +1101,7 @@ final class Fc2CatalogClient {
           final paginator = catalogMap(props['articles']);
           if (actress['id']?.toString() == performerId) {
             person = actress;
+            _rememberCommunityPortrait(performerId, actress, uri);
             if (paginator['data'] is List &&
                 (catalogInt(paginator['current_page']) ?? page) == page) {
               return _communityProfile(person, paginator, page);
@@ -1200,10 +1236,10 @@ final class Fc2Source extends ConfirmedCatalogSource {
 
   @override
   Future<List<Uri>> fetchPortraits() async {
-    if (id != ScrapeSourceId.fc2db) return const [];
     final performerId = await _resolveId();
-    return performerId == null
-        ? const []
+    if (performerId == null) return const [];
+    return id == ScrapeSourceId.fc2cmadb
+        ? client.communityPortraits(performerId)
         : client.databasePortraits(performerId);
   }
 
@@ -1233,16 +1269,31 @@ final class Fc2Source extends ConfirmedCatalogSource {
       throw CatalogSourceException(id, 'Missing catalog work details.');
     }
     var enriched = details;
-    if (id == ScrapeSourceId.fc2cmadb && enriched.title == enriched.code) {
-      try {
+    try {
+      if (id == ScrapeSourceId.fc2db) {
+        final result = await client._databaseWork(productId);
+        enriched = mergeFc2WorkMetadata(enriched, result?.$1);
+      } else {
         final article = await client._communityArticle(
           productId,
           searchOnMissing: true,
         );
-        if (article != null) enriched = _communityWork(productId, article.work);
-      } on Exception {
-        // Keep the exact number read from the performer page.
+        if (article != null) {
+          final articleDetails = _communityWork(
+            productId,
+            article.work,
+          ).copyWith(sourceUri: article.uri);
+          enriched = mergeFc2WorkMetadata(enriched, articleDetails);
+          if (article.data['component'] == 'Articles/Show') {
+            final cast = await client._communityCast(article.uri, article.data);
+            enriched = enriched.copyWith(
+              performers: cast.map(_workPerformer).toList(),
+            );
+          }
+        }
       }
+    } on Exception {
+      // Keep the metadata already read from the performer page or article.
     }
     try {
       enriched = mergeFc2WorkMetadata(
@@ -1253,7 +1304,12 @@ final class Fc2Source extends ConfirmedCatalogSource {
       // Catalog data stays useful when the publisher removes or blocks a page.
     }
     return enriched.copyWith(
-      imageUris: await client._collectCovers(enriched.imageUris, productId),
+      imageUris: await client._collectCovers(
+        enriched.imageUris,
+        productId,
+        database: id != ScrapeSourceId.fc2db,
+        community: id != ScrapeSourceId.fc2cmadb,
+      ),
     );
   }
 
@@ -1261,16 +1317,30 @@ final class Fc2Source extends ConfirmedCatalogSource {
   bool acceptsImageUri(Uri uri) => acceptsFc2Cover(uri);
 
   @override
+  bool acceptsPortraitUri(Uri uri) => id == ScrapeSourceId.fc2cmadb
+      ? _acceptsCommunityPortrait(uri)
+      : acceptsFc2Portrait(uri);
+
+  @override
   void close() => client.close();
 }
 
 bool acceptsFc2Portrait(Uri uri) =>
+    _acceptsPortraitLocation(uri) && uri.host == 'img.fc2db.net';
+
+bool _acceptsCommunityPortrait(Uri uri) =>
+    _acceptsPortraitLocation(uri) &&
+    (uri.host == 'fc2cmadb.com' ||
+        uri.host.endsWith('.fc2cmadb.com') ||
+        acceptsFc2Cover(uri));
+
+bool _acceptsPortraitLocation(Uri uri) =>
     uri.scheme == 'https' &&
     uri.userInfo.isEmpty &&
     uri.port == 443 &&
-    uri.host == 'img.fc2db.net' &&
+    uri.path.isNotEmpty &&
     !RegExp(
-      r'(placeholder|no[-_]?image|default[-_]?avatar)',
+      r'placeholder|no[-_]?(?:image|photo|avatar)|default(?:[-_]?(?:image|photo|avatar))?\.',
       caseSensitive: false,
     ).hasMatch(uri.path);
 
@@ -1351,31 +1421,7 @@ String? _japaneseDate(Object? value) {
   return '${match[1]}-${match[2]!.padLeft(2, '0')}-${match[3]!.padLeft(2, '0')}';
 }
 
-int? _duration(Object? value) {
-  final seconds = catalogInt(value);
-  if (seconds != null) return catalogMinutes(seconds);
-  final text = catalogText(value);
-  if (text == null) return null;
-  final jp = RegExp(r'(\d+)\s*分').firstMatch(text);
-  if (jp != null) return int.tryParse(jp[1]!);
-  final iso = RegExp(r'^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$').firstMatch(text);
-  if (iso != null) {
-    return catalogMinutes(
-      (int.tryParse(iso[1] ?? '') ?? 0) * 3600 +
-          (int.tryParse(iso[2] ?? '') ?? 0) * 60 +
-          (int.tryParse(iso[3] ?? '') ?? 0),
-    );
-  }
-  final clock = RegExp(r'^(?:(\d+):)?(\d+):(\d\d)$').firstMatch(text);
-  if (clock == null) return null;
-  return catalogMinutes(
-    (int.tryParse(clock[1] ?? '') ?? 0) * 3600 +
-        int.parse(clock[2]!) * 60 +
-        int.parse(clock[3]!),
-  );
-}
-
-int? _clockDuration(String? text) => _duration(
+int? _clockDuration(String? text) => parseWorkDurationMinutes(
   RegExp(r'\b(?:\d{1,2}:)?\d{1,2}:\d{2}\b').firstMatch(text ?? '')?.group(0),
 );
 
@@ -1401,12 +1447,21 @@ ScrapeWorkDetails _communityWork(String id, Map<String, dynamic> row) {
     code: fc2WorkCode(id),
     title: catalogText(row['title']) ?? fc2WorkCode(id),
     releaseDate: catalogDate(row['release_date']),
-    studio: catalogText(catalogMap(row['writer'])['name']),
-    durationMinutes: _duration(row['duration']),
+    publisher: catalogText(catalogMap(row['writer'])['name']),
+    durationMinutes: parseWorkDurationMinutes(
+      row['duration'],
+      numericSeconds: true,
+    ),
     imageUris: _images(row['image_url'], uri),
     sourceUri: uri,
   );
 }
+
+WorkPerformer _workPerformer(CatalogPerformer person) => WorkPerformer(
+  name: person.name,
+  source: person.source,
+  sourceUri: Fc2CatalogClient.performerUri(person.source, person.id),
+);
 
 List<ScrapeWorkSummary> _summaries(List<ScrapeWorkDetails> details) => [
   for (final work in details)
@@ -1426,12 +1481,26 @@ ScrapeWorkDetails mergeFc2WorkMetadata(
   if (preferred == null) return base;
   final hasPreferredTitle =
       preferred.title.trim().isNotEmpty && preferred.title != preferred.code;
+  ScrapeWorkDetails owner(String field, Object? oldValue, Object? newValue) {
+    if (newValue == null) return base;
+    if (oldValue == null) return preferred;
+    return _metadataPriority(base, field) > _metadataPriority(preferred, field)
+        ? base
+        : preferred;
+  }
+
+  final durationOwner = owner(
+    'duration_minutes',
+    base.durationMinutes,
+    preferred.durationMinutes,
+  );
+  final sellerOwner = owner('publisher', base.publisher, preferred.publisher);
   final fieldOwners = {
     'title': hasPreferredTitle ? preferred : base,
     'release_date': preferred.releaseDate == null ? base : preferred,
-    'duration_minutes': preferred.durationMinutes == null ? base : preferred,
+    'duration_minutes': durationOwner,
     'studio': preferred.studio == null ? base : preferred,
-    'publisher': preferred.publisher == null ? base : preferred,
+    'publisher': sellerOwner,
     'series': preferred.series == null ? base : preferred,
   };
   return ScrapeWorkDetails(
@@ -1440,14 +1509,12 @@ ScrapeWorkDetails mergeFc2WorkMetadata(
     rawCode: preferred.rawCode ?? base.rawCode,
     title: hasPreferredTitle ? preferred.title : base.title,
     releaseDate: preferred.releaseDate ?? base.releaseDate,
-    durationMinutes: preferred.durationMinutes ?? base.durationMinutes,
+    durationMinutes: durationOwner.durationMinutes,
     studio: preferred.studio ?? base.studio,
-    publisher: preferred.publisher ?? base.publisher,
+    publisher: sellerOwner.publisher,
     series: preferred.series ?? base.series,
     performerCount: preferred.performerCount ?? base.performerCount,
-    performers: preferred.performers?.isNotEmpty == true
-        ? preferred.performers
-        : base.performers,
+    performers: [...?preferred.performers, ...?base.performers],
     description: preferred.description ?? base.description,
     imageUris: {...preferred.imageUris, ...base.imageUris}.toList(),
     sourceUri: base.sourceUri,
@@ -1467,3 +1534,12 @@ ScrapeWorkDetails mergeFc2WorkMetadata(
     },
   );
 }
+
+int _metadataPriority(ScrapeWorkDetails details, String field) =>
+    switch (details.fieldSources[field]?.source ??
+    details.source.storageValue) {
+      'fc2' => 3,
+      'fc2db' => 2,
+      'fc2cmadb' => 1,
+      _ => 0,
+    };

@@ -45,3 +45,22 @@ String? fc2ProductId(String code, {bool allowBare = false}) {
 }
 
 String fc2WorkCode(String id) => 'FC2-PPV-$id';
+
+(ScrapeSourceId, String)? readFc2PerformerProfileUrl(String input) {
+  final uri = Uri.tryParse(input.trim());
+  if (uri == null ||
+      uri.scheme != 'https' ||
+      uri.userInfo.isNotEmpty ||
+      uri.port != 443) {
+    return null;
+  }
+  final (source, section) = switch (uri.host) {
+    'fc2db.net' => (ScrapeSourceId.fc2db, 'actress'),
+    'fc2cmadb.com' => (ScrapeSourceId.fc2cmadb, 'actresses'),
+    _ => (null, ''),
+  };
+  if (source == null) return null;
+  final match = RegExp('^/$section/([0-9]+)/*\$').firstMatch(uri.path);
+  final id = fc2ProductId(match?.group(1) ?? '', allowBare: true);
+  return id == null ? null : (source, id);
+}
