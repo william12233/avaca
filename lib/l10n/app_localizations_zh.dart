@@ -842,6 +842,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get scrapeSourceWorksTitle => '作品來源';
 
   @override
+  String get scrapeCategoryFallbackLabel => '分類備用';
+
+  @override
+  String get scrapeCategoryFallbackDescription =>
+      '啟用收藏分類篩選且分類證據不足時，也可能按番號向未勾選的來源補查。';
+
+  @override
+  String scrapeActressDetailsFallback(String source) {
+    return '備用來源：$source';
+  }
+
+  @override
+  String get scrapePortraitSupplementLabel => '頭像輔助';
+
+  @override
   String get scrapeSourcePriorityHint => '勾選來源並拖曳調整優先順序';
 
   @override
@@ -2382,6 +2397,21 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get scrapeSourceWorksTitle => '作品来源';
 
   @override
+  String get scrapeCategoryFallbackLabel => '分类备用';
+
+  @override
+  String get scrapeCategoryFallbackDescription =>
+      '启用收藏分类筛选且分类证据不足时，也可能按番号向未勾选的来源补查。';
+
+  @override
+  String scrapeActressDetailsFallback(String source) {
+    return '备用来源：$source';
+  }
+
+  @override
+  String get scrapePortraitSupplementLabel => '头像辅助';
+
+  @override
   String get scrapeSourcePriorityHint => '勾选来源并拖动调整优先顺序';
 
   @override
@@ -3920,6 +3950,21 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get scrapeSourceWorksTitle => '作品來源';
+
+  @override
+  String get scrapeCategoryFallbackLabel => '分類備用';
+
+  @override
+  String get scrapeCategoryFallbackDescription =>
+      '啟用收藏分類篩選且分類證據不足時，也可能按番號向未勾選的來源補查。';
+
+  @override
+  String scrapeActressDetailsFallback(String source) {
+    return '備用來源：$source';
+  }
+
+  @override
+  String get scrapePortraitSupplementLabel => '頭像輔助';
 
   @override
   String get scrapeSourcePriorityHint => '勾選來源並拖曳調整優先順序';

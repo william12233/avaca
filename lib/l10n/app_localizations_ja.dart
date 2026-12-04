@@ -844,6 +844,21 @@ class AppLocalizationsJa extends AppLocalizations {
   String get scrapeSourceWorksTitle => '作品の取得元';
 
   @override
+  String get scrapeCategoryFallbackLabel => '分類の補完';
+
+  @override
+  String get scrapeCategoryFallbackDescription =>
+      'コレクション分類で絞り込み、分類情報が不足している場合は、未選択の取得元でも品番から補足確認することがあります。';
+
+  @override
+  String scrapeActressDetailsFallback(String source) {
+    return '予備の取得元：$source';
+  }
+
+  @override
+  String get scrapePortraitSupplementLabel => 'プロフィール画像の補完';
+
+  @override
   String get scrapeSourcePriorityHint => '取得元を選択し、ドラッグして優先順位を変更';
 
   @override
@@ -2397,6 +2412,21 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get scrapeSourceWorksTitle => '作品の取得元';
+
+  @override
+  String get scrapeCategoryFallbackLabel => '分類の補完';
+
+  @override
+  String get scrapeCategoryFallbackDescription =>
+      'コレクション分類で絞り込み、分類情報が不足している場合は、未選択の取得元でも品番から補足確認することがあります。';
+
+  @override
+  String scrapeActressDetailsFallback(String source) {
+    return '予備の取得元：$source';
+  }
+
+  @override
+  String get scrapePortraitSupplementLabel => 'プロフィール画像の補完';
 
   @override
   String get scrapeSourcePriorityHint => '取得元を選択し、ドラッグして優先順位を変更';

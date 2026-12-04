@@ -867,6 +867,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get scrapeSourceWorksTitle => 'Works source';
 
   @override
+  String get scrapeCategoryFallbackLabel => 'Category fallback';
+
+  @override
+  String get scrapeCategoryFallbackDescription =>
+      'When the category filter is on and the category is unclear, unselected sources may be checked by work code.';
+
+  @override
+  String scrapeActressDetailsFallback(String source) {
+    return 'Fallback: $source';
+  }
+
+  @override
+  String get scrapePortraitSupplementLabel => 'Portrait supplement';
+
+  @override
   String get scrapeSourcePriorityHint =>
       'Select sources and drag to set priority';
 

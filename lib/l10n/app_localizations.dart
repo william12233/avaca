@@ -1705,6 +1705,30 @@ abstract class AppLocalizations {
   /// **'作品來源'**
   String get scrapeSourceWorksTitle;
 
+  /// No description provided for @scrapeCategoryFallbackLabel.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'分類備用'**
+  String get scrapeCategoryFallbackLabel;
+
+  /// No description provided for @scrapeCategoryFallbackDescription.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'啟用收藏分類篩選且分類證據不足時，也可能按番號向未勾選的來源補查。'**
+  String get scrapeCategoryFallbackDescription;
+
+  /// No description provided for @scrapeActressDetailsFallback.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'備用來源：{source}'**
+  String scrapeActressDetailsFallback(String source);
+
+  /// No description provided for @scrapePortraitSupplementLabel.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'頭像輔助'**
+  String get scrapePortraitSupplementLabel;
+
   /// No description provided for @scrapeSourcePriorityHint.
   ///
   /// In zh_TW, this message translates to:

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.7.1 - 2026-12-04
+
+- Reorganized scrape settings with common preferences at the top, work sources
+  collapsed by default, and connection diagnostics below source settings.
+- Added subtle labels for sources that can fill missing actress information or
+  supplement work classification during a scrape.
+- Collection category filters now show selection through inverted colors.
+
 ## 1.7.0 - 2026-12-04
 
 - FC2 scraping now collects sellers, credited performers, and available
