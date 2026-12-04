@@ -343,6 +343,7 @@ void main() {
       const site = WebsiteVerificationSite.fc2cmadb;
       final worksUri = Uri.https('fc2cmadb.com', '/actresses/7', {'page': '1'});
       var publiclyReadable = false;
+      var deferredReads = 0;
       final transport = MockClient((request) async {
         return switch (request.url.path) {
           '/' => _inertia('Home', {
@@ -364,10 +365,30 @@ void main() {
             expect(request.url, worksUri);
             final cookie = request.headers['cookie'];
             if (cookie == 'access=allowed' ||
+                cookie == 'access=header-only' ||
                 (cookie == null && publiclyReadable)) {
+              if (request.headers['x-inertia'] == 'true') {
+                deferredReads++;
+                expect(request.headers['x-inertia-version'], 'test-version');
+                expect(
+                  request.headers['x-inertia-partial-component'],
+                  'Actresses/Show',
+                );
+                expect(request.headers['x-inertia-partial-data'], 'articles');
+                if (cookie == 'access=header-only') {
+                  return http.Response('', 403);
+                }
+                return _inertia('Actresses/Show', {
+                  'articles': {
+                    'current_page': 1,
+                    'data': [
+                      {'video_id': '5017485'},
+                    ],
+                  },
+                });
+              }
               return _inertia('Actresses/Show', {
                 'actress': {'id': 7},
-                'articles': {'data': []},
               });
             }
             if (cookie == 'access=other-page') return _inertia('Home', {});
@@ -390,7 +411,11 @@ void main() {
         expect(verification.uri, worksUri);
         expect(verification.accessDenied, isTrue);
         if (publiclyReadable) return null;
-        for (final cookie in ['access=denied', 'access=other-page']) {
+        for (final cookie in [
+          'access=denied',
+          'access=other-page',
+          'access=header-only',
+        ]) {
           expect(
             await verification.testSession(
               WebsiteSession(cookieHeader: cookie),
@@ -442,7 +467,10 @@ void main() {
       );
       addTearDown(fresh.close);
       await fresh.checkConnection(ScrapeSourceId.fc2cmadb);
+      final profile = await fresh.profile(ScrapeSourceId.fc2cmadb, '7', 1);
+      expect(profile.details.single.code, 'FC2-PPV-5017485');
       expect(prompts, 3);
+      expect(deferredReads, greaterThanOrEqualTo(4));
     },
   );
 
@@ -486,8 +514,13 @@ void main() {
                     },
                   },
                 })
-              : null,
+              : jsonEncode({
+                  'component': 'Error',
+                  'url': '/actresses/7?page=2',
+                  'props': {'status': 403},
+                }),
           heading: 'Confirmed performer',
+          emptyWorks: false,
           links: [
             'https://fc2cmadb.com/articles/5017291',
             'https://other.example/articles/9999',
@@ -499,6 +532,7 @@ void main() {
           data: snapshot.data,
           heading: snapshot.heading,
           links: snapshot.links,
+          emptyWorks: false,
         );
         expect(request.matchesPage!(other), isFalse);
         request.acceptPage!(other);

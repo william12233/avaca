@@ -20,6 +20,9 @@ class SafeHttpResponse {
   final Map<String, String> headers;
 }
 
+typedef WebsitePageRequest =
+    Future<SafeHttpResponse> Function(Uri, Map<String, String>);
+
 class UnsafeHttpUriException implements Exception {
   const UnsafeHttpUriException(this.uri);
 
@@ -135,14 +138,12 @@ class SafeHttpFetcher {
 
   Future<({bool backgroundReadable, WebsitePage? page})> openDeniedPage({
     required Uri uri,
-    required Uri requestUri,
-    required bool Function(SafeHttpResponse) isExpectedPage,
+    required Future<bool> Function(WebsitePageRequest, SafeHttpResponse)
+    isExpectedPage,
     required bool Function(WebsitePage) matchesPage,
   }) async {
     final access = websiteAccess;
-    if (access == null ||
-        !access.site.allows(uri) ||
-        !access.site.allows(requestUri)) {
+    if (access == null || !access.site.allows(uri)) {
       return (backgroundReadable: false, page: null);
     }
     WebsitePage? page;
@@ -160,7 +161,7 @@ class SafeHttpFetcher {
         testSession: (session) => _testWebsiteSession(
           session,
           access.site,
-          requestUri,
+          uri,
           null,
           const {},
           isExpectedPage: isExpectedPage,
@@ -176,11 +177,11 @@ class SafeHttpFetcher {
     // browser closes without automatically starting a second verification.
     try {
       await (_websiteSessionLoad ??= _loadWebsiteSession(access));
-      final response = await _request('GET', requestUri);
+      final response = await _request('GET', uri);
       final readable =
           response.statusCode == 200 &&
           !_requiresWebsiteVerification(response, access.site) &&
-          isExpectedPage(response);
+          await isExpectedPage(_getWithoutVerification, response);
       return (backgroundReadable: readable, page: page);
     } on Exception {
       return (backgroundReadable: false, page: page);
@@ -219,7 +220,7 @@ class SafeHttpFetcher {
     Uri uri,
     Uri? referer,
     Map<String, String> headers, {
-    bool Function(SafeHttpResponse)? isExpectedPage,
+    Future<bool> Function(WebsitePageRequest, SafeHttpResponse)? isExpectedPage,
   }) async {
     if (!session.usable) return null;
     final probe = SafeHttpFetcher(
@@ -237,7 +238,8 @@ class SafeHttpFetcher {
           (status >= 200 && status < 300) || status == 404 || status == 410;
       if (!reachedSite ||
           _requiresWebsiteVerification(response, site) ||
-          (isExpectedPage != null && !isExpectedPage(response))) {
+          (isExpectedPage != null &&
+              !await isExpectedPage(probe._getWithoutVerification, response))) {
         return null;
       }
       final verified = WebsiteSession(
@@ -249,6 +251,11 @@ class SafeHttpFetcher {
       return null;
     }
   }
+
+  Future<SafeHttpResponse> _getWithoutVerification(
+    Uri uri,
+    Map<String, String> headers,
+  ) => _request('GET', uri, headers: headers);
 
   static bool _requiresWebsiteVerification(
     SafeHttpResponse response,

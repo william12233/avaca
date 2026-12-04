@@ -48,6 +48,7 @@ import '../services/scrape/scrape_source_registry.dart';
 import '../services/website_session_manager.dart';
 import '../services/website_verification.dart';
 import 'software_update_view.dart';
+import 'catalog_card_picker.dart';
 import 'prefix_route_rules_view.dart';
 import 'data_health_view.dart';
 import 'scrape_jobs_view.dart';
@@ -1736,10 +1737,14 @@ class _ScrapeSourcesSettingsBodyState
   }
 
   Future<void> _showFc2SamplePages(
-    Fc2CommunitySamplesUnavailable results,
+    Fc2CommunitySamplesUnavailable? results,
   ) async {
     if (_isTestingConnections) return;
-    final attempt = await showDialog<Fc2CommunityWorksDenied>(
+    if (results == null || results.attempts.isEmpty) {
+      await _testFc2ProfileUrl();
+      return;
+    }
+    final choice = await showDialog<Object>(
       context: context,
       builder: (context) => SimpleDialog(
         title: Text(AppLocalizations.of(context).catalogFc2SamplePages),
@@ -1752,15 +1757,47 @@ class _ScrapeSourcesSettingsBodyState
                   ? () => Navigator.pop(context, attempt)
                   : null,
             ),
+          ListTile(
+            leading: const Icon(Icons.link),
+            title: Text(AppLocalizations.of(context).catalogAddProfile),
+            onTap: () => Navigator.pop(context, true),
+          ),
         ],
       ),
     );
-    if (attempt != null && mounted) await _recheckFc2Works(attempt, results);
+    if (!mounted) return;
+    if (choice is Fc2CommunityWorksDenied) {
+      await _testFc2Works((client) async {
+        try {
+          return await client.recheckCommunityWorks(choice);
+        } on Fc2CommunityWorksDenied {
+          throw results;
+        }
+      });
+    } else if (choice == true) {
+      await _testFc2ProfileUrl();
+    }
   }
 
-  Future<void> _recheckFc2Works(
-    Fc2CommunityWorksDenied denial,
-    Fc2CommunitySamplesUnavailable results,
+  Future<void> _testFc2ProfileUrl() async {
+    final l10n = AppLocalizations.of(context);
+    final input = await showCatalogTextDialog(
+      context,
+      title: l10n.catalogAddProfile,
+      label: l10n.catalogProfileUrl,
+      action: l10n.webAccessRetest,
+    );
+    if (!mounted || input == null) return;
+    final profile = Fc2CatalogClient.readPerformerUrl(input);
+    if (profile?.$1 != ScrapeSourceId.fc2cmadb) {
+      AppSnackBar.showError(context, l10n.catalogProfileUrl);
+      return;
+    }
+    await _testFc2Works((client) => client.checkCommunityProfile(profile!.$2));
+  }
+
+  Future<void> _testFc2Works(
+    Future<bool> Function(Fc2CatalogClient) check,
   ) async {
     if (_isTestingConnections) return;
     setState(() {
@@ -1774,11 +1811,7 @@ class _ScrapeSourcesSettingsBodyState
     try {
       var backgroundReadable = true;
       await _testConnection(ScrapeSourceId.fc2cmadb, () async {
-        try {
-          backgroundReadable = await client.recheckCommunityWorks(denial);
-        } on Fc2CommunityWorksDenied {
-          throw results;
-        }
+        backgroundReadable = await check(client);
       });
       if (mounted && !backgroundReadable) {
         setState(() {
@@ -1922,6 +1955,7 @@ class _ScrapeSourcesSettingsBodyState
         : null;
     final canOpenPages =
         unavailable?.attempts.any((attempt) => attempt.canOpenBrowser) == true;
+    final canTestProfile = source == ScrapeSourceId.fc2cmadb;
     final sample = _fc2Samples[source];
     final western = _westernSamples[source];
     String imageStatus(WesternImageCheck check) => switch (check.dimensions) {
@@ -2028,10 +2062,14 @@ class _ScrapeSourcesSettingsBodyState
               ],
             )
           : null,
-      onTap: !_isTestingConnections && canOpenPages
-          ? () => _showFc2SamplePages(unavailable!)
+      onTap: !_isTestingConnections && canTestProfile
+          ? () => _showFc2SamplePages(unavailable)
           : null,
-      trailing: canOpenPages
+      trailing:
+          canOpenPages ||
+              (canTestProfile &&
+                  (sample != null ||
+                      status == _ScrapeSourceConnectionStatus.browserOnly))
           ? Icon(Icons.chevron_right, color: color)
           : sample != null || western != null
           ? Icon(icon, color: color)
@@ -2041,6 +2079,7 @@ class _ScrapeSourcesSettingsBodyState
                 Icon(icon, size: 20, color: color),
                 const SizedBox(width: 6),
                 Text(label, style: TextStyle(color: color)),
+                if (canTestProfile) const Icon(Icons.chevron_right, size: 18),
               ],
             ),
     );

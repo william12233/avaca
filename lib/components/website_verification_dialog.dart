@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -20,6 +21,7 @@ class WebsiteBrowser extends StatelessWidget {
     this.onCreated,
     this.onLoadingChanged,
     this.onHttpError,
+    this.onHistoryChanged,
   });
 
   final WebsiteVerificationSite site;
@@ -28,6 +30,7 @@ class WebsiteBrowser extends StatelessWidget {
   final ValueChanged<InAppWebViewController>? onCreated;
   final ValueChanged<bool>? onLoadingChanged;
   final ValueChanged<int>? onHttpError;
+  final ValueChanged<Uri>? onHistoryChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -41,6 +44,9 @@ class WebsiteBrowser extends StatelessWidget {
       onWebViewCreated: onCreated,
       onLoadStart: (_, _) => onLoadingChanged?.call(true),
       onLoadStop: (_, _) => onLoadingChanged?.call(false),
+      onUpdateVisitedHistory: (_, webUri, _) {
+        if (webUri != null) onHistoryChanged?.call(webUri);
+      },
       onReceivedHttpError: (_, request, error) {
         if (request.isForMainFrame == true) {
           if (error.statusCode case final status?) onHttpError?.call(status);
@@ -100,8 +106,16 @@ class _WebsiteVerificationDialogState
   bool _pageReadable = false;
   int? _httpStatus;
   int _navigation = 0;
+  Uri? _visitedUri;
+  Timer? _pagePoll;
 
   WebsiteVerification get request => widget.verification;
+
+  @override
+  void dispose() {
+    _pagePoll?.cancel();
+    super.dispose();
+  }
 
   Future<void> _continue() async {
     setState(() {
@@ -140,19 +154,44 @@ class _WebsiteVerificationDialogState
       _loaded = !loading;
       if (loading) {
         _navigation++;
+        _pagePoll?.cancel();
         _pageReadable = false;
         _httpStatus = null;
         _failed = false;
       }
     });
-    if (!loading && request.matchesPage != null) _refreshPageStatus();
+    if (!loading && request.matchesPage != null) _startPageProbe();
   }
 
-  Future<void> _refreshPageStatus() async {
+  void _historyChanged(Uri uri) {
+    if (!mounted || request.matchesPage == null || uri == _visitedUri) return;
+    _visitedUri = uri;
+    if (!_loaded) return;
+    setState(() {
+      _navigation++;
+      _pageReadable = false;
+      _httpStatus = null;
+      _failed = false;
+    });
+    _startPageProbe();
+  }
+
+  void _startPageProbe() {
+    _pagePoll?.cancel();
+    unawaited(_refreshPageStatus(remaining: 16));
+  }
+
+  Future<void> _refreshPageStatus({required int remaining}) async {
     final navigation = _navigation;
     final page = await _readPage();
     if (mounted && navigation == _navigation && _loaded) {
       setState(() => _pageReadable = page != null);
+      if (page == null && remaining > 0 && _httpStatus == null) {
+        _pagePoll?.cancel();
+        _pagePoll = Timer(const Duration(milliseconds: 750), () {
+          unawaited(_refreshPageStatus(remaining: remaining - 1));
+        });
+      }
     }
   }
 
@@ -167,36 +206,53 @@ class _WebsiteVerificationDialogState
         source: r'''
         (() => {
           const app = document.querySelector('#app');
-          const main = document.querySelector('main') || app;
-          const data = document.querySelector('script[data-page="app"]')?.textContent
+          const main = app?.querySelector('main');
+          const profile = main?.querySelector('.hero');
+          const works = profile?.nextElementSibling;
+          const totals = works?.querySelector('p.leading-5')?.querySelectorAll('span');
+          const raw = document.querySelector('script[data-page="app"]')?.textContent
             || app?.getAttribute('data-page');
-          const heading = main?.querySelector('h1, h2')?.textContent;
+          let data = null;
+          if (raw?.length <= 3145728) {
+            try {
+              const page = JSON.parse(raw);
+              data = JSON.stringify({
+                component: page.component, url: page.url,
+                props: {actress: page.props?.actress, articles: page.props?.articles}
+              });
+            } catch (_) {}
+          }
           return JSON.stringify({
             url: location.href,
-            data: data?.length <= 3145728 ? data : null,
-            heading: heading?.slice(0, 256),
-            links: Array.from(main?.querySelectorAll('a[href]') || [])
+            data,
+            heading: profile?.querySelector('h1')?.textContent?.slice(0, 256),
+            emptyWorks: totals?.length >= 3 && totals[totals.length - 1].textContent.trim() === '0',
+            links: Array.from(works?.querySelectorAll('a[href]') || [])
               .filter((a) => a.getClientRects().length > 0 &&
+                a.origin === location.origin &&
                 (a.pathname.startsWith('/articles/') || a.pathname === location.pathname))
               .slice(0, 500).map((a) => a.href.slice(0, 2048))
           });
         })()
       ''',
       );
-      if (raw is! String || raw.length > 5 * 1024 * 1024) return null;
-      final payload = jsonDecode(raw);
+      if (raw is String && raw.length > 5 * 1024 * 1024) return null;
+      final payload = raw is String ? jsonDecode(raw) : raw;
       if (payload is! Map ||
-          payload['url'] != uri.toString() ||
+          payload['url'] is! String ||
           payload['links'] is! List ||
           (payload['data'] != null && payload['data'] is! String) ||
           (payload['heading'] != null && payload['heading'] is! String)) {
         return null;
       }
+      final activeUri = Uri.tryParse(payload['url'] as String);
+      if (activeUri == null || !request.site.allows(activeUri)) return null;
       final page = (
-        uri: uri,
+        uri: activeUri,
         data: payload['data'] as String?,
         heading: payload['heading'] as String?,
         links: (payload['links'] as List).whereType<String>().toList(),
+        emptyWorks: payload['emptyWorks'] == true,
       );
       return matches(page) ? page : null;
     } on Exception {
@@ -296,6 +352,7 @@ class _WebsiteVerificationDialogState
                   setState(() => _controller = controller);
                 },
                 onLoadingChanged: _loadingChanged,
+                onHistoryChanged: _historyChanged,
                 onHttpError: (status) {
                   if (mounted) setState(() => _httpStatus = status);
                 },

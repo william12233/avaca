@@ -74,6 +74,7 @@ typedef WebsitePage = ({
   String? data,
   String? heading,
   List<String> links,
+  bool emptyWorks,
 });
 
 final class WebsiteVerification {
