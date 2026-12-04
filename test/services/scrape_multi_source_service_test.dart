@@ -22,6 +22,79 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
+  test(
+    'fills a missing portrait and uses a secondary profile for missing data',
+    () async {
+      sqfliteFfiInit();
+      final directory = await Directory.systemTemp.createTemp(
+        'avaca_profile_fallback_',
+      );
+      final db = AppDatabase.forTesting(
+        baseDir: directory.path,
+        databaseFactory: databaseFactoryFfi,
+      );
+      await db.init();
+      addTearDown(() async {
+        await db.close();
+        await directory.delete(recursive: true);
+      });
+      await db.addActress(
+        name: '河北彩花',
+        mainType: '有碼',
+        imgPath: '${directory.path}/missing.jpg',
+      );
+      final actress = (await db.getAllActresses()).single['id'] as int;
+      final avatar = Uri.parse('https://av-wiki.net/profile.jpg');
+      final primary = _FakeScrapeSource(
+        id: ScrapeSourceId.avwiki,
+        detailBirthDate: '1999-04-24',
+        detailAvatarUrl: avatar,
+        works: [],
+        detailsByCode: {},
+      );
+      var searches = 0;
+      final secondary = _FakeScrapeSource(
+        id: ScrapeSourceId.avbase,
+        detailBirthDate: '1999-01-01',
+        detailCup: 'E',
+        beforeSearch: () async {
+          searches++;
+        },
+        works: [],
+        detailsByCode: {},
+      );
+      final downloader = _RecordingPortraitDownloader();
+      final service = WorksScrapeService(
+        db: db,
+        sources: {primary.id: primary, secondary.id: secondary},
+        actressImageDownloader: downloader,
+      );
+      addTearDown(service.close);
+      Future<WorksScrapeResult> scrape() => service.scrape(
+        actressId: actress,
+        actressName: '河北彩花',
+        options: const WorkScrapeOptions(),
+        sourceSettings: const ScrapeSourceSettings(
+          worksSources: [ScrapeSourceId.avwiki],
+        ),
+      );
+      final result = await scrape();
+      final saved = (await db.getActressById(actress))!;
+      expect(saved['birth_date'], '1999-04-24');
+      expect(saved['cup'], 'E');
+      expect(File(saved['img_path'] as String).existsSync(), isTrue);
+      expect(result.actressImageStatus, ActressImageSyncStatus.replaced);
+      expect(downloader.requested, [avatar]);
+      expect(searches, 1);
+      await scrape();
+      expect(downloader.requested, [avatar]);
+      expect(
+        (await db.getActressById(actress))?['img_path'],
+        saved['img_path'],
+      );
+    },
+  );
+
   group(
     'superseded streaming multi-source scraper behavior',
     () {
@@ -2290,6 +2363,7 @@ final class _FakeScrapeSource implements ScrapeSource {
     this.beforeSearch,
     this.beforeDetail,
     this.detailAvatarUrl,
+    this.detailCup,
   });
 
   @override
@@ -2304,6 +2378,7 @@ final class _FakeScrapeSource implements ScrapeSource {
   final Future<void> Function()? beforeSearch;
   final Future<void> Function(String code)? beforeDetail;
   final Uri? detailAvatarUrl;
+  final String? detailCup;
   final detailRequests = <String>[];
   final detailUris = <String>[];
 
@@ -2333,6 +2408,7 @@ final class _FakeScrapeSource implements ScrapeSource {
         name: '小湊よつ葉',
         birthDate: detailBirthDate,
         avatarUrl: detailAvatarUrl,
+        cup: detailCup,
       ),
       works: works,
     );
@@ -2552,4 +2628,16 @@ final class _NoBinaryTransport implements BinaryTransport {
   @override
   Future<BinaryResponse> get(Uri uri) =>
       throw StateError('unexpected binary request: $uri');
+}
+
+final class _RecordingPortraitDownloader implements ActressImageDownloader {
+  final requested = <Uri>[];
+
+  @override
+  Future<String> download(Uri uri, String targetPath) async {
+    requested.add(uri);
+    final file = File(targetPath);
+    await file.create(recursive: true);
+    return file.path;
+  }
 }

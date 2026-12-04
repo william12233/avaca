@@ -2,6 +2,15 @@ import 'dart:typed_data';
 
 import 'package:image/image.dart' as image;
 
+bool isDmmActressPortraitUri(Uri uri) {
+  final path = uri.path.toLowerCase();
+  return uri.scheme == 'https' &&
+      uri.userInfo.isEmpty &&
+      uri.host.toLowerCase() == 'pics.dmm.co.jp' &&
+      uri.port == 443 &&
+      RegExp(r'^/mono/actjpgs/[a-z0-9_-]+[.]jpg$').hasMatch(path);
+}
+
 bool isSafeDecodableImage(
   Uint8List bytes, {
   int maxDimension = 10000,

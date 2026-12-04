@@ -554,6 +554,7 @@
   "webVerificationContinue": "驗證後繼續",
   "webVerificationIncomplete": "網站尚未接受這個工作階段。請完成驗證後重試。",
   "catalogJapaneseSources": "日系",
+  "catalogMissingPerformanceLabels": "請先在女優卡片設定出演標籤。",
   "catalogNoEnabledSources": "這張女優卡沒有適用的已啟用作品來源。",
   "webVerificationUnavailable": "此裝置無法開啟內建瀏覽器，請返回刮削流程。",
   "catalogSkipSource": "略過",

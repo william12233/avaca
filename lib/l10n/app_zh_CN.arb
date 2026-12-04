@@ -512,6 +512,7 @@
   "webVerificationContinue": "验证后继续",
   "webVerificationIncomplete": "网站尚未接受此会话。请完成验证后重试。",
   "catalogJapaneseSources": "日系",
+  "catalogMissingPerformanceLabels": "请先在女优卡片设置出演标签。",
   "catalogNoEnabledSources": "这张女优卡没有适用的已启用作品来源。",
   "webVerificationUnavailable": "此设备无法打开内置浏览器，请返回刮削流程。",
   "catalogSkipSource": "跳过",

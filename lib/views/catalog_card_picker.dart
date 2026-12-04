@@ -104,6 +104,7 @@ Future<String?> showCatalogTextDialog(
   required String label,
   required String action,
   String initial = '',
+  String? supportingLabel,
   bool obscure = false,
 }) {
   var value = initial;
@@ -116,7 +117,10 @@ Future<String?> showCatalogTextDialog(
         obscureText: obscure,
         autocorrect: false,
         enableSuggestions: !obscure,
-        decoration: InputDecoration(labelText: label),
+        decoration: InputDecoration(
+          labelText: label,
+          helperText: supportingLabel,
+        ),
         onChanged: (text) => value = text,
         onFieldSubmitted: (_) => Navigator.pop(context, value.trim()),
       ),

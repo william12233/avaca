@@ -2852,6 +2852,12 @@ abstract class AppLocalizations {
   /// **'日系'**
   String get catalogJapaneseSources;
 
+  /// No description provided for @catalogMissingPerformanceLabels.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'請先在女優卡片設定出演標籤。'**
+  String get catalogMissingPerformanceLabels;
+
   /// No description provided for @catalogNoEnabledSources.
   ///
   /// In zh_TW, this message translates to:

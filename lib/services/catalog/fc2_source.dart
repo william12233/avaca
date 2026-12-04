@@ -382,6 +382,144 @@ final class Fc2CatalogClient {
     );
   }
 
+  Future<String?> resolvePerformer(
+    ScrapeSourceId source, {
+    required Iterable<String> names,
+    required Iterable<String> productIds,
+    bool Function()? isCancelled,
+  }) async {
+    String nameKey(String value) =>
+        value.toLowerCase().replaceAll(RegExp(r'\s+'), '');
+    final terms = <String, String>{
+      for (final name in names)
+        if (name.trim().isNotEmpty) nameKey(name): name.trim(),
+    };
+    if (terms.isEmpty) return null;
+
+    void addMatches(
+      Set<String> matches,
+      Iterable<CatalogPerformer> candidates,
+    ) {
+      for (final person in candidates) {
+        if (terms.containsKey(nameKey(person.name))) matches.add(person.id);
+      }
+    }
+
+    String? unique(Set<String> matches) {
+      if (matches.length > 1) {
+        throw CatalogSourceException(source, 'Multiple matching performers.');
+      }
+      return matches.firstOrNull;
+    }
+
+    final credited = <String>{};
+    for (final id in productIds.toSet().take(8)) {
+      if (isCancelled?.call() == true) return null;
+      try {
+        if (source == ScrapeSourceId.fc2db) {
+          final work = await _databaseWork(id);
+          if (work != null) addMatches(credited, work.$2);
+        } else {
+          final article = await _communityArticle(id);
+          if (article != null && article.data['component'] == 'Articles/Show') {
+            addMatches(
+              credited,
+              await _communityCast(article.uri, article.data),
+            );
+          }
+        }
+      } on WebsiteVerificationRequiredException {
+        rethrow;
+      } on CatalogSourceException catch (error) {
+        if (const {401, 403, 429}.contains(error.status)) rethrow;
+      } on Exception {
+        // A removed or unreadable work can still have a searchable performer.
+      }
+    }
+    if (credited.isNotEmpty) return unique(credited);
+
+    final found = <String>{};
+    for (final query in terms.values) {
+      if (isCancelled?.call() == true) return null;
+      final candidates = source == ScrapeSourceId.fc2db
+          ? await _searchDatabasePerformers(query)
+          : await _searchCommunityPerformers(query, isCancelled);
+      addMatches(found, candidates);
+      if (found.length > 1) break;
+    }
+    return unique(found);
+  }
+
+  Future<List<CatalogPerformer>> _searchDatabasePerformers(String name) async {
+    const source = ScrapeSourceId.fc2db;
+    final uri = Uri.https('fc2db.net', '/', {'s': name});
+    final response = await _database.get(uri);
+    if (const {404, 410}.contains(response.statusCode)) return const [];
+    final doc = _databasePage(response);
+    final matches = <CatalogPerformer>[];
+    final main = doc.querySelector('main');
+    for (final anchor
+        in main?.querySelectorAll('a[href]') ?? const <Element>[]) {
+      final href = response.finalUri.resolve(anchor.attributes['href']!);
+      final profile = readPerformerUrl(href.toString());
+      final label =
+          catalogText(anchor.querySelector('img[alt]')?.attributes['alt']) ??
+          catalogText(anchor.text);
+      if (profile?.$1 == source && label != null) {
+        matches.add(
+          CatalogPerformer(source: source, id: profile!.$2, name: label),
+        );
+      }
+    }
+    return matches;
+  }
+
+  Future<List<CatalogPerformer>> _searchCommunityPerformers(
+    String name,
+    bool Function()? isCancelled,
+  ) async {
+    const source = ScrapeSourceId.fc2cmadb;
+    const component = 'Search/Actress';
+    final matches = <CatalogPerformer>[];
+    var lastPage = 1;
+    for (var page = 1; page <= lastPage; page++) {
+      if (isCancelled?.call() == true) return const [];
+      final uri = Uri.https('fc2cmadb.com', '/search', {
+        'keyword': name,
+        'stype': 'actress',
+        if (page > 1) 'page': '$page',
+      });
+      final data = _inertia(
+        await _community.get(uri),
+        component: component,
+        allowMissing: true,
+      );
+      if (data == null) break;
+      final rows = catalogMap(catalogMap(data['props'])['actresses']);
+      if (rows['data'] is! List) {
+        throw const CatalogSourceException(
+          source,
+          'Performer search results were unavailable.',
+        );
+      }
+      for (final row in catalogRows(rows['data'])) {
+        final id = row['id']?.toString() ?? '';
+        final label = catalogText(row['name']);
+        if (CatalogPerformer.validId(source, id) && label != null) {
+          matches.add(CatalogPerformer(source: source, id: id, name: label));
+        }
+      }
+      lastPage = catalogInt(rows['last_page']) ?? 1;
+      if (lastPage > 10 || (catalogInt(rows['current_page']) ?? page) != page) {
+        throw const CatalogSourceException(
+          source,
+          'Performer search could not be narrowed to a unique match.',
+        );
+      }
+    }
+    return matches;
+  }
+
   Future<Fc2Lookup> lookup(
     String productId, {
     Iterable<ScrapeSourceId> sources = fc2CatalogSources,
@@ -441,7 +579,10 @@ final class Fc2CatalogClient {
     final base = db?.$1 ?? cm?.$1;
     var work = base == null
         ? official
-        : _mergeWork(cm == null ? base : _mergeWork(cm.$1, base), official);
+        : mergeFc2WorkMetadata(
+            cm == null ? base : mergeFc2WorkMetadata(cm.$1, base),
+            official,
+          );
     if (work != null && includeOtherCovers) {
       work = work.copyWith(
         imageUris: await _collectCovers(
@@ -1026,20 +1167,52 @@ final class Fc2CatalogClient {
 }
 
 final class Fc2Source extends ConfirmedCatalogSource {
-  Fc2Source(this.client, ScrapeSourceId source, this.performerId)
-    : super(source, Fc2CatalogClient.performerUri(source, performerId));
+  Fc2Source(this.client, ScrapeSourceId source, String performerId)
+    : _confirmedId = performerId,
+      _discover = null,
+      super(source, Fc2CatalogClient.performerUri(source, performerId));
+
+  Fc2Source.discover(this.client, ScrapeSourceId source, this._discover)
+    : _confirmedId = null,
+      super(source);
 
   final Fc2CatalogClient client;
-  final String performerId;
+  final String? _confirmedId;
+  final Future<String?> Function()? _discover;
+  Future<String?>? _resolution;
   final _details = <Uri, ScrapeWorkDetails>{};
 
+  Future<String?> _resolveId() =>
+      _resolution ??= _discover?.call() ?? Future.value(_confirmedId);
+
   @override
-  Future<List<Uri>> fetchPortraits() => id == ScrapeSourceId.fc2db
-      ? client.databasePortraits(performerId)
-      : super.fetchPortraits();
+  Future<List<ScrapeActressSearchResult>> searchActresses(String name) async {
+    final performerId = await _resolveId();
+    if (performerId == null) return const [];
+    return [
+      ScrapeActressSearchResult(
+        source: id,
+        name: name,
+        uri: Fc2CatalogClient.performerUri(id, performerId),
+      ),
+    ];
+  }
+
+  @override
+  Future<List<Uri>> fetchPortraits() async {
+    if (id != ScrapeSourceId.fc2db) return const [];
+    final performerId = await _resolveId();
+    return performerId == null
+        ? const []
+        : client.databasePortraits(performerId);
+  }
 
   @override
   Future<CatalogWorksPage> readWorksPage(int page) async {
+    final performerId = await _resolveId();
+    if (performerId == null) {
+      throw CatalogSourceException(id, 'Performer was not found.');
+    }
     final result = await client.profile(
       id,
       performerId,
@@ -1072,7 +1245,10 @@ final class Fc2Source extends ConfirmedCatalogSource {
       }
     }
     try {
-      enriched = _mergeWork(enriched, await client.officialWork(productId, id));
+      enriched = mergeFc2WorkMetadata(
+        enriched,
+        await client.officialWork(productId, id),
+      );
     } on Exception {
       // Catalog data stays useful when the publisher removes or blocks a page.
     }
@@ -1243,37 +1419,50 @@ List<ScrapeWorkSummary> _summaries(List<ScrapeWorkDetails> details) => [
     ),
 ];
 
-ScrapeWorkDetails _mergeWork(
+ScrapeWorkDetails mergeFc2WorkMetadata(
   ScrapeWorkDetails base,
   ScrapeWorkDetails? preferred,
 ) {
   if (preferred == null) return base;
-  final title = preferred.title != preferred.code
-      ? preferred.title
-      : base.title;
+  final hasPreferredTitle =
+      preferred.title.trim().isNotEmpty && preferred.title != preferred.code;
+  final fieldOwners = {
+    'title': hasPreferredTitle ? preferred : base,
+    'release_date': preferred.releaseDate == null ? base : preferred,
+    'duration_minutes': preferred.durationMinutes == null ? base : preferred,
+    'studio': preferred.studio == null ? base : preferred,
+    'publisher': preferred.publisher == null ? base : preferred,
+    'series': preferred.series == null ? base : preferred,
+  };
   return ScrapeWorkDetails(
     source: preferred.source,
     code: base.code,
-    title: title,
+    rawCode: preferred.rawCode ?? base.rawCode,
+    title: hasPreferredTitle ? preferred.title : base.title,
     releaseDate: preferred.releaseDate ?? base.releaseDate,
     durationMinutes: preferred.durationMinutes ?? base.durationMinutes,
     studio: preferred.studio ?? base.studio,
-    performers: preferred.performers ?? base.performers,
+    publisher: preferred.publisher ?? base.publisher,
+    series: preferred.series ?? base.series,
+    performerCount: preferred.performerCount ?? base.performerCount,
+    performers: preferred.performers?.isNotEmpty == true
+        ? preferred.performers
+        : base.performers,
+    description: preferred.description ?? base.description,
     imageUris: {...preferred.imageUris, ...base.imageUris}.toList(),
     sourceUri: base.sourceUri,
+    externalIdentity: preferred.externalIdentity ?? base.externalIdentity,
+    catalogEvidence: {
+      ...preferred.catalogEvidence,
+      ...base.catalogEvidence,
+    }.toList(),
     fieldSources: {
-      ...base.fieldSources,
-      for (final field in {
-        if (preferred.title != preferred.code) 'title',
-        if (preferred.releaseDate != null) 'release_date',
-        if (preferred.durationMinutes != null) 'duration_minutes',
-        if (preferred.studio != null) 'studio',
-      })
-        field:
-            preferred.fieldSources[field] ??
+      for (final entry in fieldOwners.entries)
+        entry.key:
+            entry.value.fieldSources[entry.key] ??
             WorkFieldSourceEvidence(
-              source: preferred.source.storageValue,
-              sourceUri: preferred.sourceUri,
+              source: entry.value.source.storageValue,
+              sourceUri: entry.value.sourceUri,
             ),
     },
   );

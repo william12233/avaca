@@ -917,6 +917,8 @@ class _WorksViewState extends State<WorksView> {
 
     final requestedSourceIds = <ScrapeSourceId>{
       sourceSettings.actressDetailsSource,
+      if (options.syncDetails || options.replaceActressImage)
+        ?sourceSettings.fallbackActressDetailsSource,
       ...ScrapeSourceRegistry.resolveWorksSources(sourceSettings.worksSources),
     };
     final categoryEvidenceSources = options.selectedCategories.isEmpty
@@ -931,7 +933,6 @@ class _WorksViewState extends State<WorksView> {
     HttpJavBusTransport? javBusTransport;
     HttpAvBaseTransport? avbaseTransport;
     AvBaseClient? avbaseClient;
-    HttpBinaryTransport? avbaseAvatarTransport;
 
     if (requestedSourceIds.contains(ScrapeSourceId.javbus)) {
       String? initialCookies;
@@ -957,10 +958,6 @@ class _WorksViewState extends State<WorksView> {
       configuredSources[ScrapeSourceId.avbase] = AvBaseScrapeSource(
         avbaseClient,
       );
-      avbaseAvatarTransport = HttpBinaryTransport(
-        allowedHosts: const {'pics.dmm.co.jp'},
-        maxBytes: 5 * 1024 * 1024,
-      );
     }
     if (requestedSourceIds.contains(ScrapeSourceId.avwiki)) {
       final transport = HttpAvWikiTransport(
@@ -972,15 +969,13 @@ class _WorksViewState extends State<WorksView> {
 
     final detailsImageDownloader =
         switch (sourceSettings.actressDetailsSource) {
-          ScrapeSourceId.avbase => HttpActressImageDownloader(
-            transport: avbaseAvatarTransport,
-          ),
           ScrapeSourceId.javbus => HttpActressImageDownloader(
             authenticatedTransport: javBusTransport,
           ),
+          ScrapeSourceId.avbase ||
           ScrapeSourceId.avwiki => HttpActressImageDownloader(
             transport: HttpBinaryTransport(
-              allowedHosts: const {'av-wiki.net', 'www.av-wiki.net'},
+              allowedHosts: const {'pics.dmm.co.jp'},
               maxBytes: 5 * 1024 * 1024,
             ),
           ),

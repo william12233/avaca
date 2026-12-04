@@ -49,6 +49,67 @@ void main() {
     expect(page.works.first.catalogEvidence.single.label, 'SNOS');
   });
 
+  test('reads both AVWiki profile layouts and limits portrait URLs', () {
+    for (final example in [
+      (
+        '未歩なな',
+        'miho_nana',
+        '2002年08月12日',
+        'T156 / B86(Dカップ) / W56 / H85',
+        '2002-08-12',
+        '156',
+        'B86 / W56 / H85',
+        'D',
+      ),
+      (
+        '河北彩花',
+        'kawakita_saika',
+        '1999年04月24日',
+        'T169-B87-W57-H86',
+        '1999-04-24',
+        '169',
+        'B87 / W57 / H86',
+        null,
+      ),
+    ]) {
+      final portrait = 'https://pics.dmm.co.jp/mono/actjpgs/${example.$2}.jpg';
+      final page = parser.parseActressPage('''
+        <main>
+          <h1>${example.$1} の出演作一覧</h1>
+          <div class="archive-description">
+            <div class="actress-image">
+              <img src="https://pics.dmm.co.jp/cover.jpg" data-src="$portrait">
+            </div>
+            <div class="actress-data"><dl>
+              <dt>生年月日<span>：</span></dt><dd>${example.$3}</dd>
+              <dt>サイズ<span>：</span></dt><dd>${example.$4}</dd>
+            </dl></div>
+          </div>
+        </main>
+      ''', pageUri: Uri.parse('https://av-wiki.net/av-actress/example/'));
+      expect(page.details.name, example.$1);
+      expect(page.details.avatarUrl, Uri.parse(portrait));
+      expect(page.details.birthDate, example.$5);
+      expect(page.details.height, example.$6);
+      expect(page.details.bwh, example.$7);
+      expect(page.details.cup, example.$8);
+    }
+
+    final page = parser.parseActressPage('''
+      <main>
+        <h1>女優 の出演作一覧</h1>
+        <div class="archive-description">
+          <div class="actress-image"><img src="https://other.example/portrait.jpg"></div>
+          <div class="actress-data"><dl>
+            <dt>生年月日：</dt><dd>2001年02月30日</dd>
+          </dl></div>
+        </div>
+      </main>
+    ''', pageUri: Uri.parse('https://av-wiki.net/av-actress/example/'));
+    expect(page.details.avatarUrl, isNull);
+    expect(page.details.birthDate, isNull);
+  });
+
   test('retains series and tags in archive catalog evidence', () {
     final summary = parser.parseSearchWorkSummary(
       html

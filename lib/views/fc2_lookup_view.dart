@@ -4,8 +4,6 @@ import '../components/app_snackbar.dart';
 import '../core/database.dart';
 import '../l10n/app_localizations.dart';
 import '../models/catalog_identity.dart';
-import '../models/scrape_job.dart';
-import '../models/scrape_source_settings.dart';
 import '../services/catalog/fc2_source.dart';
 import '../services/scrape/scrape_models.dart';
 import '../services/works_scrape_service.dart';
@@ -14,18 +12,10 @@ import 'catalog_card_picker.dart';
 import 'work_detail_view.dart';
 
 class Fc2LookupView extends StatefulWidget {
-  const Fc2LookupView({
-    super.key,
-    required this.db,
-    this.onCardConfirmed,
-    this.pickerSources,
-    this.suggestedCodes = const [],
-  }) : assert(onCardConfirmed != null || pickerSources != null);
+  const Fc2LookupView({super.key, required this.db, this.lookupProduct});
 
   final AppDatabase db;
-  final Future<ScrapeJob?> Function(BuildContext, int)? onCardConfirmed;
-  final List<ScrapeSourceId>? pickerSources;
-  final List<String> suggestedCodes;
+  final Future<Fc2Lookup> Function(String productId)? lookupProduct;
 
   @override
   State<Fc2LookupView> createState() => _Fc2LookupViewState();
@@ -33,10 +23,9 @@ class Fc2LookupView extends StatefulWidget {
 
 class _Fc2LookupViewState extends State<Fc2LookupView> {
   final _number = TextEditingController();
-  final _selected = <ScrapeSourceId, CatalogPerformer>{};
-  final _added = <CatalogPerformer>[];
   Fc2Lookup? _lookup;
   bool _busy = false;
+  bool _confirming = false;
 
   @override
   void dispose() {
@@ -62,22 +51,9 @@ class _Fc2LookupViewState extends State<Fc2LookupView> {
     setState(() {
       _busy = true;
       _lookup = null;
-      _selected.clear();
-      _added.clear();
     });
     try {
-      final sources = widget.pickerSources ?? fc2CatalogSources;
-      final client = _client();
-      final Fc2Lookup result;
-      try {
-        result = await client.lookup(
-          productId,
-          sources: sources,
-          includeOtherCovers: true,
-        );
-      } finally {
-        client.close();
-      }
+      final result = await (widget.lookupProduct ?? _lookupProduct)(productId);
       if (!mounted) return;
       setState(() => _lookup = result);
     } on Exception {
@@ -92,72 +68,27 @@ class _Fc2LookupViewState extends State<Fc2LookupView> {
     }
   }
 
-  Future<void> _addProfile() async {
-    final l10n = AppLocalizations.of(context);
-    final input = await showCatalogTextDialog(
-      context,
-      title: l10n.catalogAddProfile,
-      label: l10n.catalogProfileUrl,
-      action: l10n.search,
-    );
-    if (input == null || !mounted) return;
-    final profile = Fc2CatalogClient.readPerformerUrl(input);
-    if (profile == null ||
-        !(widget.pickerSources ?? fc2CatalogSources).contains(profile.$1)) {
-      AppSnackBar.showError(context, l10n.catalogProfileUrl);
-      return;
-    }
-    setState(() => _busy = true);
+  Future<Fc2Lookup> _lookupProduct(String productId) async {
+    final client = _client();
     try {
-      final client = _client();
-      final String? name;
-      try {
-        name = (await client.profile(
-          profile.$1,
-          profile.$2,
-          1,
-          allowBrowser: true,
-        )).name;
-      } finally {
-        client.close();
-      }
-      if (name == null) throw const FormatException('Profile name missing.');
-      if (!mounted) return;
-      final performer = CatalogPerformer(
-        source: profile.$1,
-        id: profile.$2,
-        name: name,
-      );
-      setState(() {
-        _added.removeWhere(
-          (person) =>
-              person.source == performer.source && person.id == performer.id,
-        );
-        _added.add(performer);
-      });
-    } on Fc2CommunityWorksDenied catch (error) {
-      if (mounted) {
-        AppSnackBar.showError(
-          context,
-          '${l10n.catalogFc2WorksDenied(error.status ?? 403)}\n${error.uri}',
-        );
-      }
-    } on Exception {
-      if (mounted) {
-        AppSnackBar.showError(
-          context,
-          l10n.catalogSourceIncomplete(profile.$1.catalogLabel!),
-        );
-      }
+      return await client.lookup(productId, includeOtherCovers: true);
     } finally {
-      if (mounted) setState(() => _busy = false);
+      client.close();
     }
   }
 
-  Future<void> _saveWork(ScrapeWorkDetails work, {int? actressId}) async {
+  Future<void> _saveWork(
+    ScrapeWorkDetails work, {
+    String? newCardName,
+    String? selectedPerformerName,
+  }) async {
     final service = WorksScrapeService(db: widget.db, sources: const {});
     try {
-      await service.saveFc2Work(work, actressId: actressId);
+      await service.saveFc2Work(
+        work,
+        newCardName: newCardName,
+        selectedPerformerName: selectedPerformerName,
+      );
     } finally {
       service.close();
     }
@@ -178,45 +109,37 @@ class _Fc2LookupViewState extends State<Fc2LookupView> {
     }
   }
 
-  Future<void> _import(ScrapeWorkDetails? work) async {
+  Future<void> _createCard(
+    CatalogPerformer person,
+    ScrapeWorkDetails work,
+  ) async {
+    if (_busy || _confirming) return;
     final l10n = AppLocalizations.of(context);
-    final selected = _selected.values.toList(growable: false);
-    if (selected.isEmpty) return;
-    if (widget.pickerSources != null) {
-      Navigator.pop(context, selected);
-      return;
-    }
-    setState(() => _busy = true);
+    _confirming = true;
     try {
-      final suggested = await widget.db.findCatalogCardCandidates(
-        selected.expand((person) => [person.name, ...person.aliases]),
-      );
-      for (final performer in selected) {
-        final owner = await widget.db.getCatalogPerformerOwner(performer);
-        if (owner != null) suggested.add(owner);
-      }
-      if (!mounted) return;
-      final card = await showCatalogCardPicker(
+      final name = await showCatalogTextDialog(
         context,
-        widget.db,
-        suggestedIds: suggested,
-        newCardName: selected.first.name,
+        title: l10n.catalogNewCard,
+        label: l10n.actressNameRequired,
+        action: l10n.catalogSave,
+        initial: person.name,
+        supportingLabel: l10n.attrFc2,
       );
-      if (card == null || !mounted) return;
-      final id = await widget.db.confirmCatalogPerformers(
-        actressId: card.id,
-        actressName: card.name,
-        performers: selected,
+      if (name == null || name.isEmpty || !mounted) return;
+      setState(() => _busy = true);
+      await _saveWork(
+        work,
+        newCardName: name,
+        selectedPerformerName: person.name,
       );
-      if (work != null) await _saveWork(work, actressId: id);
-      if (!mounted) return;
-      final job = await widget.onCardConfirmed!(context, id);
-      if (!mounted || job == null) return;
-      await Navigator.pushNamed(context, '/scrape-job/${job.id}');
-    } on Object {
-      if (mounted) AppSnackBar.showError(context, l10n.catalogBindingFailed);
+      if (mounted) Navigator.pop(context);
+    } on DuplicateActressNameException {
+      if (mounted) AppSnackBar.showInfo(context, l10n.alreadyInCollection);
+    } on Exception {
+      if (mounted) AppSnackBar.showError(context, l10n.scrapeFailed);
     } finally {
-      if (mounted) setState(() => _busy = false);
+      _confirming = false;
+      if (mounted && _busy) setState(() => _busy = false);
     }
   }
 
@@ -226,20 +149,11 @@ class _Fc2LookupViewState extends State<Fc2LookupView> {
     final lookup = _lookup;
     final work = lookup?.work;
     final people = {
-      for (final person in [...?lookup?.performers, ..._added])
+      for (final person in lookup?.performers ?? const <CatalogPerformer>[])
         (person.source, person.id): person,
     }.values;
     return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.catalogFc2Lookup),
-        actions: [
-          if (widget.pickerSources != null)
-            TextButton(
-              onPressed: _busy ? null : () => Navigator.pop(context),
-              child: Text(l10n.catalogSkipSource),
-            ),
-        ],
-      ),
+      appBar: AppBar(title: Text(l10n.catalogFc2Lookup)),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 640),
@@ -260,29 +174,6 @@ class _Fc2LookupViewState extends State<Fc2LookupView> {
                     onPressed: _busy ? null : _search,
                     icon: const Icon(Icons.search),
                   ),
-                ),
-              ),
-              if (widget.suggestedCodes.isNotEmpty)
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    for (final code in widget.suggestedCodes)
-                      ActionChip(
-                        label: Text(code),
-                        onPressed: _busy
-                            ? null
-                            : () {
-                                _number.text = code;
-                                _search();
-                              },
-                      ),
-                  ],
-                ),
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: TextButton(
-                  onPressed: _busy ? null : _addProfile,
-                  child: Text(l10n.catalogAddProfile),
                 ),
               ),
               if (_busy) const LinearProgressIndicator(),
@@ -325,57 +216,22 @@ class _Fc2LookupViewState extends State<Fc2LookupView> {
                 const Divider(),
               ],
               if (work != null && people.isEmpty) Text(l10n.catalogNoCast),
-              if (people.isNotEmpty) ...[
-                Text(l10n.catalogCastSelection),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final person in people)
-                      FilterChip(
-                        key: ValueKey(
-                          'fc2-${person.source.storageValue}-${person.id}',
-                        ),
-                        label: Text(
-                          '${person.name} · ${person.source.catalogLabel}',
-                        ),
-                        selected: _selected[person.source]?.id == person.id,
-                        onSelected: _busy
-                            ? null
-                            : (checked) => setState(() {
-                                if (checked) {
-                                  _selected[person.source] = person;
-                                } else {
-                                  _selected.remove(person.source);
-                                }
-                              }),
-                      ),
-                  ],
-                ),
-              ],
-              if (work != null || people.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    if (people.isNotEmpty)
-                      FilledButton(
-                        onPressed: _busy || _selected.isEmpty
-                            ? null
-                            : () => _import(work),
-                        child: Text(l10n.catalogImportWorks),
-                      ),
-                    if (work != null &&
-                        widget.pickerSources == null &&
-                        _selected.isEmpty)
-                      TextButton(
-                        onPressed: _busy ? null : () => _saveUnidentified(work),
-                        child: Text(l10n.catalogSaveUnidentified),
-                      ),
-                  ],
-                ),
+              if (work != null) ...[
+                for (final person in people)
+                  ListTile(
+                    key: ValueKey(
+                      'fc2-${person.source.storageValue}-${person.id}',
+                    ),
+                    title: Text(person.name),
+                    subtitle: Text(person.source.catalogLabel!),
+                    trailing: const Icon(Icons.person_add_alt_1_outlined),
+                    onTap: _busy ? null : () => _createCard(person, work),
+                  ),
+                if (people.isEmpty)
+                  TextButton(
+                    onPressed: _busy ? null : () => _saveUnidentified(work),
+                    child: Text(l10n.catalogSaveUnidentified),
+                  ),
               ],
             ],
           ),

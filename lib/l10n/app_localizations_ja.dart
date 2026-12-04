@@ -1485,6 +1485,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get catalogJapaneseSources => '日本';
 
   @override
+  String get catalogMissingPerformanceLabels => '取得する前に、女優カードで出演ラベルを設定してください。';
+
+  @override
   String get catalogNoEnabledSources => 'この女優カードに利用できる取得元が有効になっていません。';
 
   @override
@@ -3005,6 +3008,9 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get catalogJapaneseSources => '日本';
+
+  @override
+  String get catalogMissingPerformanceLabels => '取得する前に、女優カードで出演ラベルを設定してください。';
 
   @override
   String get catalogNoEnabledSources => 'この女優カードに利用できる取得元が有効になっていません。';

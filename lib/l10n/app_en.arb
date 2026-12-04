@@ -512,6 +512,7 @@
   "webVerificationContinue": "Continue after verification",
   "webVerificationIncomplete": "The website hasn’t accepted this session yet. Finish verification and try again.",
   "catalogJapaneseSources": "Japanese",
+  "catalogMissingPerformanceLabels": "Set a performance label on the performer card before scraping.",
   "catalogNoEnabledSources": "No enabled work source matches this performer card.",
   "webVerificationUnavailable": "This device could not open the in-app browser. Return to scraping.",
   "catalogSkipSource": "Skip",

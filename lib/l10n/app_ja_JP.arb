@@ -511,6 +511,7 @@
   "webVerificationContinue": "認証後に続行",
   "webVerificationIncomplete": "サイトでセッションが確認できません。認証を完了して再試行してください。",
   "catalogJapaneseSources": "日本",
+  "catalogMissingPerformanceLabels": "取得する前に、女優カードで出演ラベルを設定してください。",
   "catalogNoEnabledSources": "この女優カードに利用できる取得元が有効になっていません。",
   "webVerificationUnavailable": "内蔵ブラウザーを開けません。取得画面に戻ってください。",
   "catalogSkipSource": "スキップ",

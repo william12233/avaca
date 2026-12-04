@@ -35,6 +35,118 @@ void main() {
   sqfliteFfiInit();
 
   test(
+    'resolves credits and exact names independently on the two FC2 sites',
+    () async {
+      final transport = MockClient((request) async {
+        final uri = request.url;
+        if (uri.host == 'fc2db.net') {
+          expect(uri.path, '/work/110001/');
+          return _structuredPage({
+            '@type': 'VideoObject',
+            'url': uri.toString(),
+            'actor': [
+              {'name': 'An Alias', 'url': 'https://fc2db.net/actress/3/'},
+              {
+                'name': 'Another performer',
+                'url': 'https://fc2db.net/actress/9/',
+              },
+            ],
+          });
+        }
+        if (uri.path == '/articles/110001') return http.Response('', 404);
+        expect(uri.queryParameters['stype'], 'actress');
+        final query = uri.queryParameters['keyword'];
+        return _inertia('Search/Actress', {
+          'actresses': {
+            'data': [
+              {'id': 11, 'name': 'Longer name than $query'},
+              if (query == 'Card Name') {'id': 7, 'name': query},
+            ],
+            'last_page': 1,
+          },
+        });
+      });
+      final client = Fc2CatalogClient(client: transport);
+      addTearDown(client.close);
+      addTearDown(transport.close);
+      final ids = await Future.wait([
+        for (final source in fc2CatalogSources)
+          client.resolvePerformer(
+            source,
+            names: ['Card Name', 'An Alias'],
+            productIds: ['110001'],
+          ),
+      ]);
+      expect(ids, ['3', '7']);
+    },
+  );
+
+  test('refuses to select a same-name FC2 profile arbitrarily', () async {
+    final transport = MockClient(
+      (request) async => _inertia('Search/Actress', {
+        'actresses': {
+          'data': [
+            {'id': 7, 'name': 'Name'},
+            {'id': 8, 'name': 'Name'},
+          ],
+        },
+      }),
+    );
+    final client = Fc2CatalogClient(client: transport);
+    addTearDown(client.close);
+    addTearDown(transport.close);
+    await expectLater(
+      client.resolvePerformer(
+        ScrapeSourceId.fc2cmadb,
+        names: ['Name'],
+        productIds: [],
+      ),
+      throwsA(isA<CatalogSourceException>()),
+    );
+  });
+
+  test(
+    'creating an FC2 card saves one work and rolls back duplicate names',
+    () async {
+      final db = await _database();
+      const code = 'FC2-PPV-110001';
+      const details = ScrapeWorkDetails(
+        source: ScrapeSourceId.fc2db,
+        code: code,
+        title: 'A work',
+      );
+      final service = WorksScrapeService(db: db, sources: const {});
+      addTearDown(service.close);
+      await service.saveFc2Work(
+        details,
+        newCardName: 'Selected name',
+        selectedPerformerName: 'Credited name',
+      );
+      final card = (await db.getAllActresses()).single;
+      final id = card['id'] as int;
+      expect(card['name'], 'Selected name');
+      expect((await db.getActressById(id))?['main_type'], 'FC2');
+      expect((await db.getWorksForActress(id)).single['code'], code);
+      expect(await db.getCatalogPerformers(id), isEmpty);
+      expect(await db.getActressAliases(id), ['Credited name']);
+      await expectLater(
+        service.saveFc2Work(
+          const ScrapeWorkDetails(
+            source: ScrapeSourceId.fc2db,
+            code: 'FC2-PPV-110002',
+            title: 'Other work',
+          ),
+          newCardName: 'selected name',
+        ),
+        throwsA(isA<DuplicateActressNameException>()),
+      );
+      expect(await db.getAllActresses(), hasLength(1));
+      expect(await db.getWorksForActress(id), hasLength(1));
+      expect(await db.getUnidentifiedWorks(), isEmpty);
+    },
+  );
+
+  test(
     'FC2CMADB checks distinct women and stops sampling when rate limited',
     () async {
       for (final secondStatus in [200, 429, 404]) {
@@ -711,7 +823,11 @@ void main() {
               'last_page': 2,
               'data': [
                 for (final id in second ? ['110005'] : ['110002', '110004'])
-                  {'video_id': id, 'title': 'Title $id'},
+                  {
+                    'video_id': id,
+                    'title': 'Community title $id',
+                    if (id == '110002') 'duration': 1020,
+                  },
               ],
             },
           });
@@ -773,7 +889,18 @@ void main() {
           'FC2-PPV-110005',
         ]),
       );
-      expect((await db.getWorkById(legacyId))?['title'], 'Saved legacy work');
+      final merged = await db.getWorkById(legacyId);
+      expect(merged?['title'], 'Saved legacy work');
+      expect(merged?['duration_minutes'], 17);
+      final provenance = await ScrapeJobRepository(
+        db: db,
+      ).listWorkProvenance(legacyId);
+      expect(
+        provenance
+            .singleWhere((field) => field.field == 'duration_minutes')
+            .source,
+        'fc2cmadb',
+      );
     },
   );
 
@@ -846,6 +973,12 @@ void main() {
       final fc2 = await create(settings);
       expect(fc2, isNot(japanese));
       expect(await create(settings), fc2);
+      const discovered = ScrapeSourceSettings(
+        worksSources: [ScrapeSourceId.fc2db],
+      );
+      final discoveredFc2 = await create(discovered);
+      expect(discoveredFc2, isNot(japanese));
+      expect(await create(discovered), discoveredFc2);
     },
   );
 }

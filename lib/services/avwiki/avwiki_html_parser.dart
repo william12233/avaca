@@ -4,6 +4,7 @@ import 'package:html/parser.dart' as html;
 import '../../models/scraped_actress_details.dart';
 import '../../models/scrape_source_settings.dart';
 import '../../models/work.dart';
+import '../safe_image.dart';
 import '../scrape/provenance_semantics.dart';
 import '../scrape/scrape_models.dart';
 import '../scrape/work_identity.dart';
@@ -62,11 +63,84 @@ final class AvWikiHtmlParser {
         .whereType<AvWikiWorkSummary>()
         .toList(growable: false);
     return AvWikiActressPage(
-      details: ScrapedActressDetails(name: name),
+      details: _actressDetails(main, pageUri, name),
       aliases: aliases,
       works: works,
       pageCount: _pageCount(main, pageUri),
     );
+  }
+
+  ScrapedActressDetails _actressDetails(
+    Element main,
+    Uri pageUri,
+    String? name,
+  ) {
+    final profile = main.querySelector('.archive-description');
+    final rows = profile?.querySelector('.actress-data dl')?.children ?? [];
+    final fields = <String, String>{};
+    for (var index = 0; index + 1 < rows.length; index++) {
+      final label = rows[index];
+      final value = rows[index + 1];
+      if (label.localName != 'dt' || value.localName != 'dd') continue;
+      final key = _fieldKey(label.text);
+      final text = _clean(value.text);
+      if (key != null && text != null) fields.putIfAbsent(key, () => text);
+    }
+    final image = profile?.querySelector('.actress-image img');
+    Uri? portrait;
+    for (final attribute in ['data-src', 'data-original', 'src']) {
+      final url = _clean(image?.attributes[attribute]);
+      final parsed = url == null ? null : Uri.tryParse(url);
+      final uri = parsed == null ? null : pageUri.resolveUri(parsed);
+      if (uri != null && isDmmActressPortraitUri(uri)) {
+        portrait = uri;
+        break;
+      }
+    }
+    final size = _firstField(fields, const ['サイズ', 'スリーサイズ']) ?? '';
+    String? measurement(String prefix) => RegExp(
+      '(?:^|[\\s/／-])$prefix\\s*(\\d{2,3})(?!\\d)',
+      caseSensitive: false,
+    ).firstMatch(size)?.group(1);
+    final cup = RegExp(
+      r'[(（]\s*([A-Z]{1,2})\s*(?:カップ)?\s*[)）]',
+      caseSensitive: false,
+    ).firstMatch(size)?.group(1);
+    return ScrapedActressDetails(
+      name: name,
+      avatarUrl: portrait,
+      birthDate: _birthDate(fields['生年月日']),
+      height:
+          measurement('T') ??
+          RegExp(
+            r'^\s*(\d{2,3})(?!\d)',
+          ).firstMatch(fields['身長'] ?? '')?.group(1),
+      bust: measurement('B'),
+      waist: measurement('W'),
+      hip: measurement('H'),
+      cup:
+          cup?.toUpperCase() ??
+          RegExp(
+            r'^([A-Z]{1,2})(?:\s*カップ)?$',
+            caseSensitive: false,
+          ).firstMatch(fields['カップ'] ?? '')?.group(1)?.toUpperCase(),
+    );
+  }
+
+  String? _birthDate(String? text) {
+    if (text == null) return null;
+    final match = RegExp(
+      r'^(\d{4})(?:年|[-/])\s*(\d{1,2})(?:月|[-/])\s*(\d{1,2})日?(?!\d)',
+    ).firstMatch(text);
+    if (match == null) return null;
+    final year = int.parse(match.group(1)!);
+    final month = int.parse(match.group(2)!);
+    final day = int.parse(match.group(3)!);
+    final date = DateTime.utc(year, month, day);
+    if (date.year != year || date.month != month || date.day != day) {
+      return null;
+    }
+    return date.toIso8601String().substring(0, 10);
   }
 
   AvWikiWorkDetails parseWorkPage(String source, {required Uri pageUri}) {

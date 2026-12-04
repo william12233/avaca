@@ -1471,6 +1471,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get catalogJapaneseSources => '日系';
 
   @override
+  String get catalogMissingPerformanceLabels => '请先在女优卡片设置出演标签。';
+
+  @override
   String get catalogNoEnabledSources => '这张女优卡没有适用的已启用作品来源。';
 
   @override
@@ -2978,6 +2981,9 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get catalogJapaneseSources => '日系';
 
   @override
+  String get catalogMissingPerformanceLabels => '请先在女优卡片设置出演标签。';
+
+  @override
   String get catalogNoEnabledSources => '这张女优卡没有适用的已启用作品来源。';
 
   @override
@@ -4483,6 +4489,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get catalogJapaneseSources => '日系';
+
+  @override
+  String get catalogMissingPerformanceLabels => '請先在女優卡片設定出演標籤。';
 
   @override
   String get catalogNoEnabledSources => '這張女優卡沒有適用的已啟用作品來源。';

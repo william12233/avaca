@@ -117,12 +117,14 @@ class ScrapeJobRepository {
     required String rulesSnapshot,
     List<String> retryTargetCodes = const [],
   }) async {
-    final confirmed = ScrapeSourceSettings.decode(
-      sourceSettingsSnapshot,
-    ).confirmedPerformers;
+    final settings = ScrapeSourceSettings.decode(sourceSettingsSnapshot);
+    final confirmed = settings.confirmedPerformers;
     final catalogScope = ([
       for (final entry in confirmed.entries)
         '${entry.key.storageValue}:${entry.value}',
+      for (final source in settings.worksSources)
+        if (source.isFc2 && !confirmed.containsKey(source))
+          '${source.storageValue}:auto',
     ]..sort()).join(',');
     final now = DateTime.now().toUtc();
     final job = ScrapeJob(

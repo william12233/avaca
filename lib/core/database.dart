@@ -117,6 +117,10 @@ class ManagedFileCleanupRecord {
   };
 }
 
+class DuplicateActressNameException implements Exception {
+  const DuplicateActressNameException();
+}
+
 class ActressDeletionSnapshotWork {
   const ActressDeletionSnapshotWork({
     required this.workId,
@@ -1497,30 +1501,56 @@ class AppDatabase {
     String? performerSource,
     Iterable<WorkPerformer>? performers,
     Iterable<WorkFieldProvenance>? provenance,
-  }) => _upsertCollectedWork(
+  }) async => (await _upsertCollectedWork(
     actressId: actressId,
     work: work,
     missingOnly: missingOnly,
     performerSource: performerSource,
     performers: performers,
     provenance: provenance,
-  );
+  )).workId;
 
   Future<int> upsertUnidentifiedFc2Work({
     required Work work,
     Iterable<WorkFieldProvenance>? provenance,
-  }) {
+  }) async {
     if (fc2ProductId(work.code) == null) {
       throw ArgumentError('An FC2 product number is required.');
     }
-    return _upsertCollectedWork(
+    return (await _upsertCollectedWork(
       work: work,
       missingOnly: true,
       provenance: provenance,
-    );
+    )).workId;
   }
 
-  Future<int> _upsertCollectedWork({
+  Future<({int actressId, int workId})> createFc2CardWithWork({
+    required String name,
+    required Work work,
+    String? alias,
+    String? performerSource,
+    Iterable<WorkPerformer>? performers,
+    Iterable<WorkFieldProvenance>? provenance,
+  }) async {
+    final cleanName = name.trim();
+    if (cleanName.isEmpty || fc2ProductId(work.code) == null) {
+      throw ArgumentError(
+        'A card name and an FC2 product number are required.',
+      );
+    }
+    final result = await _upsertCollectedWork(
+      newFc2Card: (name: cleanName, alias: alias?.trim()),
+      work: work,
+      missingOnly: true,
+      performerSource: performerSource,
+      performers: performers,
+      provenance: provenance,
+    );
+    return (actressId: result.actressId!, workId: result.workId);
+  }
+
+  Future<({int? actressId, int workId})> _upsertCollectedWork({
+    ({String name, String? alias})? newFc2Card,
     int? actressId,
     required Work work,
     required bool missingOnly,
@@ -1531,6 +1561,31 @@ class AppDatabase {
     return runManagedImageLifecycle(() async {
       final db = await database;
       return db.transaction((transaction) async {
+        var targetActressId = actressId;
+        if (newFc2Card != null) {
+          final duplicate = await transaction.query(
+            'actresses',
+            columns: ['id'],
+            where: 'name = ? COLLATE NOCASE',
+            whereArgs: [newFc2Card.name],
+            limit: 1,
+          );
+          if (duplicate.isNotEmpty) throw const DuplicateActressNameException();
+          targetActressId = await transaction.insert('actresses', {
+            'name': newFc2Card.name,
+            'main_type': 'FC2',
+            'modified_at': DateTime.now().toUtc().toIso8601String(),
+          });
+          final alias = newFc2Card.alias;
+          if (alias != null &&
+              alias.isNotEmpty &&
+              alias.toLowerCase() != newFc2Card.name.toLowerCase()) {
+            await transaction.insert('actress_aliases', {
+              'actress_id': targetActressId,
+              'alias': alias,
+            });
+          }
+        }
         final requestedCode = work.code.trim().toUpperCase();
         final existingRows = await transaction.query(
           'works',
@@ -1577,7 +1632,7 @@ class AppDatabase {
             existing: existing,
           );
         }
-        if (actressId == null) {
+        if (targetActressId == null) {
           await transaction.rawInsert(
             '''
             INSERT OR IGNORE INTO unidentified_works (work_id)
@@ -1589,7 +1644,7 @@ class AppDatabase {
           );
         } else {
           await transaction.insert('actress_works', {
-            'actress_id': actressId,
+            'actress_id': targetActressId,
             'work_id': workId,
           }, conflictAlgorithm: ConflictAlgorithm.ignore);
           await transaction.delete(
@@ -1606,7 +1661,7 @@ class AppDatabase {
             performers: performers,
           );
         }
-        return workId;
+        return (actressId: targetActressId, workId: workId);
       });
     });
   }

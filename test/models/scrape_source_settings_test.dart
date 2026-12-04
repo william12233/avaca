@@ -55,10 +55,7 @@ void main() {
       preferences.worksSources,
     );
     expect(preferences.worksForLabels('Western'), [ScrapeSourceId.perverzija]);
-    expect(preferences.worksForLabels(''), [
-      ScrapeSourceId.avbase,
-      ScrapeSourceId.javbus,
-    ]);
+    expect(preferences.worksForLabels(' , '), isEmpty);
     expect(preferences.worksForLabels('國產'), isEmpty);
     expect(
       preferences
@@ -66,6 +63,15 @@ void main() {
           .worksForLabels('FC2'),
       isEmpty,
     );
+  });
+
+  test('a new FC2 job keeps both catalogs without a saved profile', () {
+    const config = ScrapeSourceSettings(
+      worksSources: [ScrapeSourceId.fc2db, ScrapeSourceId.fc2cmadb],
+    );
+    final decoded = ScrapeSourceSettings.decode(config.encode());
+    expect(decoded.worksSources, config.worksSources);
+    expect(decoded.confirmedPerformers, isEmpty);
   });
 
   test('defaults to AV-Wiki details and JavBus works source', () {

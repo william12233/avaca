@@ -31,11 +31,11 @@ final class CatalogWorksPage {
 /// Adapts a user-confirmed profile to the existing background scrape pipeline.
 abstract class ConfirmedCatalogSource
     implements ScrapeSource, ScrapeSourceDiagnosticsProvider {
-  ConfirmedCatalogSource(this.id, this.performerUri);
+  ConfirmedCatalogSource(this.id, [this.performerUri]);
 
   @override
   final ScrapeSourceId id;
-  final Uri performerUri;
+  final Uri? performerUri;
 
   @override
   ScrapeSourceRunDiagnostic? lastRunDiagnostic;
@@ -45,7 +45,10 @@ abstract class ConfirmedCatalogSource
 
   @override
   Future<List<ScrapeActressSearchResult>> searchActresses(String name) async =>
-      [ScrapeActressSearchResult(source: id, name: name, uri: performerUri)];
+      [
+        if (performerUri case final Uri uri)
+          ScrapeActressSearchResult(source: id, name: name, uri: uri),
+      ];
 
   @override
   Future<ScrapeActressPage> fetchActressPage(

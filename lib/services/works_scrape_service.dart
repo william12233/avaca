@@ -404,23 +404,26 @@ class WorksScrapeService {
     final requestedWorkIds = ScrapeSourceRegistry.resolveWorksSources(
       settings.worksSources,
     );
+    final usesJapaneseSources = requestedWorkIds.any(
+      ScrapeWorksGroup.japanese.sources.contains,
+    );
     final useCatalogPortraits =
+        !usesJapaneseSources &&
         existingActress != null &&
         ((options.replaceActressImage &&
                 requestedWorkIds.any(
                   (source) => source.usesConfirmedPerformer,
                 )) ||
             (sources.containsKey(perverzijaSource) &&
-                !File(
-                  existingActress['img_path']?.toString() ?? '',
-                ).existsSync()));
-    final detailsOptions = useCatalogPortraits
-        ? options.copyWith(replaceActressImage: false)
-        : options;
+                !_hasActressImage(existingActress)));
+    final detailsOptions = usesJapaneseSources
+        ? options
+        : options.copyWith(syncDetails: false, replaceActressImage: false);
     final fetchActressDetails = _shouldFetchActressDetails(
       detailsOptions,
       existingActress,
     );
+    final fallbackId = settings.fallbackActressDetailsSource;
     final aliasSourceId = options.scrapeAliases ? settings.aliasSource : null;
     _detailsSource = settings.actressDetailsSource;
     _worksSources = List.unmodifiable(requestedWorkIds);
@@ -441,6 +444,7 @@ class WorksScrapeService {
       }
       if (requestedWorkIds.contains(sourceId) ||
           sourceId == settings.actressDetailsSource ||
+          sourceId == fallbackId ||
           sourceId == aliasSourceId) {
         sourceResults[sourceId] = outcome.result;
         _observer?.onSourceResult(outcome.result);
@@ -552,15 +556,32 @@ class WorksScrapeService {
     if (detailsOutcome != null) {
       recordCollectionOutcome(detailsSourceId, detailsOutcome);
     }
-    final detailsCollection = detailsOutcome?.collected;
+    Future<ScrapedActressDetails> loadFallbackDetails() async {
+      if (fallbackId == null || _isCancelled(cancellationToken)) {
+        return const ScrapedActressDetails();
+      }
+      final source = sources[fallbackId];
+      if (source == null) return const ScrapedActressDetails();
+      final fallbackFuture =
+          collectionFutures[fallbackId] ??
+          auxiliaryCollectionFutures.putIfAbsent(
+            fallbackId,
+            () => startCollection(fallbackId, includeWorks: false),
+          );
+      final fallback = await fallbackFuture;
+      recordCollectionOutcome(fallbackId, fallback);
+      return _mergeActressPages(
+        fallback.collected?.pages.values ?? const [],
+        source: source,
+      );
+    }
+
     ActressImageSyncStatus actressImageStatus =
         options.replaceActressImage || useCatalogPortraits
         ? ActressImageSyncStatus.unavailable
         : ActressImageSyncStatus.notRequested;
     ImageDimensions? actressImageDimensions;
-    if (detailsSource != null &&
-        detailsCollection != null &&
-        detailsCollection.pages.isNotEmpty) {
+    if (fetchActressDetails && !_isCancelled(cancellationToken)) {
       _notify(
         onProgress,
         0,
@@ -571,25 +592,16 @@ class WorksScrapeService {
         phase: WorksScrapePhase.syncingActress,
         source: detailsSourceId,
       );
-      if (_isCancelled(cancellationToken)) {
-        return WorksScrapeResult(
-          saved: 0,
-          excluded: 0,
-          failed: 0,
-          cancelled: true,
-          sourceResults: Map.unmodifiable(sourceResults),
-          detailsSource: _detailsSource,
-          worksSources: _worksSources,
-        );
-      }
-      final details = _mergeActressPages(
-        detailsCollection.pages.values.toList(growable: false),
-        source: detailsSource,
-      );
+      final details = detailsSource == null
+          ? const ScrapedActressDetails()
+          : _mergeActressPages(
+              detailsOutcome?.collected?.pages.values ?? const [],
+              source: detailsSource,
+            );
       actressImageStatus = await _syncActress(
         actressId: actressId,
         details: details,
-        source: detailsSource,
+        loadFallback: loadFallbackDetails,
         options: detailsOptions,
         cancellationToken: cancellationToken,
       );
@@ -883,7 +895,17 @@ class WorksScrapeService {
           ),
         );
       } else {
-        final selectedDetails = resolved.details.first;
+        final fc2Details = resolved.details.where(
+          (detail) => detail.source.isFc2,
+        );
+        final selectedDetails = fc2Details.isEmpty
+            ? resolved.details.first
+            : fc2Details.reduce(
+                (preferred, alternate) => mergeFc2WorkMetadata(
+                  alternate,
+                  preferred,
+                ).copyWith(sourceUri: preferred.sourceUri),
+              );
         final classification = ScrapeCategoryClassifier.classify(
           details: resolved.details,
         );
@@ -908,7 +930,9 @@ class WorksScrapeService {
           'primarySource': selectedDetails.source.storageValue,
           'secondaryEscalated': resolved.details.length > 1,
           if (resolved.details.length > 1)
-            'escalationReason': 'primary_uncertain',
+            'escalationReason': selectedDetails.source.isFc2
+                ? 'cross_source_metadata'
+                : 'primary_uncertain',
         };
         if (decision.finalAction == ScrapeFinalAction.exclude) {
           recordOutcome(
@@ -1513,11 +1537,24 @@ class WorksScrapeService {
     final pipelineResults = <_SourcePipelineOutcome>[];
     var unresolved = activeGroups;
 
+    bool hasFc2Candidate(_GlobalWorkGroup group) =>
+        group.candidates.any((candidate) => candidate.source.id.isFc2);
+
     bool needsSecondaryEvidence(
       _GlobalWorkGroup group,
       List<ScrapeWorkDetails> groupDetails,
     ) {
       if (groupDetails.isEmpty) return true;
+      if (hasFc2Candidate(group)) {
+        final collectedSources = groupDetails
+            .map((detail) => detail.source)
+            .toSet();
+        return group.candidates.any(
+          (candidate) =>
+              candidate.source.id.isFc2 &&
+              !collectedSources.contains(candidate.source.id),
+        );
+      }
       if (selectedCategories.isEmpty ||
           groupDetails.first.source.usesConfirmedPerformer) {
         return false;
@@ -1576,11 +1613,15 @@ class WorksScrapeService {
             ? source as ScrapeSourceWorkCodeLookup
             : null;
         if (source != null && directLookup != null) {
-          _supplementalEvidenceTotal += unresolved.length;
+          final directGroups = unresolved
+              .where((group) => !hasFc2Candidate(group))
+              .toList();
+          if (directGroups.isEmpty) continue;
+          _supplementalEvidenceTotal += directGroups.length;
           final directStage = await _runDirectSecondaryEvidence(
             source: source,
             lookup: directLookup,
-            groups: unresolved,
+            groups: directGroups,
             cancellationToken: cancellationToken,
             onProgress: onProgress,
           );
@@ -1682,11 +1723,15 @@ class WorksScrapeService {
         }
         final directLookup = source as ScrapeSourceWorkCodeLookup;
 
-        _supplementalEvidenceTotal += unresolved.length;
+        final directGroups = unresolved
+            .where((group) => !hasFc2Candidate(group))
+            .toList();
+        if (directGroups.isEmpty) break;
+        _supplementalEvidenceTotal += directGroups.length;
         final directStage = await _runDirectSecondaryEvidence(
           source: source,
           lookup: directLookup,
-          groups: unresolved,
+          groups: directGroups,
           cancellationToken: cancellationToken,
           onProgress: onProgress,
           optional: true,
@@ -2399,7 +2444,7 @@ class WorksScrapeService {
   }
 
   ScrapedActressDetails _mergeActressPages(
-    List<ScrapeActressPage> pages, {
+    Iterable<ScrapeActressPage> pages, {
     required ScrapeSource source,
   }) {
     String? firstValue(String? Function(ScrapedActressDetails) select) {
@@ -2541,7 +2586,7 @@ class WorksScrapeService {
   Future<ActressImageSyncStatus> _syncActress({
     required int actressId,
     required ScrapedActressDetails details,
-    required ScrapeSource source,
+    required Future<ScrapedActressDetails> Function() loadFallback,
     required WorkScrapeOptions options,
     required WorksScrapeCancellationToken? cancellationToken,
   }) async {
@@ -2549,7 +2594,7 @@ class WorksScrapeService {
       () => _syncActressUnlocked(
         actressId: actressId,
         details: details,
-        source: source,
+        loadFallback: loadFallback,
         options: options,
         cancellationToken: cancellationToken,
       ),
@@ -2559,33 +2604,36 @@ class WorksScrapeService {
   Future<ActressImageSyncStatus> _syncActressUnlocked({
     required int actressId,
     required ScrapedActressDetails details,
-    required ScrapeSource source,
+    required Future<ScrapedActressDetails> Function() loadFallback,
     required WorkScrapeOptions options,
     required WorksScrapeCancellationToken? cancellationToken,
   }) async {
+    final current = await db.getActressById(actressId);
+    final shouldSavePortrait =
+        options.replaceActressImage ||
+        (options.syncDetails && current != null && !_hasActressImage(current));
+    final previousImagePath = current?['img_path']?.toString();
     String? imagePath;
-    String? previousImagePath;
-    var imageStatus = options.replaceActressImage
+    var imageStatus = shouldSavePortrait
         ? ActressImageSyncStatus.unavailable
         : ActressImageSyncStatus.notRequested;
-    final avatar = details.avatarUrl;
-    if (options.replaceActressImage &&
-        avatar != null &&
-        source.acceptsImageUri(avatar)) {
+
+    Future<ScrapedActressDetails>? fallbackFuture;
+    Future<ScrapedActressDetails> fallback() =>
+        fallbackFuture ??= loadFallback();
+
+    final attempted = <Uri>{};
+    Future<void> download(Uri? uri) async {
+      if (uri == null ||
+          !attempted.add(uri) ||
+          _isCancelled(cancellationToken)) {
+        return;
+      }
       try {
-        if (_isCancelled(cancellationToken)) {
-          return imageStatus;
-        }
-        previousImagePath = (await db.getActressById(
-          actressId,
-        ))?['img_path']?.toString();
-        if (_isCancelled(cancellationToken)) {
-          return imageStatus;
-        }
         final version = DateTime.now().microsecondsSinceEpoch;
         imagePath = await _imageSemaphore.withPermit(
           () => actressImageDownloader.download(
-            avatar,
+            uri,
             path.join(
               imageDirectory,
               'actresses',
@@ -2594,15 +2642,21 @@ class WorksScrapeService {
           ),
         );
         imageStatus = ActressImageSyncStatus.replaced;
-      } catch (_) {
-        imagePath = null;
+      } on Object {
         imageStatus = ActressImageSyncStatus.downloadFailed;
+      }
+    }
+
+    if (shouldSavePortrait) {
+      await download(details.avatarUrl);
+      if (imagePath == null && !_isCancelled(cancellationToken)) {
+        await download((await fallback()).avatarUrl);
       }
     }
 
     if (_isCancelled(cancellationToken)) {
       if (imagePath != null) {
-        await _deleteManagedActressImage(imagePath);
+        await _deleteManagedActressImage(imagePath!);
       }
       return imageStatus;
     }
@@ -2611,21 +2665,38 @@ class WorksScrapeService {
       return imageStatus;
     }
 
+    final missingBirthDate = !_hasStoredValue(current?['birth_date']);
+    final missingHeight = !_hasStoredValue(current?['height']);
+    final missingCup = !_hasStoredValue(current?['cup']);
+    final missingMeasurements = !_hasStoredValue(current?['bwh']);
+    final needsFallbackDetails =
+        options.syncDetails &&
+        ((details.birthDate == null && missingBirthDate) ||
+            (details.height == null && missingHeight) ||
+            (details.cup == null && missingCup) ||
+            (missingMeasurements &&
+                (details.bust == null ||
+                    details.waist == null ||
+                    details.hip == null)));
+    final backup = needsFallbackDetails && !_isCancelled(cancellationToken)
+        ? await fallback()
+        : const ScrapedActressDetails();
+    String? value(String? primary, String? alternate, bool missingLocally) =>
+        options.syncDetails
+        ? primary ?? (missingLocally ? alternate : null)
+        : null;
     final syncDetails = ScrapedActressDetails(
-      // The local canonical name is authoritative; scraped alias pages must
-      // never rename the actress record.
-      name: null,
       imagePath: imagePath,
-      birthDate: options.syncDetails ? details.birthDate : null,
-      height: options.syncDetails ? details.height : null,
-      cup: options.syncDetails ? details.cup : null,
-      bust: options.syncDetails ? details.bust : null,
-      waist: options.syncDetails ? details.waist : null,
-      hip: options.syncDetails ? details.hip : null,
+      birthDate: value(details.birthDate, backup.birthDate, missingBirthDate),
+      height: value(details.height, backup.height, missingHeight),
+      cup: value(details.cup, backup.cup, missingCup),
+      bust: value(details.bust, backup.bust, missingMeasurements),
+      waist: value(details.waist, backup.waist, missingMeasurements),
+      hip: value(details.hip, backup.hip, missingMeasurements),
     );
     if (_isCancelled(cancellationToken)) {
       if (imagePath != null) {
-        await _deleteManagedActressImage(imagePath);
+        await _deleteManagedActressImage(imagePath!);
       }
       return imageStatus;
     }
@@ -2633,16 +2704,16 @@ class WorksScrapeService {
       actressId: actressId,
       details: syncDetails,
       missingOnly: options.fillMissingOnly,
-      replaceImage: options.replaceActressImage,
+      replaceImage: imagePath != null,
     );
     if (!updated && imagePath != null) {
-      final file = File(imagePath);
+      final file = File(imagePath!);
       if (file.existsSync()) {
         await file.delete();
       }
       return ActressImageSyncStatus.databaseFailed;
     } else if (updated && imagePath != null) {
-      await _deletePreviousManagedAvatar(previousImagePath, imagePath);
+      await _deletePreviousManagedAvatar(previousImagePath, imagePath!);
     }
     return imageStatus;
   }
@@ -2698,7 +2769,14 @@ class WorksScrapeService {
     );
   }
 
-  Future<void> saveFc2Work(ScrapeWorkDetails details, {int? actressId}) async {
+  Future<void> saveFc2Work(
+    ScrapeWorkDetails details, {
+    int? actressId,
+    String? newCardName,
+    String? selectedPerformerName,
+  }) async {
+    assert(actressId == null || newCardName == null);
+
     if (!details.source.isFc2) {
       throw ArgumentError('An FC2 work is required.');
     }
@@ -2706,11 +2784,15 @@ class WorksScrapeService {
       actressId: actressId,
       details: details,
       missingOnly: true,
+      newFc2Card: newCardName == null
+          ? null
+          : (name: newCardName, alias: selectedPerformerName),
     );
   }
 
   Future<_WorkImageSaveResult> _saveWorkUnlocked({
     required int? actressId,
+    ({String name, String? alias})? newFc2Card,
     required ScrapeWorkDetails details,
     required bool missingOnly,
     WorksScrapeCancellationToken? cancellationToken,
@@ -2741,19 +2823,36 @@ class WorksScrapeService {
         ? details.source.storageValue
         : null;
     final performers = performerSource == null ? null : details.performers;
-    Future<int> upsert(Work work) => actressId == null
-        ? db.upsertUnidentifiedFc2Work(
-            work: work,
-            provenance: details.provenanceFor(0),
-          )
-        : db.upsertActressWork(
-            actressId: actressId,
-            work: work,
-            missingOnly: missingOnly,
-            performerSource: performerSource,
-            performers: performers,
-            provenance: details.provenanceFor(0),
-          );
+    var targetActressId = actressId;
+    Future<int> upsert(Work work) async {
+      if (targetActressId case final int target) {
+        return db.upsertActressWork(
+          actressId: target,
+          work: work,
+          missingOnly: missingOnly,
+          performerSource: performerSource,
+          performers: performers,
+          provenance: details.provenanceFor(0),
+        );
+      }
+      if (newFc2Card != null) {
+        final created = await db.createFc2CardWithWork(
+          name: newFc2Card.name,
+          alias: newFc2Card.alias,
+          work: work,
+          performerSource: performerSource,
+          performers: performers,
+          provenance: details.provenanceFor(0),
+        );
+        targetActressId = created.actressId;
+        return created.workId;
+      }
+      return db.upsertUnidentifiedFc2Work(
+        work: work,
+        provenance: details.provenanceFor(0),
+      );
+    }
+
     final prepared = await db.runManagedImageLifecycle(() async {
       final workId = await upsert(details.toWork());
       final current = await db.getWorkById(workId);
@@ -3009,7 +3108,11 @@ class WorksScrapeService {
   ) {
     if (options.replaceActressImage) return true;
     if (!options.syncDetails) return false;
-    if (!options.fillMissingOnly || existing == null) return true;
+    if (!options.fillMissingOnly ||
+        existing == null ||
+        !_hasActressImage(existing)) {
+      return true;
+    }
     return const <String>[
       'height',
       'bwh',
@@ -3017,6 +3120,9 @@ class WorksScrapeService {
       'birth_date',
     ].any((field) => !_hasStoredValue(existing[field]));
   }
+
+  static bool _hasActressImage(Map<String, Object?> actress) =>
+      File(actress['img_path']?.toString() ?? '').existsSync();
 
   static bool _hasStoredValue(Object? value) {
     return value != null && value.toString().trim().isNotEmpty;

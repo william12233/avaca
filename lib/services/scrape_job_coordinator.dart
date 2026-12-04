@@ -450,7 +450,7 @@ class ScrapeJobCoordinator extends ChangeNotifier {
       );
       if (sourceSettings.onlyRetiredWorksSource) return;
       final retryCatalog =
-          sourceSettings.confirmedPerformers.keys.any(
+          sourceSettings.worksSources.any(
             (source) => source.usesConfirmedPerformer,
           ) &&
           (job.state == ScrapeJobState.partial ||
@@ -574,6 +574,7 @@ class ScrapeJobCoordinator extends ChangeNotifier {
       final session = await sessionFactory.create(
         queued,
         verificationHandler: verificationHandler,
+        isCancelled: () => token.shouldStop,
       );
       try {
         if (token.shouldStop) {

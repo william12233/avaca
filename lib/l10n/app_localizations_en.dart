@@ -1530,6 +1530,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get catalogJapaneseSources => 'Japanese';
 
   @override
+  String get catalogMissingPerformanceLabels =>
+      'Set a performance label on the performer card before scraping.';
+
+  @override
   String get catalogNoEnabledSources =>
       'No enabled work source matches this performer card.';
 

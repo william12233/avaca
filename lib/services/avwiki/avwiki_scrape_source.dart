@@ -1,4 +1,5 @@
 import '../../models/scrape_source_settings.dart';
+import '../safe_image.dart';
 import '../scrape/scrape_models.dart';
 import '../scrape/scrape_source.dart';
 import 'avwiki_client.dart';
@@ -110,7 +111,7 @@ final class AvWikiScrapeSource
   }
 
   @override
-  bool acceptsImageUri(Uri uri) => false;
+  bool acceptsImageUri(Uri uri) => isDmmActressPortraitUri(uri);
 
   @override
   void close() => client.close();

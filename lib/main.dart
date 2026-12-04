@@ -26,7 +26,6 @@ import 'services/update_startup_marker.dart';
 import 'services/website_session_manager.dart';
 import 'services/website_verification.dart';
 import 'views/add_view.dart';
-import 'views/catalog_scrape_flow.dart';
 import 'views/data_health_view.dart';
 import 'views/detail_view.dart';
 import 'views/fc2_lookup_view.dart';
@@ -380,18 +379,7 @@ class _AvacaAppState extends ConsumerState<_AvacaAppContent> {
     }
 
     if (name == '/fc2-lookup') {
-      return _page(
-        Fc2LookupView(
-          db: widget.db,
-          onCardConfirmed: (context, actressId) => startCatalogScrape(
-            context,
-            widget.db,
-            _scrapeJobCoordinator,
-            actressId,
-            preferResolvedFc2: true,
-          ),
-        ),
-      );
+      return _page(Fc2LookupView(db: widget.db));
     }
 
     if (name == '/unidentified-works') {

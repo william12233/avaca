@@ -21,17 +21,16 @@ enum ScrapeWorksGroup {
         .where((label) => label.isNotEmpty)
         .toSet();
     return {
-      if (labels.isEmpty ||
-          labels.intersection({
-            '有碼',
-            '有码',
-            '無碼',
-            '无码',
-            'censored',
-            'uncensored',
-            'モザイクあり',
-            '無修正',
-          }).isNotEmpty)
+      if (labels.intersection({
+        '有碼',
+        '有码',
+        '無碼',
+        '无码',
+        'censored',
+        'uncensored',
+        'モザイクあり',
+        '無修正',
+      }).isNotEmpty)
         japanese,
       if (labels.contains('fc2')) fc2,
       if (labels.intersection({'歐美', '欧美', 'western', '洋物'}).isNotEmpty)
@@ -95,6 +94,13 @@ final class ScrapeSourceSettings {
   final List<ScrapeSourceId> worksSources;
   final ScrapeSourceId aliasSource;
   final Map<ScrapeSourceId, String> confirmedPerformers;
+
+  ScrapeSourceId? get fallbackActressDetailsSource =>
+      switch (actressDetailsSource) {
+        ScrapeSourceId.avbase => ScrapeSourceId.avwiki,
+        ScrapeSourceId.avwiki => ScrapeSourceId.avbase,
+        _ => null,
+      };
 
   bool get onlyRetiredWorksSource =>
       worksSources.isNotEmpty &&
@@ -227,6 +233,7 @@ final class ScrapeSourceSettings {
       for (final raw in rawSources) {
         final source = ScrapeSourceId.fromStorage(raw?.toString());
         if ((_isWorksSource(source) ||
+                source?.isFc2 == true ||
                 source == ScrapeSourceId.stashdb ||
                 (source?.usesConfirmedPerformer == true &&
                     performers.containsKey(source))) &&

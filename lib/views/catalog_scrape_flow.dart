@@ -8,16 +8,14 @@ import '../models/scrape_job.dart';
 import '../models/scrape_source_settings.dart';
 import '../models/work_scrape_options.dart';
 import '../services/scrape_job_coordinator.dart';
-import 'fc2_lookup_view.dart';
 import 'catalog_performer_lookup_view.dart';
 
 Future<ScrapeJob?> startCatalogScrape(
   BuildContext context,
   AppDatabase db,
   ScrapeJobCoordinator coordinator,
-  int actressId, {
-  bool preferResolvedFc2 = false,
-}) async {
+  int actressId,
+) async {
   final l10n = AppLocalizations.of(context);
   try {
     final actress = await db.getActressById(actressId);
@@ -26,13 +24,19 @@ Future<ScrapeJob?> startCatalogScrape(
     final aliases = (actress['aliases'] as Iterable? ?? const [])
         .whereType<String>()
         .toList();
+    final labels = actress['main_type']?.toString() ?? '';
+    if (labels.split(',').every((label) => label.trim().isEmpty)) {
+      AppSnackBar.showInfo(context, l10n.catalogMissingPerformanceLabels);
+      return null;
+    }
     final settings = ScrapeSourceSettings.decodePreferences(
       await db.getSetting(scrapeSourceSettingsKey),
     );
-    final requested = settings.worksForLabels(
-      actress['main_type']?.toString() ?? '',
-    );
     if (!context.mounted) return null;
+    final requested = settings.worksForLabels(labels);
+    final usesJapaneseSources = requested.any(
+      ScrapeWorksGroup.japanese.sources.contains,
+    );
     if (requested.isEmpty) {
       AppSnackBar.showInfo(context, l10n.catalogNoEnabledSources);
       return null;
@@ -41,39 +45,17 @@ Future<ScrapeJob?> startCatalogScrape(
       await db.getSetting('works_scrape_options'),
     );
 
-    final savedProfiles =
-        requested.any((source) => source.usesConfirmedPerformer)
+    final savedProfiles = requested.contains(ScrapeSourceId.perverzija)
         ? await db.getCatalogPerformers(actressId)
         : const <CatalogPerformer>[];
     final profiles = {
       for (final person in savedProfiles)
-        if (person.source.supportsCatalogPerformer &&
+        if (!person.source.isFc2 &&
+            person.source.supportsCatalogPerformer &&
             CatalogPerformer.validId(person.source, person.id))
           person.source: person.id,
     };
-    final missingFc2 = requested
-        .where((source) => source.isFc2 && !profiles.containsKey(source))
-        .toList();
     final confirmed = <CatalogPerformer>[];
-    if (missingFc2.isNotEmpty && !preferResolvedFc2) {
-      final codes = {
-        for (final work in await db.getWorksForActress(actressId))
-          if (work['code'] case final String code)
-            if (fc2ProductId(code) != null) code,
-      }.take(8).toList();
-      if (!context.mounted) return null;
-      final matches = await Navigator.of(context).push<List<CatalogPerformer>>(
-        MaterialPageRoute(
-          builder: (_) => Fc2LookupView(
-            db: db,
-            pickerSources: missingFc2,
-            suggestedCodes: codes,
-          ),
-        ),
-      );
-      confirmed.addAll(matches ?? const []);
-    }
-
     Future<CatalogPerformer?> pick(ScrapeSourceId source) async {
       if (!context.mounted) return null;
       return Navigator.of(context).push<CatalogPerformer>(
@@ -97,7 +79,8 @@ Future<ScrapeJob?> startCatalogScrape(
     final westernReady =
         profiles.containsKey(perverzija) ||
         confirmed.any((person) => person.source == perverzija);
-    if (original.replaceActressImage &&
+    if (!usesJapaneseSources &&
+        original.replaceActressImage &&
         westernReady &&
         requested.any(ScrapeWorksGroup.western.sources.contains) &&
         !profiles.containsKey(adultEmbed)) {
@@ -117,7 +100,7 @@ Future<ScrapeJob?> startCatalogScrape(
       }
     }
     final enabled = requested.where((source) {
-      if (!source.usesConfirmedPerformer) return true;
+      if (source != ScrapeSourceId.perverzija) return true;
       return profiles.containsKey(source);
     }).toList();
     final unavailable = requested
@@ -134,7 +117,7 @@ Future<ScrapeJob?> startCatalogScrape(
     }
     if (enabled.isEmpty) return null;
 
-    final options = enabled.any(ScrapeWorksGroup.japanese.sources.contains)
+    final options = usesJapaneseSources
         ? original
         : original.copyWith(
             syncDetails: false,
@@ -153,11 +136,6 @@ Future<ScrapeJob?> startCatalogScrape(
             if (profiles[source] case final String id) source: id,
           if (enabled.any(ScrapeWorksGroup.western.sources.contains))
             if (profiles[adultEmbed] case final String id) adultEmbed: id,
-          if (options.replaceActressImage) ...{
-            if (enabled.any((source) => source.isFc2))
-              if (profiles[ScrapeSourceId.fc2db] case final String id)
-                ScrapeSourceId.fc2db: id,
-          },
         },
       ),
     );
