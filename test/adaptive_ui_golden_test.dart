@@ -136,8 +136,6 @@ void main() {
       );
       await tester.tap(find.text('刮削設定'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('scrape-category-single')));
-      await tester.pumpAndSettle();
       await expectLater(
         find.byType(Scaffold).last,
         matchesGoldenFile('goldens/compact/scrape-settings.png'),
@@ -151,16 +149,63 @@ void main() {
           db: GoldenFixtureDatabase(),
           onThemeChanged: (_, _, _) {},
           onLocaleChanged: (_) {},
+          scrapeSourceConnectionTester: (_) async {},
         ),
         size: _expandedViewport,
       );
       await tester.tap(find.text('刮削設定'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('scrape-category-single')));
+      await tester.tap(find.text('網站連線狀態'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('scrape-source-retest-button')),
+      );
       await tester.pumpAndSettle();
       await expectLater(
         find.byType(Scaffold).last,
         matchesGoldenFile('goldens/expanded/scrape-settings.png'),
+      );
+    });
+
+    testWidgets('Scrape source websites compact golden', (tester) async {
+      await pumpGoldenApp(
+        tester,
+        SettingsView(
+          db: GoldenFixtureDatabase(),
+          onThemeChanged: (_, _, _) {},
+          onLocaleChanged: (_) {},
+        ),
+        size: _compactViewport,
+      );
+      for (final entry in ['刮削設定', '刮削來源網站', '日系']) {
+        await tester.tap(find.text(entry));
+        await tester.pumpAndSettle();
+      }
+      await expectLater(
+        find.byType(Scaffold).last,
+        matchesGoldenFile('goldens/compact/scrape-source-websites.png'),
+      );
+    });
+
+    testWidgets('Scrape collection rules compact golden', (tester) async {
+      await pumpGoldenApp(
+        tester,
+        SettingsView(
+          db: GoldenFixtureDatabase(),
+          onThemeChanged: (_, _, _) {},
+          onLocaleChanged: (_) {},
+        ),
+        size: _compactViewport,
+      );
+      for (final entry in ['刮削設定', '收藏分類篩選', '日系']) {
+        await tester.tap(find.text(entry));
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.byKey(const ValueKey('scrape-category-single')));
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byType(Scaffold).last,
+        matchesGoldenFile('goldens/compact/scrape-collection-rules.png'),
       );
     });
 

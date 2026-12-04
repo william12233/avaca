@@ -917,7 +917,8 @@ class _WorksViewState extends State<WorksView> {
 
     final requestedSourceIds = <ScrapeSourceId>{
       sourceSettings.actressDetailsSource,
-      if (options.syncDetails || options.replaceActressImage)
+      if (options.syncDetails ||
+          options.replacesActressImageFor(ScrapeWorksGroup.japanese))
         ?sourceSettings.fallbackActressDetailsSource,
       ...ScrapeSourceRegistry.resolveWorksSources(sourceSettings.worksSources),
     };

@@ -517,6 +517,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get scrapeUpdateAll => '更新已有資料';
 
   @override
+  String get scrapeWorkCategories => '作品分類';
+
+  @override
   String get scrapeCategoryWhitelist => '收藏分類篩選';
 
   @override
@@ -833,7 +836,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get feedbackSuggestions => '回饋建議';
 
   @override
-  String get scrapeSources => '刮削來源';
+  String get scrapeSources => '刮削來源網站';
 
   @override
   String get scrapeSourceDetailsTitle => '女優詳細資料來源';
@@ -2072,6 +2075,9 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get scrapeUpdateAll => '更新已有资料';
 
   @override
+  String get scrapeWorkCategories => '作品分类';
+
+  @override
   String get scrapeCategoryWhitelist => '收藏分类筛选';
 
   @override
@@ -2388,7 +2394,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get feedbackSuggestions => '反馈建议';
 
   @override
-  String get scrapeSources => '刮削来源';
+  String get scrapeSources => '刮削来源网站';
 
   @override
   String get scrapeSourceDetailsTitle => '女优详细资料来源';
@@ -3627,6 +3633,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get scrapeUpdateAll => '更新已有資料';
 
   @override
+  String get scrapeWorkCategories => '作品分類';
+
+  @override
   String get scrapeCategoryWhitelist => '收藏分類篩選';
 
   @override
@@ -3943,7 +3952,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get feedbackSuggestions => '回饋建議';
 
   @override
-  String get scrapeSources => '刮削來源';
+  String get scrapeSources => '刮削來源網站';
 
   @override
   String get scrapeSourceDetailsTitle => '女優詳細資料來源';

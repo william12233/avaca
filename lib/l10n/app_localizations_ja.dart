@@ -518,6 +518,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get scrapeUpdateAll => '既存データも更新';
 
   @override
+  String get scrapeWorkCategories => '作品分類';
+
+  @override
   String get scrapeCategoryWhitelist => 'コレクション分類フィルター';
 
   @override
@@ -835,7 +838,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get feedbackSuggestions => 'フィードバック';
 
   @override
-  String get scrapeSources => '取得元';
+  String get scrapeSources => '取得元サイト';
 
   @override
   String get scrapeSourceDetailsTitle => '女優詳細情報の取得元';
@@ -2088,6 +2091,9 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get scrapeUpdateAll => '既存データも更新';
 
   @override
+  String get scrapeWorkCategories => '作品分類';
+
+  @override
   String get scrapeCategoryWhitelist => 'コレクション分類フィルター';
 
   @override
@@ -2405,7 +2411,7 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get feedbackSuggestions => 'フィードバック';
 
   @override
-  String get scrapeSources => '取得元';
+  String get scrapeSources => '取得元サイト';
 
   @override
   String get scrapeSourceDetailsTitle => '女優詳細情報の取得元';

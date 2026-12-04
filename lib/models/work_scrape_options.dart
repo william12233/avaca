@@ -1,12 +1,14 @@
 import 'dart:convert';
 
 import 'scrape_exclusion_policy.dart';
+import 'scrape_source_settings.dart';
 import 'scrape_work_category.dart';
 
 class WorkScrapeOptions {
   const WorkScrapeOptions({
     this.syncDetails = true,
     this.replaceActressImage = false,
+    this.replaceActressImageByGroup,
     this.fillMissingOnly = true,
     this.retryWorkCodes = const [],
     this.scrapeAliases = false,
@@ -20,6 +22,9 @@ class WorkScrapeOptions {
 
   final bool syncDetails;
   final bool replaceActressImage;
+
+  /// Null identifies job snapshots that used the single global switch.
+  final Map<ScrapeWorksGroup, bool>? replaceActressImageByGroup;
   final bool fillMissingOnly;
   final List<String> retryWorkCodes;
   final bool scrapeAliases;
@@ -34,9 +39,18 @@ class WorkScrapeOptions {
   /// @deprecated Replaced by [selectedCategories]. Kept for old snapshots.
   final List<ScrapeExactDenyRule> exactDenies;
 
+  bool replacesActressImageFor(ScrapeWorksGroup group) =>
+      replaceActressImageByGroup?[group] ?? replaceActressImage;
+
+  Map<ScrapeWorksGroup, bool> get portraitPreferences => {
+    for (final group in ScrapeWorksGroup.values)
+      group: replacesActressImageFor(group),
+  };
+
   WorkScrapeOptions copyWith({
     bool? syncDetails,
     bool? replaceActressImage,
+    Map<ScrapeWorksGroup, bool>? replaceActressImageByGroup,
     bool? fillMissingOnly,
     List<String>? retryWorkCodes,
     bool? scrapeAliases,
@@ -47,6 +61,9 @@ class WorkScrapeOptions {
   }) => WorkScrapeOptions(
     syncDetails: syncDetails ?? this.syncDetails,
     replaceActressImage: replaceActressImage ?? this.replaceActressImage,
+    replaceActressImageByGroup: replaceActressImageByGroup == null
+        ? this.replaceActressImageByGroup
+        : Map.unmodifiable(replaceActressImageByGroup),
     fillMissingOnly: fillMissingOnly ?? this.fillMissingOnly,
     retryWorkCodes: retryWorkCodes ?? this.retryWorkCodes,
     scrapeAliases: scrapeAliases ?? this.scrapeAliases,
@@ -61,6 +78,10 @@ class WorkScrapeOptions {
     return jsonEncode({
       'syncDetails': syncDetails,
       'replaceActressImage': replaceActressImage,
+      if (replaceActressImageByGroup case final preferences?)
+        'replaceActressImageByGroup': {
+          for (final entry in preferences.entries) entry.key.name: entry.value,
+        },
       'fillMissingOnly': fillMissingOnly,
       'retryWorkCodes': retryWorkCodes,
       'scrapeAliases': scrapeAliases,
@@ -82,6 +103,7 @@ class WorkScrapeOptions {
       // remain readable so an older settings record can be rewritten without
       // allowing prefix or family semantics back into the active model.
       final retryCodes = json['retryWorkCodes'];
+      final portraits = json['replaceActressImageByGroup'];
       final selectedCategories = <ScrapeWorkCategory>[];
       final rawCategories = json['categoryWhitelist'];
       if (rawCategories is Iterable) {
@@ -119,6 +141,13 @@ class WorkScrapeOptions {
         replaceActressImage: json['replaceActressImage'] is bool
             ? json['replaceActressImage'] as bool
             : false,
+        replaceActressImageByGroup: portraits is Map
+            ? Map.unmodifiable({
+                for (final group in ScrapeWorksGroup.values)
+                  if (portraits[group.name] case final bool enabled)
+                    group: enabled,
+              })
+            : null,
         fillMissingOnly: json['fillMissingOnly'] is bool
             ? json['fillMissingOnly'] as bool
             : true,

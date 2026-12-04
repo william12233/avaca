@@ -28,7 +28,7 @@ class AppThemeChoices extends StatelessWidget {
     final radius = BorderRadius.circular(tokens.cardRadius);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 8,
+      spacing: AppLayoutTokens.settingsOptionGap,
       children: [
         for (final theme in AppVisualTheme.values)
           Expanded(

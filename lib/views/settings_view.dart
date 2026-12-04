@@ -48,7 +48,6 @@ import '../services/scrape/scrape_source_registry.dart';
 import '../services/website_session_manager.dart';
 import '../services/website_verification.dart';
 import 'software_update_view.dart';
-import 'catalog_card_picker.dart';
 import 'prefix_route_rules_view.dart';
 import 'data_health_view.dart';
 import 'scrape_jobs_view.dart';
@@ -106,6 +105,58 @@ Widget _settingsOptionTitle(
     return Text(title);
   }
   return AppHelpTitleRow(title: Text(title), message: helpText);
+}
+
+Widget _settingsExpansionCard({
+  required AppLayoutTokens tokens,
+  required BuildContext context,
+  required String feedbackId,
+  IconData? icon,
+  required String title,
+  String? helpText,
+  double? minVerticalPadding,
+  required Widget child,
+}) {
+  final colorScheme = Theme.of(context).colorScheme;
+  final color = colorScheme.surfaceContainerHighest;
+  final fill = AppSurfaces.of(context).clearForGlass(color);
+  const shape = RoundedRectangleBorder(borderRadius: _settingsPanelRadius);
+  final hasHelp = helpText != null && helpText.isNotEmpty;
+  final expansionTile = ExpansionTile(
+    key: PageStorageKey(feedbackId),
+    tilePadding: const EdgeInsets.symmetric(horizontal: 16),
+    minTileHeight: tokens.controlHeight,
+    childrenPadding: const EdgeInsets.fromLTRB(
+      16,
+      AppLayoutTokens.settingsOptionGap,
+      16,
+      AppLayoutTokens.settingsOptionGap,
+    ),
+    backgroundColor: fill,
+    collapsedBackgroundColor: fill,
+    shape: shape,
+    collapsedShape: shape,
+    clipBehavior: Clip.antiAlias,
+    expansionAnimationStyle: AppMotion.expansionOf(context),
+    leading: icon == null ? null : Icon(icon),
+    title: _settingsOptionTitle(context, title: title, helpText: helpText),
+    children: [child],
+  );
+  return _SettingsTapFeedback(
+    id: feedbackId,
+    child: AppGlassSurface(
+      color: color,
+      borderRadius: _settingsPanelRadius,
+      grouped: true,
+      child: hasHelp || minVerticalPadding != null
+          ? ListTileTheme.merge(
+              horizontalTitleGap: hasHelp ? AppHelpTitleRow.gap : null,
+              minVerticalPadding: minVerticalPadding,
+              child: expansionTile,
+            )
+          : expansionTile,
+    ),
+  );
 }
 
 class _SettingsInteractionTheme extends StatelessWidget {
@@ -450,7 +501,7 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
                 scrollUnderGlassToolbar: true,
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppLayoutTokens.settingsOptionGap),
             _categoryCard(
               tokens: tokens,
               feedbackId: 'category-interface',
@@ -462,7 +513,7 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
                 bodyBuilder: _buildInterfaceSettings,
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppLayoutTokens.settingsOptionGap),
             _categoryCard(
               tokens: tokens,
               feedbackId: 'category-scrape',
@@ -474,7 +525,7 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
                 bodyBuilder: _buildScrapeSettings,
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppLayoutTokens.settingsOptionGap),
             _categoryCard(
               tokens: tokens,
               feedbackId: 'category-data-management',
@@ -486,7 +537,7 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
                 bodyBuilder: _buildDataManagementSettings,
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppLayoutTokens.settingsOptionGap),
             _categoryCard(
               tokens: tokens,
               feedbackId: 'category-system-about',
@@ -596,7 +647,7 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
             ),
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppLayoutTokens.settingsOptionGap),
         if (glass)
           _settingsCard(
             context,
@@ -617,7 +668,7 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
           )
         else
           _themeModeSelector(context, tokens),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppLayoutTokens.settingsOptionGap),
         AppMotionControl(
           enabled: appearance.motionEnabled,
           tokens: tokens,
@@ -657,7 +708,7 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
       padding: EdgeInsets.zero,
       children: [
         _languageSelector(context, tokens),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppLayoutTokens.settingsOptionGap),
         _worksPageSizeSelector(context, tokens),
       ],
     );
@@ -694,7 +745,7 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
               trailing: isBusy ? const _TransferProgressIndicator() : null,
               onTap: _exportData,
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppLayoutTokens.settingsOptionGap),
             _settingsActionCard(
               tokens: tokens,
               context: context,
@@ -707,7 +758,7 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
               trailing: isBusy ? const _TransferProgressIndicator() : null,
               onTap: _importData,
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppLayoutTokens.settingsOptionGap),
             _settingsActionCard(
               tokens: tokens,
               context: context,
@@ -749,7 +800,7 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
             shrinkWrap: true,
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppLayoutTokens.settingsOptionGap),
         _settingsExpansionCard(
           tokens: tokens,
           context: context,
@@ -765,10 +816,36 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
   Widget _buildScrapeSettings(BuildContext context, AppLayoutTokens tokens) {
     final localizations = AppLocalizations.of(context);
     final sections = <Widget>[
-      _ScrapePreferencesSettingsBody(database: widget.db, tokens: tokens),
-      const SizedBox(height: 8),
-      _buildScrapeSourcesSettings(tokens),
-      const SizedBox(height: 8),
+      _settingsActionCard(
+        tokens: tokens,
+        context: context,
+        feedbackId: 'scrape-sources-page',
+        icon: Icons.language,
+        title: localizations.scrapeSources,
+        enabled: true,
+        onTap: () => _openCategory(
+          titleBuilder: (context) => AppLocalizations.of(context).scrapeSources,
+          bodyBuilder: (context, tokens) =>
+              _ScrapeSourcesSettingsBody(database: widget.db, tokens: tokens),
+        ),
+      ),
+      _settingsActionCard(
+        tokens: tokens,
+        context: context,
+        feedbackId: 'scrape-preferences-page',
+        icon: Icons.filter_list,
+        title: localizations.scrapeCategoryWhitelist,
+        enabled: true,
+        onTap: () => _openCategory(
+          titleBuilder: (context) =>
+              AppLocalizations.of(context).scrapeCategoryWhitelist,
+          bodyBuilder: (context, tokens) => _ScrapePreferencesSettingsBody(
+            database: widget.db,
+            tokens: tokens,
+          ),
+        ),
+      ),
+      _buildScrapeConnectionSettings(tokens),
       _settingsExpansionCard(
         tokens: tokens,
         context: context,
@@ -779,7 +856,6 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
         minVerticalPadding: 0,
         child: _buildPrefixRouteRulesSettings(context, shrinkWrap: true),
       ),
-      const SizedBox(height: 8),
       _settingsActionCard(
         tokens: tokens,
         context: context,
@@ -806,13 +882,16 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
     return SizedBox.expand(
       child: SingleChildScrollView(
         key: const PageStorageKey('scrape-settings-scroll'),
-        child: Column(children: sections),
+        child: Column(
+          spacing: AppLayoutTokens.settingsOptionGap,
+          children: sections,
+        ),
       ),
     );
   }
 
-  Widget _buildScrapeSourcesSettings(AppLayoutTokens tokens) {
-    return _ScrapeSourcesSettingsBody(
+  Widget _buildScrapeConnectionSettings(AppLayoutTokens tokens) {
+    return _ScrapeConnectionSettingsBody(
       database: widget.db,
       tokens: tokens,
       connectionTester:
@@ -979,7 +1058,7 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
         trailing: const Icon(Icons.open_in_new),
         onTap: () => unawaited(_openExternalLink(_githubUri)),
       ),
-      const SizedBox(height: 8),
+      const SizedBox(height: AppLayoutTokens.settingsOptionGap),
       _settingsActionCard(
         tokens: tokens,
         context: context,
@@ -1036,53 +1115,6 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
           trailing: trailing ?? const Icon(Icons.chevron_right),
           onTap: enabled ? onTap : null,
         ),
-      ),
-    );
-  }
-
-  Widget _settingsExpansionCard({
-    required AppLayoutTokens tokens,
-    required BuildContext context,
-    required String feedbackId,
-    IconData? icon,
-    required String title,
-    String? helpText,
-    double? minVerticalPadding,
-    required Widget child,
-  }) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final color = colorScheme.surfaceContainerHighest;
-    final fill = AppSurfaces.of(context).clearForGlass(color);
-    const shape = RoundedRectangleBorder(borderRadius: _settingsPanelRadius);
-    final hasHelp = helpText != null && helpText.isNotEmpty;
-    final expansionTile = ExpansionTile(
-      key: PageStorageKey(feedbackId),
-      tilePadding: const EdgeInsets.symmetric(horizontal: 16),
-      minTileHeight: tokens.controlHeight,
-      childrenPadding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-      backgroundColor: fill,
-      collapsedBackgroundColor: fill,
-      shape: shape,
-      collapsedShape: shape,
-      clipBehavior: Clip.antiAlias,
-      expansionAnimationStyle: AppMotion.expansionOf(context),
-      leading: icon == null ? null : Icon(icon),
-      title: _settingsTitle(context, title: title, helpText: helpText),
-      children: [child],
-    );
-    return _SettingsTapFeedback(
-      id: feedbackId,
-      child: AppGlassSurface(
-        color: color,
-        borderRadius: _settingsPanelRadius,
-        grouped: true,
-        child: hasHelp || minVerticalPadding != null
-            ? ListTileTheme.merge(
-                horizontalTitleGap: hasHelp ? AppHelpTitleRow.gap : null,
-                minVerticalPadding: minVerticalPadding,
-                child: expansionTile,
-              )
-            : expansionTile,
       ),
     );
   }
@@ -1283,6 +1315,7 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
           }
         },
         child: Column(
+          spacing: AppLayoutTokens.settingsOptionGap,
           children: [
             _themeModeRadioOption(context, tokens, 'system'),
             _themeModeRadioOption(context, tokens, 'light'),
@@ -1338,7 +1371,7 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
       title: Text(_themeModeLabel(context, value)),
       tilePadding: const EdgeInsets.symmetric(horizontal: 8),
       minTileHeight: tokens.controlHeight,
-      childrenPadding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+      childrenPadding: const EdgeInsets.all(AppLayoutTokens.settingsOptionGap),
       backgroundColor: Colors.transparent,
       collapsedBackgroundColor: Colors.transparent,
       shape: const Border(),
@@ -1363,6 +1396,7 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
           }
         },
         child: Column(
+          spacing: AppLayoutTokens.settingsOptionGap,
           children: controller.getLocaleOptions().map((value) {
             return RadioListTile<String>(
               contentPadding: const EdgeInsets.symmetric(horizontal: 8),
@@ -1391,6 +1425,7 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
           }
         },
         child: Column(
+          spacing: AppLayoutTokens.settingsOptionGap,
           children: [
             RadioListTile<WorksPageSize>(
               key: const PageStorageKey('works-page-size-option-small'),
@@ -1452,6 +1487,7 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
 
   Widget _customThemeEditor(BuildContext context, AppLayoutTokens tokens) {
     return Column(
+      spacing: AppLayoutTokens.settingsOptionGap,
       children: controller.customColors.entries
           .map((entry) => _customColorTile(context, tokens, entry))
           .toList(),
@@ -1560,8 +1596,8 @@ class _TransferProgressIndicator extends StatelessWidget {
   }
 }
 
-class _ScrapeSourcesSettingsBody extends StatefulWidget {
-  const _ScrapeSourcesSettingsBody({
+class _ScrapeConnectionSettingsBody extends StatefulWidget {
+  const _ScrapeConnectionSettingsBody({
     required this.database,
     required this.tokens,
     required this.connectionTester,
@@ -1584,16 +1620,12 @@ class _ScrapeSourcesSettingsBody extends StatefulWidget {
   westernConnectionTester;
 
   @override
-  State<_ScrapeSourcesSettingsBody> createState() =>
-      _ScrapeSourcesSettingsBodyState();
+  State<_ScrapeConnectionSettingsBody> createState() =>
+      _ScrapeConnectionSettingsBodyState();
 }
 
-class _ScrapeSourcesSettingsBodyState
-    extends State<_ScrapeSourcesSettingsBody> {
-  late final Future<ScrapeSourceSettings> _settingsFuture;
-  ScrapeSourceSettings? _settings;
-  Future<void> _saveQueue = Future<void>.value();
-  int _selectionVersion = 0;
+class _ScrapeConnectionSettingsBodyState
+    extends State<_ScrapeConnectionSettingsBody> {
   final _connectionStatuses = <ScrapeSourceId, _ScrapeSourceConnectionStatus>{
     for (final source in ScrapeSourceRegistry.connectionSources)
       source: _ScrapeSourceConnectionStatus.notTested,
@@ -1602,62 +1634,6 @@ class _ScrapeSourcesSettingsBodyState
   Fc2CommunitySamplesUnavailable? _fc2SamplesUnavailable;
   final _fc2Samples = <ScrapeSourceId, Fc2ConnectionSample>{};
   final _westernSamples = <ScrapeSourceId, WesternConnectionSample>{};
-
-  @override
-  void initState() {
-    super.initState();
-    // This state is created for each category visit, so reopening the page
-    // always reads the latest persisted selection instead of reusing the
-    // SettingsView state's initial Future.
-    _settingsFuture = _loadScrapeSourceSettings();
-  }
-
-  Future<ScrapeSourceSettings> _loadScrapeSourceSettings() async {
-    return ScrapeSourceSettings.decodePreferences(
-      await widget.database.getSetting(scrapeSourceSettingsKey),
-    );
-  }
-
-  Future<void> _select({
-    ScrapeSourceId? actressDetailsSource,
-    List<ScrapeSourceId>? worksSources,
-    ScrapeSourceId? aliasSource,
-  }) async {
-    final current = _settings;
-    if (current == null) {
-      return;
-    }
-    final next = current.copyWith(
-      actressDetailsSource: actressDetailsSource,
-      worksSources: worksSources,
-      aliasSource: aliasSource,
-    );
-    final version = ++_selectionVersion;
-    setState(() => _settings = next);
-    final save = _saveQueue.then<void>(
-      (_) => widget.database.setSetting(
-        scrapeSourceSettingsKey,
-        next.encode(asPreferences: true),
-      ),
-    );
-    _saveQueue = save.catchError((_) {});
-    try {
-      await save;
-    } catch (_) {
-      if (!mounted || version != _selectionVersion) {
-        return;
-      }
-      final persisted = await _loadScrapeSourceSettings();
-      if (!mounted || version != _selectionVersion) {
-        return;
-      }
-      setState(() => _settings = persisted);
-      AppSnackBar.showError(
-        context,
-        AppLocalizations.of(context).scrapeSourceSaveFailed,
-      );
-    }
-  }
 
   Future<void> _testConnections() async {
     if (_isTestingConnections) {
@@ -1747,11 +1723,8 @@ class _ScrapeSourcesSettingsBodyState
     Fc2CommunitySamplesUnavailable? results,
   ) async {
     if (_isTestingConnections) return;
-    if (results == null || results.attempts.isEmpty) {
-      await _testFc2ProfileUrl();
-      return;
-    }
-    final choice = await showDialog<Object>(
+    if (results == null || results.attempts.isEmpty) return;
+    final choice = await showDialog<Fc2CommunityWorksDenied>(
       context: context,
       builder: (context) => SimpleDialog(
         title: Text(AppLocalizations.of(context).catalogFc2SamplePages),
@@ -1764,16 +1737,11 @@ class _ScrapeSourcesSettingsBodyState
                   ? () => Navigator.pop(context, attempt)
                   : null,
             ),
-          ListTile(
-            leading: const Icon(Icons.link),
-            title: Text(AppLocalizations.of(context).catalogAddProfile),
-            onTap: () => Navigator.pop(context, true),
-          ),
         ],
       ),
     );
     if (!mounted) return;
-    if (choice is Fc2CommunityWorksDenied) {
+    if (choice != null) {
       await _testFc2Works(choice.performerId, (client) async {
         try {
           return await client.recheckCommunityWorks(choice);
@@ -1781,27 +1749,7 @@ class _ScrapeSourcesSettingsBodyState
           throw results;
         }
       });
-    } else if (choice == true) {
-      await _testFc2ProfileUrl();
     }
-  }
-
-  Future<void> _testFc2ProfileUrl() async {
-    final l10n = AppLocalizations.of(context);
-    final input = await showCatalogTextDialog(
-      context,
-      title: l10n.catalogAddProfile,
-      label: l10n.catalogProfileUrl,
-      action: l10n.webAccessRetest,
-    );
-    if (!mounted || input == null) return;
-    final profile = Fc2CatalogClient.readPerformerUrl(input);
-    if (profile?.$1 != ScrapeSourceId.fc2cmadb) {
-      AppSnackBar.showError(context, l10n.catalogProfileUrl);
-      return;
-    }
-    final id = profile!.$2;
-    await _testFc2Works(id, (client) => client.checkCommunityProfile(id));
   }
 
   Future<void> _testFc2Works(
@@ -1836,141 +1784,37 @@ class _ScrapeSourcesSettingsBodyState
   Widget build(BuildContext context) {
     final localizations = AppLocalizations.of(context);
     final tokens = widget.tokens;
-    return Column(
-      children: [
-        FutureBuilder<ScrapeSourceSettings>(
-          future: _settingsFuture,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState != ConnectionState.done) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            if (snapshot.hasError) {
-              return Center(child: Text(localizations.scrapeSourceSaveFailed));
-            }
-            _settings ??= snapshot.requireData;
-            return _sourceSettingsCard(context, _settings!, tokens);
-          },
-        ),
-        const SizedBox(height: 8),
-        _connectionStatusSelector(context, tokens),
-      ],
-    );
-  }
-
-  Widget _sourceSettingsCard(
-    BuildContext context,
-    ScrapeSourceSettings settings,
-    AppLayoutTokens tokens,
-  ) {
-    final localizations = AppLocalizations.of(context);
-    final options = [
-      for (final source in [ScrapeSourceId.avwiki, ScrapeSourceId.avbase])
-        DropdownMenuItem(
-          value: source,
-          child: Text(_sourceLabel(localizations, source)),
-        ),
-    ];
-    return _settingsCard(
-      context,
-      color: Theme.of(context).colorScheme.surfaceContainer,
+    return _settingsExpansionCard(
+      context: context,
+      tokens: tokens,
+      feedbackId: 'scrape-source-connection-status',
+      title: localizations.scrapeSourceConnectionTitle,
+      helpText: localizations.scrapeSourceConnectionSubtitle,
+      minVerticalPadding: 0,
       child: Column(
+        spacing: AppLayoutTokens.settingsOptionGap,
         children: [
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _scrapeDropdown(
-                  context,
-                  key: const ValueKey('scrape-actress-source'),
-                  tokens: tokens,
-                  title: localizations.scrapeSourceDetailsTitle,
-                  value: settings.actressDetailsSource,
-                  items: options,
-                  onChanged: (value) =>
-                      unawaited(_select(actressDetailsSource: value)),
-                ),
-                if (settings.fallbackActressDetailsSource case final fallback?)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: _scrapeNote(
-                      context,
-                      localizations.scrapeActressDetailsFallback(
-                        _sourceLabel(localizations, fallback),
-                      ),
-                    ),
-                  ),
-                const SizedBox(height: 12),
-                _scrapeDropdown(
-                  context,
-                  key: const ValueKey('scrape-alias-source'),
-                  tokens: tokens,
-                  title: localizations.scrapeSourceAliasTitle,
-                  value: settings.aliasSource,
-                  items: options,
-                  onChanged: (value) => unawaited(_select(aliasSource: value)),
-                ),
-              ],
-            ),
-          ),
-          const Divider(height: 1),
-          _worksSourceSelector(context, settings, tokens),
-        ],
-      ),
-    );
-  }
-
-  Widget _connectionStatusSelector(
-    BuildContext context,
-    AppLayoutTokens tokens,
-  ) {
-    final localizations = AppLocalizations.of(context);
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return _settingsCard(
-      context,
-      color: colorScheme.surfaceContainer,
-      child: ListTileTheme.merge(
-        horizontalTitleGap: AppHelpTitleRow.gap,
-        minVerticalPadding: 0,
-        child: ExpansionTile(
-          expansionAnimationStyle: AppMotion.instantIfReduced(context),
-          key: const PageStorageKey('scrape-source-connection-status'),
-          minTileHeight: tokens.controlHeight,
-          title: _settingsOptionTitle(
-            context,
-            title: localizations.scrapeSourceConnectionTitle,
-            helpText: localizations.scrapeSourceConnectionSubtitle,
-          ),
-          shape: const Border(),
-          collapsedShape: const Border(),
-          clipBehavior: Clip.antiAlias,
-          children: [
-            for (final source in ScrapeSourceRegistry.connectionSources)
-              _connectionStatusTile(context, source, tokens),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-              child: SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  key: const ValueKey('scrape-source-retest-button'),
-                  onPressed: _isTestingConnections ? null : _testConnections,
-                  icon: _isTestingConnections
-                      ? const SizedBox.square(
-                          dimension: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.refresh),
-                  label: Text(
-                    _isTestingConnections
-                        ? localizations.scrapeSourceTesting
-                        : localizations.scrapeSourceRetest,
-                  ),
-                ),
+          for (final source in ScrapeSourceRegistry.connectionSources)
+            _connectionStatusTile(context, source, tokens),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              key: const ValueKey('scrape-source-retest-button'),
+              onPressed: _isTestingConnections ? null : _testConnections,
+              icon: _isTestingConnections
+                  ? const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.refresh),
+              label: Text(
+                _isTestingConnections
+                    ? localizations.scrapeSourceTesting
+                    : localizations.scrapeSourceRetest,
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -1987,7 +1831,10 @@ class _ScrapeSourcesSettingsBodyState
     final unavailable = source == ScrapeSourceId.fc2cmadb
         ? _fc2SamplesUnavailable
         : null;
-    final canTestProfile = source == ScrapeSourceId.fc2cmadb;
+    final isCommunity = source == ScrapeSourceId.fc2cmadb;
+    final canVerify =
+        !_isTestingConnections &&
+        unavailable?.attempts.any((attempt) => attempt.canOpenBrowser) == true;
     final sample = _fc2Samples[source];
     final western = _westernSamples[source];
     String imageStatus(WesternImageCheck check) => switch (check.dimensions) {
@@ -2040,99 +1887,260 @@ class _ScrapeSourcesSettingsBodyState
             unavailable != null ||
             status == _ScrapeSourceConnectionStatus.browserOnly
         ? label
-        : canTestProfile && status == _ScrapeSourceConnectionStatus.connected
+        : isCommunity && status == _ScrapeSourceConnectionStatus.connected
         ? localizations.catalogFc2ListAvailable
         : localizations.catalogFc2ListStatus(label);
 
+    final name = _annotatedSourceLabel(
+      context,
+      _sourceLabel(localizations, source),
+      note: source == ScrapeSourceId.adultEmbed
+          ? localizations.scrapePortraitSupplementLabel
+          : null,
+    );
+    final detailsStyle = Theme.of(context).textTheme.bodySmall;
     return ListTile(
       key: ValueKey('scrape-source-status-${source.name}'),
       minTileHeight: tokens.controlHeight,
-      title: _annotatedSourceLabel(
-        context,
-        _sourceLabel(localizations, source),
-        note: source == ScrapeSourceId.adultEmbed
-            ? localizations.scrapePortraitSupplementLabel
-            : null,
-      ),
-      subtitle: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
+      contentPadding: EdgeInsets.zero,
+      minVerticalPadding: 0,
+      title: Row(
+        spacing: AppLayoutTokens.settingsOptionGap,
         children: [
-          Text(fc2StatusLabel, style: TextStyle(color: color)),
-          if (sample != null)
-            Text(
-              localizations.catalogFc2ConnectionSample(
-                sample.singleWork
-                    ? localizations.scrapeSourceConnected
-                    : localizations.scrapeSourceConnectionFailed,
-                switch (sample.cover) {
-                  final cover? => '${cover.width} × ${cover.height}',
-                  null => localizations.dataNotFound,
-                },
+          Expanded(flex: 2, child: name),
+          Expanded(
+            flex: 3,
+            child: DefaultTextStyle.merge(
+              style: detailsStyle,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    fc2StatusLabel,
+                    textAlign: TextAlign.end,
+                    style: TextStyle(color: color),
+                  ),
+                  if (sample != null)
+                    Text(
+                      textAlign: TextAlign.end,
+                      localizations.catalogFc2ConnectionSample(
+                        sample.singleWork
+                            ? localizations.scrapeSourceConnected
+                            : localizations.scrapeSourceConnectionFailed,
+                        switch (sample.cover) {
+                          final cover? => '${cover.width} × ${cover.height}',
+                          null => localizations.dataNotFound,
+                        },
+                      ),
+                    ),
+                  if (western?.cover case final cover?)
+                    Text(
+                      localizations.catalogCoverCheck(imageStatus(cover)),
+                      textAlign: TextAlign.end,
+                    ),
+                  if (western != null)
+                    Text(
+                      localizations.catalogPortraitCheck(
+                        imageStatus(western.portrait),
+                      ),
+                      textAlign: TextAlign.end,
+                    ),
+                ],
               ),
             ),
-          if (western?.cover case final cover?)
-            Text(localizations.catalogCoverCheck(imageStatus(cover))),
-          if (western != null)
-            Text(
-              localizations.catalogPortraitCheck(imageStatus(western.portrait)),
-            ),
+          ),
         ],
       ),
-      onTap: !_isTestingConnections && canTestProfile
-          ? () => _showFc2SamplePages(unavailable)
-          : null,
-      trailing: canTestProfile ? const Icon(Icons.chevron_right) : null,
+      onTap: canVerify ? () => _showFc2SamplePages(unavailable) : null,
+      trailing: canVerify ? const Icon(Icons.chevron_right) : null,
+    );
+  }
+}
+
+class _ScrapeSourcesSettingsBody extends StatefulWidget {
+  const _ScrapeSourcesSettingsBody({
+    required this.database,
+    required this.tokens,
+  });
+
+  final AppDatabase database;
+  final AppLayoutTokens tokens;
+
+  @override
+  State<_ScrapeSourcesSettingsBody> createState() =>
+      _ScrapeSourcesSettingsBodyState();
+}
+
+class _ScrapeSourcesSettingsBodyState
+    extends State<_ScrapeSourcesSettingsBody> {
+  late final Future<ScrapeSourceSettings> _settingsFuture;
+  ScrapeSourceSettings? _settings;
+  Future<void> _saveQueue = Future<void>.value();
+  int _selectionVersion = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    // This state is created for each category visit, so reopening the page
+    // always reads the latest persisted selection instead of reusing the
+    // SettingsView state's initial Future.
+    _settingsFuture = _loadScrapeSourceSettings();
+  }
+
+  Future<ScrapeSourceSettings> _loadScrapeSourceSettings() async {
+    return ScrapeSourceSettings.decodePreferences(
+      await widget.database.getSetting(scrapeSourceSettingsKey),
     );
   }
 
-  String _sourceLabel(AppLocalizations localizations, ScrapeSourceId source) {
-    return switch (source) {
-      ScrapeSourceId.javbus => localizations.scrapeSourceJavBus,
-      ScrapeSourceId.avbase => localizations.scrapeSourceAvBase,
-      ScrapeSourceId.avwiki => localizations.scrapeSourceAvWiki,
-      ScrapeSourceId.fc2db ||
-      ScrapeSourceId.fc2cmadb ||
-      ScrapeSourceId.perverzija ||
-      ScrapeSourceId.adultEmbed ||
-      ScrapeSourceId.stashdb => source.catalogLabel!,
-    };
+  Future<void> _select({
+    ScrapeSourceId? actressDetailsSource,
+    List<ScrapeSourceId>? worksSources,
+    ScrapeSourceId? aliasSource,
+  }) async {
+    final current = _settings;
+    if (current == null) {
+      return;
+    }
+    final next = current.copyWith(
+      actressDetailsSource: actressDetailsSource,
+      worksSources: worksSources,
+      aliasSource: aliasSource,
+    );
+    final version = ++_selectionVersion;
+    setState(() => _settings = next);
+    final save = _saveQueue.then<void>(
+      (_) => widget.database.setSetting(
+        scrapeSourceSettingsKey,
+        next.encode(asPreferences: true),
+      ),
+    );
+    _saveQueue = save.catchError((_) {});
+    try {
+      await save;
+    } catch (_) {
+      if (!mounted || version != _selectionVersion) {
+        return;
+      }
+      final persisted = await _loadScrapeSourceSettings();
+      if (!mounted || version != _selectionVersion) {
+        return;
+      }
+      setState(() => _settings = persisted);
+      AppSnackBar.showError(
+        context,
+        AppLocalizations.of(context).scrapeSourceSaveFailed,
+      );
+    }
   }
 
-  Widget _worksSourceSelector(
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final tokens = widget.tokens;
+    return FutureBuilder<ScrapeSourceSettings>(
+      future: _settingsFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          return Center(child: Text(l10n.scrapeSourceSaveFailed));
+        }
+        final settings = _settings ??= snapshot.requireData;
+        return ListView(
+          padding: EdgeInsets.zero,
+          children: [
+            for (final group in ScrapeWorksGroup.values) ...[
+              if (group != ScrapeWorksGroup.values.first)
+                const SizedBox(height: AppLayoutTokens.settingsOptionGap),
+              _settingsExpansionCard(
+                tokens: tokens,
+                context: context,
+                feedbackId: 'scrape-sources-${group.name}',
+                title: _scrapeGroupLabel(l10n, group),
+                helpText: switch (group) {
+                  ScrapeWorksGroup.japanese =>
+                    '${l10n.scrapeSourcePriorityHint}\n${l10n.scrapeCategoryFallbackDescription}',
+                  ScrapeWorksGroup.fc2 => l10n.scrapeSourcePriorityHint,
+                  ScrapeWorksGroup.western => null,
+                },
+                minVerticalPadding: 0,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: AppLayoutTokens.settingsOptionGap,
+                  children: [
+                    _worksGroup(context, settings, tokens, group),
+                    if (group == ScrapeWorksGroup.japanese)
+                      ..._japaneseMetadataSources(context, settings, tokens),
+                    if (group == ScrapeWorksGroup.western)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        minTileHeight: tokens.controlHeight,
+                        minVerticalPadding: 0,
+                        title: _annotatedSourceLabel(
+                          context,
+                          ScrapeSourceId.adultEmbed.catalogLabel!,
+                          note: l10n.scrapePortraitSupplementLabel,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+
+  List<Widget> _japaneseMetadataSources(
     BuildContext context,
     ScrapeSourceSettings settings,
     AppLayoutTokens tokens,
   ) {
-    final localizations = AppLocalizations.of(context);
-
-    return ListTileTheme.merge(
-      horizontalTitleGap: AppHelpTitleRow.gap,
-      minVerticalPadding: 0,
-      child: ExpansionTile(
-        expansionAnimationStyle: AppMotion.instantIfReduced(context),
-        key: const PageStorageKey('scrape-works-source'),
-        minTileHeight: tokens.controlHeight,
-        shape: const Border(),
-        collapsedShape: const Border(),
-        clipBehavior: Clip.antiAlias,
-        childrenPadding: const EdgeInsets.only(bottom: 8),
-        title: _settingsOptionTitle(
-          context,
-          title: localizations.scrapeSourceWorksTitle,
-          helpText:
-              '${localizations.scrapeSourcePriorityHint}\n'
-              '${localizations.scrapeCategoryFallbackDescription}',
+    final l10n = AppLocalizations.of(context);
+    final items = [
+      for (final source in [ScrapeSourceId.avwiki, ScrapeSourceId.avbase])
+        DropdownMenuItem(
+          value: source,
+          child: Text(_sourceLabel(l10n, source)),
         ),
+    ];
+    return [
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          for (final group in ScrapeWorksGroup.values)
-            ..._worksGroup(context, settings, tokens, group),
+          _scrapeDropdown(
+            context,
+            key: const ValueKey('scrape-actress-source'),
+            tokens: tokens,
+            title: l10n.scrapeSourceDetailsTitle,
+            value: settings.actressDetailsSource,
+            items: items,
+            onChanged: (value) =>
+                unawaited(_select(actressDetailsSource: value)),
+          ),
+          if (settings.fallbackActressDetailsSource case final fallback?)
+            _scrapeNote(
+              context,
+              l10n.scrapeActressDetailsFallback(_sourceLabel(l10n, fallback)),
+            ),
         ],
       ),
-    );
+      _scrapeDropdown(
+        context,
+        key: const ValueKey('scrape-alias-source'),
+        tokens: tokens,
+        title: l10n.scrapeSourceAliasTitle,
+        value: settings.aliasSource,
+        items: items,
+        onChanged: (value) => unawaited(_select(aliasSource: value)),
+      ),
+    ];
   }
 
-  List<Widget> _worksGroup(
+  Widget _worksGroup(
     BuildContext context,
     ScrapeSourceSettings settings,
     AppLayoutTokens tokens,
@@ -2142,84 +2150,102 @@ class _ScrapeSourcesSettingsBodyState
     final selected = settings.worksSources
         .where(group.sources.contains)
         .toList();
-    final title = switch (group) {
-      ScrapeWorksGroup.japanese => l10n.catalogJapaneseSources,
-      ScrapeWorksGroup.fc2 => l10n.attrFc2,
-      ScrapeWorksGroup.western => l10n.attrWestern,
-    };
+    final sources = [
+      ...selected,
+      ...group.sources.where((source) => !selected.contains(source)),
+    ];
 
-    void save(List<ScrapeSourceId> sources) {
+    void save(List<ScrapeSourceId> selection) {
+      final latest = _settings ?? settings;
       unawaited(
         _select(
           worksSources: [
             for (final item in ScrapeWorksGroup.values)
               ...item == group
-                  ? sources
-                  : settings.worksSources.where(item.sources.contains),
+                  ? selection
+                  : latest.worksSources.where(item.sources.contains),
           ],
         ),
       );
     }
 
-    Widget label(ScrapeSourceId source) {
-      return _annotatedSourceLabel(
-        context,
-        _sourceLabel(l10n, source),
-        note: ScrapeSourceRegistry.categoryEvidenceSources.contains(source)
-            ? l10n.scrapeCategoryFallbackLabel
-            : null,
-      );
-    }
-
-    return [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-        child: Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: Text(title, style: Theme.of(context).textTheme.titleSmall),
-        ),
-      ),
-      ReorderableListView.builder(
-        key: PageStorageKey('scrape-works-source-order-${group.name}'),
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        buildDefaultDragHandles: false,
-        itemCount: selected.length,
-        onReorderItem: (oldIndex, newIndex) {
-          final reordered = [...selected];
-          reordered.insert(newIndex, reordered.removeAt(oldIndex));
-          save(reordered);
-        },
-        itemBuilder: (context, index) {
-          final source = selected[index];
-          return CheckboxListTile(
-            key: ValueKey('scrape-works-source-selected-${source.name}'),
-            minTileHeight: tokens.controlHeight,
-            value: true,
-            controlAffinity: ListTileControlAffinity.leading,
-            title: label(source),
-            secondary: ReorderableDragStartListener(
-              index: index,
-              child: const Icon(Icons.drag_handle),
+    return ReorderableListView.builder(
+      key: PageStorageKey('scrape-works-source-order-${group.name}'),
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      buildDefaultDragHandles: false,
+      itemCount: sources.length,
+      onReorderItem: (oldIndex, newIndex) {
+        final reordered = [...selected];
+        final newPosition = newIndex.clamp(0, selected.length - 1);
+        reordered.insert(newPosition, reordered.removeAt(oldIndex));
+        save(reordered);
+      },
+      itemBuilder: (context, index) {
+        final source = sources[index];
+        final checked = index < selected.length;
+        return Padding(
+          key: ValueKey('scrape-work-source-row-${source.name}'),
+          padding: EdgeInsets.only(
+            bottom: index == sources.length - 1
+                ? 0
+                : AppLayoutTokens.settingsOptionGap,
+          ),
+          child: CheckboxListTile(
+            key: ValueKey(
+              'scrape-works-source-${checked ? 'selected' : 'available'}-${source.name}',
             ),
-            onChanged: (_) =>
-                save(selected.where((item) => item != source).toList()),
-          );
-        },
-      ),
-      for (final source in group.sources.where(
-        (source) => !selected.contains(source),
-      ))
-        CheckboxListTile(
-          key: ValueKey('scrape-works-source-available-${source.name}'),
-          minTileHeight: tokens.controlHeight,
-          value: false,
-          controlAffinity: ListTileControlAffinity.leading,
-          title: label(source),
-          onChanged: (_) => save([...selected, source]),
-        ),
-    ];
+            contentPadding: EdgeInsets.zero,
+            minTileHeight: tokens.controlHeight,
+            minVerticalPadding: 0,
+            value: checked,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: _annotatedSourceLabel(
+              context,
+              _sourceLabel(l10n, source),
+              note:
+                  ScrapeSourceRegistry.categoryEvidenceSources.contains(source)
+                  ? l10n.scrapeCategoryFallbackLabel
+                  : null,
+            ),
+            secondary: checked && selected.length > 1
+                ? ReorderableDragStartListener(
+                    index: index,
+                    child: const Icon(Icons.drag_handle),
+                  )
+                : null,
+            onChanged: (_) {
+              final latest = (_settings ?? settings).worksSources
+                  .where(group.sources.contains)
+                  .toList();
+              if (!latest.remove(source)) latest.add(source);
+              save(latest);
+            },
+          ),
+        );
+      },
+    );
   }
+}
+
+String _scrapeGroupLabel(AppLocalizations l10n, ScrapeWorksGroup group) =>
+    switch (group) {
+      ScrapeWorksGroup.japanese => l10n.catalogJapaneseSources,
+      ScrapeWorksGroup.fc2 => l10n.attrFc2,
+      ScrapeWorksGroup.western => l10n.attrWestern,
+    };
+
+String _sourceLabel(AppLocalizations localizations, ScrapeSourceId source) {
+  return switch (source) {
+    ScrapeSourceId.javbus => localizations.scrapeSourceJavBus,
+    ScrapeSourceId.avbase => localizations.scrapeSourceAvBase,
+    ScrapeSourceId.avwiki => localizations.scrapeSourceAvWiki,
+    ScrapeSourceId.fc2db ||
+    ScrapeSourceId.fc2cmadb ||
+    ScrapeSourceId.perverzija ||
+    ScrapeSourceId.adultEmbed ||
+    ScrapeSourceId.stashdb => source.catalogLabel!,
+  };
 }
 
 Widget _annotatedSourceLabel(
@@ -2290,7 +2316,9 @@ class _ScrapePreferencesSettingsBody extends StatefulWidget {
 class _ScrapePreferencesSettingsBodyState
     extends State<_ScrapePreferencesSettingsBody> {
   late final Future<WorkScrapeOptions> _optionsFuture;
-  WorkScrapeOptions? options;
+  WorkScrapeOptions? _options;
+  WorkScrapeOptions? _savedOptions;
+  Future<void> _saveQueue = Future<void>.value();
 
   @override
   void initState() {
@@ -2300,26 +2328,30 @@ class _ScrapePreferencesSettingsBodyState
 
   Future<WorkScrapeOptions> _loadOptions() async {
     try {
-      final loaded = WorkScrapeOptions.decode(
+      return WorkScrapeOptions.decode(
         await widget.database.getSetting('works_scrape_options'),
       );
-      if (mounted) setState(() => options = loaded);
-      return loaded;
     } catch (_) {
-      const fallback = WorkScrapeOptions();
-      if (mounted) setState(() => options = fallback);
-      return fallback;
+      return const WorkScrapeOptions();
     }
   }
 
-  Future<void> _update(WorkScrapeOptions next) async {
-    if (!mounted) return;
-    setState(() => options = next);
-    try {
-      await widget.database.setSetting('works_scrape_options', next.encode());
-    } catch (_) {
-      // Keep the in-memory preference usable when the settings store is busy.
-    }
+  void _update(WorkScrapeOptions Function(WorkScrapeOptions) change) {
+    final next = change(_options!);
+    setState(() => _options = next);
+    _saveQueue = _saveQueue.then((_) async {
+      try {
+        await widget.database.setSetting('works_scrape_options', next.encode());
+        _savedOptions = next;
+      } catch (_) {
+        if (!mounted || !identical(_options, next)) return;
+        setState(() => _options = _savedOptions);
+        AppSnackBar.showError(
+          context,
+          AppLocalizations.of(context).scrapeSourceSaveFailed,
+        );
+      }
+    });
   }
 
   String _categoryLabel(
@@ -2340,48 +2372,59 @@ class _ScrapePreferencesSettingsBodyState
     AppLocalizations localizations,
     WorkScrapeOptions current,
   ) {
-    final selected = current.selectedCategories.toSet();
-    final colors = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: AppLayoutTokens.settingsOptionGap,
       children: [
         _settingsOptionTitle(
           context,
-          title: localizations.scrapeCategoryWhitelist,
+          title: localizations.scrapeWorkCategories,
           helpText:
               '${localizations.scrapeCategoryWhitelistDescription}\n'
               '${localizations.scrapeCategorySourceSupport}',
         ),
-        const SizedBox(height: 4),
-        Wrap(
-          spacing: 6,
-          children: [
-            for (final category in ScrapeWorkCategory.values)
-              FilterChip(
-                key: ValueKey('scrape-category-${category.storageValue}'),
-                label: Text(_categoryLabel(localizations, category)),
-                selected: selected.contains(category),
-                showCheckmark: false,
-                selectedColor: colors.onSurface,
-                labelStyle: TextStyle(
-                  color: selected.contains(category)
-                      ? colors.surface
-                      : colors.onSurface,
-                ),
-                onSelected: (_) {
-                  final latest = options ?? current;
-                  final next = latest.selectedCategories.toSet();
-                  if (!next.remove(category)) next.add(category);
-                  unawaited(
-                    _update(
-                      latest.copyWith(
-                        selectedCategories: List.unmodifiable(next),
-                      ),
+        SingleChildScrollView(
+          key: const PageStorageKey('scrape-categories-horizontal'),
+          scrollDirection: Axis.horizontal,
+          child: Theme(
+            data: theme.copyWith(canvasColor: Colors.transparent),
+            child: Row(
+              spacing: AppLayoutTokens.settingsOptionGap,
+              children: [
+                for (final category in ScrapeWorkCategory.values)
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minWidth: widget.tokens.minimumInteractiveSize,
                     ),
-                  );
-                },
-              ),
-          ],
+                    child: FilterChip(
+                      key: ValueKey('scrape-category-${category.storageValue}'),
+                      label: Text(_categoryLabel(localizations, category)),
+                      selected: current.selectedCategories.contains(category),
+                      showCheckmark: false,
+                      side: BorderSide.none,
+                      backgroundColor: Colors.transparent,
+                      padding: EdgeInsets.zero,
+                      labelPadding: const EdgeInsets.symmetric(horizontal: 6),
+                      selectedColor: colors.onSurface,
+                      labelStyle: TextStyle(
+                        color: current.selectedCategories.contains(category)
+                            ? colors.surface
+                            : colors.onSurface,
+                      ),
+                      onSelected: (_) => _update((latest) {
+                        final next = latest.selectedCategories.toSet();
+                        if (!next.remove(category)) next.add(category);
+                        return latest.copyWith(
+                          selectedCategories: List.unmodifiable(next),
+                        );
+                      }),
+                    ),
+                  ),
+              ],
+            ),
+          ),
         ),
       ],
     );
@@ -2390,28 +2433,29 @@ class _ScrapePreferencesSettingsBodyState
   @override
   Widget build(BuildContext context) {
     final localizations = AppLocalizations.of(context);
+    final tokens = widget.tokens;
     return FutureBuilder<WorkScrapeOptions>(
       future: _optionsFuture,
       builder: (context, snapshot) {
-        final current = options ?? snapshot.data;
-        if (current == null) {
+        final persisted = snapshot.data;
+        if (persisted == null) {
           return const Center(child: CircularProgressIndicator());
         }
-        return _settingsCard(
-          context,
+        _savedOptions ??= persisted;
+        final current = _options ??= persisted;
+        return ListView(
           key: const Key('settings-scrape-preferences'),
-          color: Theme.of(context).colorScheme.surfaceContainer,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _categorySelector(localizations, current),
-                const SizedBox(height: 8),
-                _scrapeDropdown(
+          padding: EdgeInsets.zero,
+          children: [
+            _settingsCard(
+              context,
+              color: Theme.of(context).colorScheme.surfaceContainer,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: _scrapeDropdown(
                   context,
                   key: const Key('scrape-existing-data-policy'),
-                  tokens: widget.tokens,
+                  tokens: tokens,
                   title: localizations.scrapeExistingData,
                   value: current.fillMissingOnly,
                   items: [
@@ -2426,38 +2470,63 @@ class _ScrapePreferencesSettingsBodyState
                   ],
                   onChanged: (value) {
                     if (value != null) {
-                      unawaited(
-                        _update(current.copyWith(fillMissingOnly: value)),
+                      _update(
+                        (latest) => latest.copyWith(fillMissingOnly: value),
                       );
                     }
                   },
                 ),
-                const SizedBox(height: 4),
-                SwitchListTile(
-                  key: const Key('scrape-aliases-switch'),
-                  contentPadding: EdgeInsets.zero,
-                  minTileHeight: widget.tokens.controlHeight,
-                  minVerticalPadding: 0,
-                  title: Text(localizations.scrapeAliases),
-                  value: current.scrapeAliases,
-                  onChanged: (value) => unawaited(
-                    _update(current.copyWith(scrapeAliases: value)),
-                  ),
-                ),
-                SwitchListTile(
-                  key: const Key('scrape-replace-actress-image-switch'),
-                  contentPadding: EdgeInsets.zero,
-                  minTileHeight: widget.tokens.controlHeight,
-                  minVerticalPadding: 0,
-                  title: Text(localizations.replaceActressImage),
-                  value: current.replaceActressImage,
-                  onChanged: (value) => unawaited(
-                    _update(current.copyWith(replaceActressImage: value)),
-                  ),
-                ),
-              ],
+              ),
             ),
-          ),
+            for (final group in ScrapeWorksGroup.values) ...[
+              const SizedBox(height: AppLayoutTokens.settingsOptionGap),
+              _settingsExpansionCard(
+                context: context,
+                tokens: tokens,
+                feedbackId: 'scrape-rules-${group.name}',
+                title: _scrapeGroupLabel(localizations, group),
+                minVerticalPadding: 0,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: AppLayoutTokens.settingsOptionGap,
+                  children: [
+                    if (group == ScrapeWorksGroup.japanese) ...[
+                      _categorySelector(localizations, current),
+                      SwitchListTile(
+                        key: const Key('scrape-aliases-switch'),
+                        contentPadding: EdgeInsets.zero,
+                        minTileHeight: tokens.controlHeight,
+                        minVerticalPadding: 0,
+                        title: Text(localizations.scrapeAliases),
+                        value: current.scrapeAliases,
+                        onChanged: (value) => _update(
+                          (latest) => latest.copyWith(scrapeAliases: value),
+                        ),
+                      ),
+                    ],
+                    SwitchListTile(
+                      key: ValueKey(
+                        'scrape-replace-actress-image-${group.name}',
+                      ),
+                      contentPadding: EdgeInsets.zero,
+                      minTileHeight: tokens.controlHeight,
+                      minVerticalPadding: 0,
+                      title: Text(localizations.replaceActressImage),
+                      value: current.replacesActressImageFor(group),
+                      onChanged: (value) => _update(
+                        (latest) => latest.copyWith(
+                          replaceActressImageByGroup: {
+                            ...latest.portraitPreferences,
+                            group: value,
+                          },
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
         );
       },
     );

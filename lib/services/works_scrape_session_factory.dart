@@ -64,11 +64,14 @@ class WorksScrapeSessionFactory {
     final requestedSourceIds = <ScrapeSourceId>{
       if (usesJapaneseSources) sourceSettings.actressDetailsSource,
       if (usesJapaneseSources &&
-          (options.syncDetails || options.replaceActressImage))
+          (options.syncDetails ||
+              options.replacesActressImageFor(ScrapeWorksGroup.japanese)))
         ?sourceSettings.fallbackActressDetailsSource,
       ...ScrapeSourceRegistry.resolveWorksSources(sourceSettings.worksSources),
       ...categoryEvidenceSources,
-      if (options.replaceActressImage &&
+      if (options.replacesActressImageFor(ScrapeWorksGroup.fc2) &&
+          (options.replaceActressImageByGroup == null ||
+              sourceSettings.worksSources.any((source) => source.isFc2)) &&
           confirmedPerformers.containsKey(ScrapeSourceId.fc2db))
         ScrapeSourceId.fc2db,
     };

@@ -337,7 +337,8 @@ class _ScrapeJobDetailViewState extends State<ScrapeJobDetailView> {
               itemCount: filteredItems.length,
               itemBuilder: (context, index) =>
                   _itemTile(context, filteredItems[index]),
-              separatorBuilder: (_, _) => const Divider(height: 1),
+              separatorBuilder: (_, _) =>
+                  const SizedBox(height: AppLayoutTokens.settingsOptionGap),
             ),
           ),
         ),

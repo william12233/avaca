@@ -57,9 +57,9 @@ class _SoftwareUpdateViewState extends State<SoftwareUpdateView> {
               : null,
           children: [
             _VersionRow(label: localizations.currentVersion, value: current),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppLayoutTokens.settingsOptionGap),
             _VersionRow(label: localizations.latestVersion, value: latest),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppLayoutTokens.settingsOptionGap),
             SwitchListTile.adaptive(
               contentPadding: EdgeInsets.zero,
               minTileHeight: tokens.controlHeight,
@@ -70,6 +70,7 @@ class _SoftwareUpdateViewState extends State<SoftwareUpdateView> {
                   ? null
                   : controller.setAutoCheckUpdates,
             ),
+            const SizedBox(height: AppLayoutTokens.settingsOptionGap),
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton(
@@ -87,7 +88,7 @@ class _SoftwareUpdateViewState extends State<SoftwareUpdateView> {
                     controller.status == UpdateStatus.failed ||
                     controller.status == UpdateStatus.unavailable ||
                     controller.status == UpdateStatus.notSupported)) ...[
-              const SizedBox(height: 12),
+              const SizedBox(height: AppLayoutTokens.settingsOptionGap),
               Text(
                 _statusTitle(
                   localizations,
@@ -96,11 +97,11 @@ class _SoftwareUpdateViewState extends State<SoftwareUpdateView> {
                 ),
               ),
               if (controller.status == UpdateStatus.downloading) ...[
-                const SizedBox(height: 8),
+                const SizedBox(height: AppLayoutTokens.settingsOptionGap),
                 _DownloadProgressView(progress: controller.downloadProgress),
               ],
               if (failure != null) ...[
-                const SizedBox(height: 8),
+                const SizedBox(height: AppLayoutTokens.settingsOptionGap),
                 Text(failure),
               ],
             ],

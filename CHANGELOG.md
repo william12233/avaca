@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.7.2 - 2026-12-04
+
+- Standardized settings spacing and opened source websites and collection rules
+  in dedicated pages with collapsed Japanese, FC2, and Western sections.
+- Restored right-aligned connection results and removed manual FC2CMADB profile
+  URL entry from connection settings.
+- Added independent portrait replacement rules and compact single-row Japanese
+  category filters.
+
 ## 1.7.1 - 2026-12-04
 
 - Reorganized scrape settings with common preferences at the top, work sources

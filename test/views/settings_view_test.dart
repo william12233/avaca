@@ -246,17 +246,15 @@ void main() {
     await tester.tap(find.text('Scrape settings'));
     await tester.pumpAndSettle();
 
+    await _openScrapeSettingsPage(tester, 'Scrape source websites');
+    expect(find.byType(ExpansionTile), findsNWidgets(3));
+    expect(find.byType(CheckboxListTile), findsNothing);
+    expect(find.text('Actress details source'), findsNothing);
+    _expectBorderlessExpansionTile(tester, 'Japanese');
+    await _openScrapeSettingsPage(tester, 'Japanese');
     expect(find.text('Actress details source'), findsOneWidget);
-    expect(find.text('Works source'), findsOneWidget);
     expect(find.text('Actress aliases source'), findsOneWidget);
     expect(find.text('Fallback: AvBase'), findsOneWidget);
-    expect(find.byType(CheckboxListTile), findsNothing);
-    _expectBorderlessExpansionTile(
-      tester,
-      'Works source',
-      expectedShape: const Border(),
-      expectAnimationStyle: false,
-    );
 
     await tester.tap(find.byKey(const ValueKey('scrape-actress-source')));
     await tester.pumpAndSettle();
@@ -269,11 +267,6 @@ void main() {
     await tester.tap(find.text('AvBase').last);
     await tester.pumpAndSettle();
 
-    final worksTitle = find.text('Works source');
-    await tester.ensureVisible(worksTitle);
-    await tester.pumpAndSettle();
-    await tester.tap(worksTitle);
-    await tester.pumpAndSettle();
     final categoryFallback = find.text('Category fallback');
     expect(categoryFallback, findsNWidgets(3));
     expect(
@@ -291,11 +284,18 @@ void main() {
       find.descendant(of: availableAvBase, matching: categoryFallback),
       findsOneWidget,
     );
+    final javbus = find.byKey(
+      const ValueKey('scrape-works-source-selected-javbus'),
+    );
+    expect(
+      tester.getRect(availableAvBase).top - tester.getRect(javbus).bottom,
+      AppLayoutTokens.settingsOptionGap,
+    );
     await tester.ensureVisible(availableAvBase);
     await tester.pumpAndSettle();
     await tester.tap(availableAvBase);
     await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.drag_handle), findsNWidgets(4));
+    expect(find.byIcon(Icons.drag_handle), findsNWidgets(2));
     final selectedAvBase = find.byKey(
       const ValueKey('scrape-works-source-selected-avbase'),
     );
@@ -345,8 +345,9 @@ void main() {
     // restoring either source's default.
     await tester.pageBack();
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Scrape settings'));
-    await tester.pumpAndSettle();
+    await _openScrapeSettingsPage(tester, 'Scrape source websites');
+    expect(find.byType(CheckboxListTile), findsNothing);
+    await _openScrapeSettingsPage(tester, 'Japanese');
     expect(find.text('Fallback: AV-Wiki'), findsOneWidget);
     final aliasDropdown = find.descendant(
       of: find.byKey(const ValueKey('scrape-alias-source')),
@@ -356,12 +357,6 @@ void main() {
       tester.widget<DropdownButton<ScrapeSourceId>>(aliasDropdown).value,
       ScrapeSourceId.avbase,
     );
-    await tester.ensureVisible(worksTitle);
-    await tester.pumpAndSettle();
-    if (find.widgetWithText(CheckboxListTile, 'JavBus').evaluate().isEmpty) {
-      await tester.tap(worksTitle);
-      await tester.pumpAndSettle();
-    }
     expect(find.widgetWithText(CheckboxListTile, 'JavBus'), findsOneWidget);
 
     final reopenedSettings = ScrapeSourceSettings.decodePreferences(
@@ -419,12 +414,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(connections);
     await tester.pumpAndSettle();
-    _expectBorderlessExpansionTile(
-      tester,
-      'Scrape source connections',
-      expectedShape: const Border(),
-      expectAnimationStyle: false,
-    );
+    _expectBorderlessExpansionTile(tester, 'Scrape source connections');
 
     expect(
       find.byKey(const ValueKey('scrape-source-status-javbus')),
@@ -439,6 +429,24 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Not tested'), findsNWidgets(7));
+    final javbusRow = find.byKey(const ValueKey('scrape-source-status-javbus'));
+    final avbaseRow = find.byKey(const ValueKey('scrape-source-status-avbase'));
+    final javbus = find.descendant(
+      of: javbusRow,
+      matching: find.text('JavBus'),
+    );
+    final javbusState = find.descendant(
+      of: javbusRow,
+      matching: find.text('Not tested'),
+    );
+    expect(
+      tester.getRect(javbus).right,
+      lessThan(tester.getRect(javbusState).right),
+    );
+    expect(
+      tester.getRect(javbusRow).top - tester.getRect(avbaseRow).bottom,
+      AppLayoutTokens.settingsOptionGap,
+    );
     expect(find.text('Portrait supplement'), findsOneWidget);
 
     final retest = find.byKey(const ValueKey('scrape-source-retest-button'));
@@ -459,6 +467,11 @@ void main() {
     expect(find.text('Connected'), findsNWidgets(4));
     expect(find.text('Verification required'), findsNWidgets(2));
     expect(find.text('Page blocked'), findsOneWidget);
+    final community = find.byKey(
+      const ValueKey('scrape-source-status-fc2cmadb'),
+    );
+    expect(tester.widget<ListTile>(community).onTap, isNull);
+    expect(find.text('Add a profile from another source'), findsNothing);
     expect(find.text('StashDB'), findsNothing);
   });
 
@@ -469,6 +482,8 @@ void main() {
 
       await tester.tap(find.text('Scrape settings'));
       await tester.pumpAndSettle();
+      await _openScrapeSettingsPage(tester, 'Collection category filter');
+      await _openScrapeSettingsPage(tester, 'Japanese');
 
       final preferences = find.byKey(const Key('settings-scrape-preferences'));
       await tester.ensureVisible(preferences);
@@ -497,8 +512,9 @@ void main() {
       ]);
       await tester.pageBack();
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Scrape settings'));
-      await tester.pumpAndSettle();
+      await _openScrapeSettingsPage(tester, 'Collection category filter');
+      expect(find.byType(FilterChip), findsNothing);
+      await _openScrapeSettingsPage(tester, 'Japanese');
 
       final single = find.byKey(const Key('scrape-category-single'));
       final vr = find.byKey(const Key('scrape-category-vr'));
@@ -518,6 +534,46 @@ void main() {
     },
   );
 
+  testWidgets('portrait options migrate and save independently by group', (
+    tester,
+  ) async {
+    await _pumpSettings(tester);
+    final database = tester
+        .state<_SettingsHarnessState>(find.byType(_SettingsHarness))
+        .database;
+    await database.setSetting(
+      'works_scrape_options',
+      const WorkScrapeOptions(replaceActressImage: true).encode(),
+    );
+    await _openScrapeSettingsPage(tester, 'Scrape settings');
+    await _openScrapeSettingsPage(tester, 'Collection category filter');
+    expect(find.byType(ExpansionTile), findsNWidgets(3));
+    expect(find.byType(SwitchListTile), findsNothing);
+
+    final fc2 = find.byKey(const ValueKey('scrape-replace-actress-image-fc2'));
+    await _openScrapeSettingsPage(tester, 'FC2');
+    expect(tester.widget<SwitchListTile>(fc2).value, isTrue);
+    expect(find.byType(FilterChip), findsNothing);
+    await tester.tap(fc2);
+    await tester.pumpAndSettle();
+    expect(
+      WorkScrapeOptions.decode(
+        await database.getSetting('works_scrape_options'),
+      ).replaceActressImageByGroup,
+      {
+        ScrapeWorksGroup.japanese: true,
+        ScrapeWorksGroup.fc2: false,
+        ScrapeWorksGroup.western: true,
+      },
+    );
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await _openScrapeSettingsPage(tester, 'Collection category filter');
+    expect(fc2, findsNothing);
+    await _openScrapeSettingsPage(tester, 'FC2');
+    expect(tester.widget<SwitchListTile>(fc2).value, isFalse);
+  });
+
   for (final brightness in Brightness.values) {
     testWidgets(
       'category chips invert the theme colors in ${brightness.name}',
@@ -531,10 +587,12 @@ void main() {
         tester.view.physicalSize = const Size(320, 720);
         addTearDown(tester.view.resetDevicePixelRatio);
         addTearDown(tester.view.resetPhysicalSize);
-        await _pumpSettings(tester);
+        await _pumpSettings(tester, textScaler: const TextScaler.linear(1.25));
 
         await tester.tap(find.text('Scrape settings'));
         await tester.pumpAndSettle();
+        await _openScrapeSettingsPage(tester, 'Collection category filter');
+        await _openScrapeSettingsPage(tester, 'Japanese');
         final single = find.byKey(const Key('scrape-category-single'));
         final colors = Theme.of(tester.element(single)).colorScheme;
         expect(colors.brightness, brightness);
@@ -548,8 +606,16 @@ void main() {
         final selected = tester.widget<FilterChip>(single);
         expect(selected.selected, isTrue);
         expect(selected.showCheckmark, isFalse);
+        expect(selected.side, BorderSide.none);
+        final vr = find.byKey(const Key('scrape-category-vr'));
+        expect(tester.getCenter(single).dy, tester.getCenter(vr).dy);
         expect(selected.selectedColor, colors.onSurface);
         expect(selected.labelStyle?.color, colors.surface);
+        await tester.ensureVisible(vr);
+        await tester.pumpAndSettle();
+        await tester.tap(vr);
+        await tester.pumpAndSettle();
+        expect(tester.widget<FilterChip>(vr).selected, isTrue);
         expect(tester.takeException(), isNull);
       },
     );
@@ -560,6 +626,8 @@ void main() {
 
     await tester.tap(find.text('Scrape settings'));
     await tester.pumpAndSettle();
+    await _openScrapeSettingsPage(tester, 'Collection category filter');
+    await _openScrapeSettingsPage(tester, 'Japanese');
 
     final category = find.byKey(const Key('scrape-category-single'));
     await tester.ensureVisible(category);
@@ -577,6 +645,7 @@ void main() {
 
     await tester.tap(find.text('Scrape settings'));
     await tester.pumpAndSettle();
+    await _openScrapeSettingsPage(tester, 'Collection category filter');
 
     final dropdown = tester.widget<DropdownButton<bool>>(
       find.byType(DropdownButton<bool>),
@@ -595,6 +664,8 @@ void main() {
 
       await tester.tap(find.text('Scrape settings'));
       await tester.pumpAndSettle();
+      await _openScrapeSettingsPage(tester, 'Collection category filter');
+      await _openScrapeSettingsPage(tester, 'Japanese');
 
       expect(find.byKey(const Key('scrape-category-single')), findsOneWidget);
       expect(find.byKey(const Key('scrape-category-multi')), findsOneWidget);
@@ -1247,6 +1318,14 @@ void _expectLocalFeedbackDot(
   final decoration = dot.decoration;
   expect(decoration, isA<BoxDecoration>());
   expect((decoration as BoxDecoration).shape, BoxShape.circle);
+}
+
+Future<void> _openScrapeSettingsPage(WidgetTester tester, String label) async {
+  final entry = find.text(label);
+  await tester.ensureVisible(entry);
+  await tester.pumpAndSettle();
+  await tester.tap(entry);
+  await tester.pumpAndSettle();
 }
 
 Future<void> _pumpSettings(

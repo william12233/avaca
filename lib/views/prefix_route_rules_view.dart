@@ -121,7 +121,7 @@ class _PrefixRouteRulesBodyState extends State<PrefixRouteRulesBody> {
       physics: widget.shrinkWrap ? const NeverScrollableScrollPhysics() : null,
       children: [
         _summaryCard(context),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppLayoutTokens.settingsOptionGap),
         SizedBox(
           height: tokens.controlHeight,
           child: TextField(
@@ -149,10 +149,10 @@ class _PrefixRouteRulesBodyState extends State<PrefixRouteRulesBody> {
             ),
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppLayoutTokens.settingsOptionGap),
         Wrap(
-          spacing: 8,
-          runSpacing: 8,
+          spacing: AppLayoutTokens.settingsOptionGap,
+          runSpacing: AppLayoutTokens.settingsOptionGap,
           children: [
             OutlinedButton.icon(
               key: const ValueKey('prefix-route-export'),
@@ -184,14 +184,14 @@ class _PrefixRouteRulesBodyState extends State<PrefixRouteRulesBody> {
           ],
         ),
         if (_loadError != null) ...[
-          const SizedBox(height: 12),
+          const SizedBox(height: AppLayoutTokens.settingsOptionGap),
           _messageCard(
             context,
             icon: Icons.warning_amber_outlined,
             message: _loadError!,
           ),
         ],
-        const SizedBox(height: 12),
+        const SizedBox(height: AppLayoutTokens.settingsOptionGap),
         if (filteredRules.isEmpty)
           _messageCard(
             context,
@@ -225,7 +225,8 @@ class _PrefixRouteRulesBodyState extends State<PrefixRouteRulesBody> {
           primary: false,
           shrinkWrap: true,
           itemCount: rules.length,
-          separatorBuilder: (_, _) => const SizedBox(height: 8),
+          separatorBuilder: (_, _) =>
+              const SizedBox(height: AppLayoutTokens.settingsOptionGap),
           itemBuilder: (context, index) => _ruleCard(context, rules[index]),
         ),
       ),

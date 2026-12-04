@@ -41,8 +41,11 @@ Future<ScrapeJob?> startCatalogScrape(
       AppSnackBar.showInfo(context, l10n.catalogNoEnabledSources);
       return null;
     }
-    final original = WorkScrapeOptions.decode(
+    final preferences = WorkScrapeOptions.decode(
       await db.getSetting('works_scrape_options'),
+    );
+    final original = preferences.copyWith(
+      replaceActressImageByGroup: preferences.portraitPreferences,
     );
 
     final savedProfiles = requested.contains(ScrapeSourceId.perverzija)
@@ -80,7 +83,7 @@ Future<ScrapeJob?> startCatalogScrape(
         profiles.containsKey(perverzija) ||
         confirmed.any((person) => person.source == perverzija);
     if (!usesJapaneseSources &&
-        original.replaceActressImage &&
+        original.replacesActressImageFor(ScrapeWorksGroup.western) &&
         westernReady &&
         requested.any(ScrapeWorksGroup.western.sources.contains) &&
         !profiles.containsKey(adultEmbed)) {

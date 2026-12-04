@@ -407,20 +407,35 @@ class WorksScrapeService {
     final usesJapaneseSources = requestedWorkIds.any(
       ScrapeWorksGroup.japanese.sources.contains,
     );
+    final hasActressImage =
+        existingActress != null && _hasActressImage(existingActress);
+    final groupedPortraits = options.replaceActressImageByGroup != null;
+    final replaceJapanesePortrait =
+        usesJapaneseSources &&
+        options.replacesActressImageFor(ScrapeWorksGroup.japanese);
+    final replaceWesternPortrait =
+        requestedWorkIds.contains(perverzijaSource) &&
+        options.replacesActressImageFor(ScrapeWorksGroup.western);
+    final usesFc2Sources = requestedWorkIds.any((source) => source.isFc2);
+    final catalogReplacementSources = {
+      if (usesFc2Sources &&
+          options.replacesActressImageFor(ScrapeWorksGroup.fc2))
+        ...ScrapeWorksGroup.fc2.sources,
+      if (replaceWesternPortrait) perverzijaSource,
+    };
+    final replaceCatalogPortrait =
+        catalogReplacementSources.isNotEmpty &&
+        (!usesJapaneseSources || (groupedPortraits && hasActressImage));
     final useCatalogPortraits =
-        !usesJapaneseSources &&
         existingActress != null &&
-        ((options.replaceActressImage &&
-                requestedWorkIds.any(
-                  (source) => source.usesConfirmedPerformer,
-                )) ||
-            (sources.containsKey(perverzijaSource) &&
-                !_hasActressImage(existingActress)) ||
-            (requestedWorkIds.any((source) => source.isFc2) &&
-                !_hasActressImage(existingActress)));
-    final detailsOptions = usesJapaneseSources
-        ? options
-        : options.copyWith(syncDetails: false, replaceActressImage: false);
+        (replaceCatalogPortrait ||
+            (!usesJapaneseSources &&
+                !hasActressImage &&
+                (sources.containsKey(perverzijaSource) || usesFc2Sources)));
+    final detailsOptions = options.copyWith(
+      syncDetails: usesJapaneseSources && options.syncDetails,
+      replaceActressImage: replaceJapanesePortrait,
+    );
     final fetchActressDetails = _shouldFetchActressDetails(
       detailsOptions,
       existingActress,
@@ -579,7 +594,9 @@ class WorksScrapeService {
     }
 
     ActressImageSyncStatus actressImageStatus =
-        options.replaceActressImage || useCatalogPortraits
+        replaceJapanesePortrait ||
+            useCatalogPortraits ||
+            (!groupedPortraits && options.replaceActressImage)
         ? ActressImageSyncStatus.unavailable
         : ActressImageSyncStatus.notRequested;
     ImageDimensions? actressImageDimensions;
@@ -620,14 +637,27 @@ class WorksScrapeService {
         );
       }
     }
-    if (useCatalogPortraits && !_isCancelled(cancellationToken)) {
+    if (useCatalogPortraits &&
+        actressImageStatus != ActressImageSyncStatus.replaced &&
+        actressImageStatus != ActressImageSyncStatus.databaseFailed &&
+        !_isCancelled(cancellationToken)) {
+      final allowedSources = groupedPortraits && hasActressImage
+          ? catalogReplacementSources
+          : null;
       // A verified FC2CMADB catalog page can also supply the profile photo.
-      await collectionFutures[ScrapeSourceId.fc2cmadb];
+      if (allowedSources == null ||
+          allowedSources.contains(ScrapeSourceId.fc2cmadb)) {
+        await collectionFutures[ScrapeSourceId.fc2cmadb];
+      }
       (actressImageStatus, actressImageDimensions) = await _syncCatalogPortrait(
         actressId,
-        settings.confirmedPerformers[adultEmbedSource],
+        allowedSources == null || replaceWesternPortrait
+            ? settings.confirmedPerformers[adultEmbedSource]
+            : null,
         cancellationToken,
-        replaceExisting: options.replaceActressImage,
+        replaceExisting:
+            replaceCatalogPortrait && (!groupedPortraits || hasActressImage),
+        allowedSources: allowedSources,
       );
     }
 
@@ -1084,8 +1114,7 @@ class WorksScrapeService {
         failed > 0 ||
         imageFailures.isNotEmpty ||
         (useCatalogPortraits &&
-            (options.replaceActressImage ||
-                sources.containsKey(perverzijaSource)) &&
+            (replaceCatalogPortrait || sources.containsKey(perverzijaSource)) &&
             (actressImageStatus == ActressImageSyncStatus.unavailable ||
                 actressImageStatus == ActressImageSyncStatus.downloadFailed ||
                 actressImageStatus == ActressImageSyncStatus.databaseFailed)) ||
@@ -2524,6 +2553,7 @@ class WorksScrapeService {
     String? adultEmbedSlug,
     WorksScrapeCancellationToken? cancellationToken, {
     required bool replaceExisting,
+    Set<ScrapeSourceId>? allowedSources,
   }) async {
     final candidates = <Uri>[];
     final communityPortraits = <Uri>[];
@@ -2531,6 +2561,9 @@ class WorksScrapeService {
     var lookupFailed = false;
     for (final source in sources.values.whereType<ConfirmedCatalogSource>()) {
       if (_isCancelled(cancellationToken)) break;
+      if (allowedSources != null && !allowedSources.contains(source.id)) {
+        continue;
+      }
       try {
         final urls = (await source.fetchPortraits()).where(
           source.acceptsPortraitUri,

@@ -148,7 +148,8 @@ class _ScrapeJobsViewState extends State<ScrapeJobsView> {
     return ListView.separated(
       padding: EdgeInsets.only(bottom: tokens.sectionGap * 2),
       itemCount: _jobs.length,
-      separatorBuilder: (_, _) => SizedBox(height: tokens.sectionGap),
+      separatorBuilder: (_, _) =>
+          const SizedBox(height: AppLayoutTokens.settingsOptionGap),
       itemBuilder: (context, index) {
         final job = _jobs[index];
         final l10n = AppLocalizations.of(context);

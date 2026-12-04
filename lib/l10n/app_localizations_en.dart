@@ -526,6 +526,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get scrapeUpdateAll => 'Update existing data';
 
   @override
+  String get scrapeWorkCategories => 'Work categories';
+
+  @override
   String get scrapeCategoryWhitelist => 'Collection category filter';
 
   @override
@@ -858,7 +861,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get feedbackSuggestions => 'Feedback';
 
   @override
-  String get scrapeSources => 'Scrape sources';
+  String get scrapeSources => 'Scrape source websites';
 
   @override
   String get scrapeSourceDetailsTitle => 'Actress details source';

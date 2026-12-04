@@ -1099,6 +1099,12 @@ abstract class AppLocalizations {
   /// **'更新已有資料'**
   String get scrapeUpdateAll;
 
+  /// No description provided for @scrapeWorkCategories.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'作品分類'**
+  String get scrapeWorkCategories;
+
   /// No description provided for @scrapeCategoryWhitelist.
   ///
   /// In zh_TW, this message translates to:
@@ -1690,7 +1696,7 @@ abstract class AppLocalizations {
   /// No description provided for @scrapeSources.
   ///
   /// In zh_TW, this message translates to:
-  /// **'刮削來源'**
+  /// **'刮削來源網站'**
   String get scrapeSources;
 
   /// No description provided for @scrapeSourceDetailsTitle.

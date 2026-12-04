@@ -80,20 +80,21 @@ class _DataHealthViewState extends State<DataHealthView> {
               style: Theme.of(context).textTheme.bodyMedium,
             ),
             if (health.warnings.isNotEmpty) ...[
-              SizedBox(height: tokens.sectionGap),
+              const SizedBox(height: AppLayoutTokens.settingsOptionGap),
               _warningCard(context, health.warnings),
             ],
-            SizedBox(height: tokens.sectionGap),
+            const SizedBox(height: AppLayoutTokens.settingsOptionGap),
             _metricGrid(context, tokens, [
               _Metric(l10n.dataHealthActresses, health.actressCount),
               _Metric(l10n.dataHealthWorks, health.workCount),
               _Metric(l10n.dataHealthStored, health.storedWorkCount),
               _Metric(l10n.dataHealthNotStored, health.notStoredWorkCount),
             ]),
-            SizedBox(height: tokens.sectionGap),
+            const SizedBox(height: AppLayoutTokens.settingsOptionGap),
             AppCard(
               margin: EdgeInsets.zero,
               child: Column(
+                spacing: AppLayoutTokens.settingsOptionGap,
                 children: [
                   _healthTile(
                     l10n.dataHealthMetadataIssues,
@@ -115,9 +116,9 @@ class _DataHealthViewState extends State<DataHealthView> {
                 ],
               ),
             ),
-            SizedBox(height: tokens.sectionGap),
+            const SizedBox(height: AppLayoutTokens.settingsOptionGap),
             _mapSection(context, l10n.dataHealthJobStates, health.jobCounts),
-            SizedBox(height: tokens.sectionGap),
+            const SizedBox(height: AppLayoutTokens.settingsOptionGap),
             _mapSection(
               context,
               l10n.dataHealthSourceErrors,
@@ -253,18 +254,19 @@ class _DataHealthViewState extends State<DataHealthView> {
       margin: EdgeInsets.zero,
       child: ExpansionTile(
         expansionAnimationStyle: AppMotion.instantIfReduced(context),
+        shape: const Border(),
+        collapsedShape: const Border(),
         title: Text(title),
-        children: values.isEmpty
-            ? [const ListTile(title: Text('—'))]
-            : values.entries
-                  .map(
-                    (entry) => ListTile(
-                      dense: true,
-                      title: Text(entry.key),
-                      trailing: Text('${entry.value}'),
-                    ),
-                  )
-                  .toList(),
+        children: [
+          Column(
+            spacing: AppLayoutTokens.settingsOptionGap,
+            children: values.isEmpty
+                ? [const ListTile(title: Text('—'))]
+                : values.entries
+                      .map((entry) => _healthTile(entry.key, entry.value))
+                      .toList(),
+          ),
+        ],
       ),
     );
   }

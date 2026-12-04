@@ -137,6 +137,11 @@ void main() {
     expect(settings.confirmedPerformers, {
       ScrapeSourceId.perverzija: 'stage-name',
     });
+    expect(coordinator.options.single.replaceActressImageByGroup, {
+      ScrapeWorksGroup.japanese: false,
+      ScrapeWorksGroup.fc2: true,
+      ScrapeWorksGroup.western: false,
+    });
   });
 
   testWidgets('missing performance labels do not start a scrape', (
@@ -202,6 +207,13 @@ class _CatalogDatabase extends AppDatabase {
 
   @override
   Future<String?> getSetting(String key) async => switch (key) {
+    'works_scrape_options' => const WorkScrapeOptions(
+      replaceActressImageByGroup: {
+        ScrapeWorksGroup.japanese: false,
+        ScrapeWorksGroup.fc2: true,
+        ScrapeWorksGroup.western: false,
+      },
+    ).encode(),
     scrapeSourceSettingsKey => const ScrapeSourceSettings(
       worksSources: [
         ScrapeSourceId.avbase,
@@ -219,6 +231,7 @@ class _RecordingCoordinator extends ScrapeJobCoordinator {
   _RecordingCoordinator({required super.db});
 
   final requests = <ScrapeSourceSettings>[];
+  final options = <WorkScrapeOptions>[];
 
   @override
   Future<ScrapeJob> enqueue({
@@ -228,6 +241,7 @@ class _RecordingCoordinator extends ScrapeJobCoordinator {
     required ScrapeSourceSettings sourceSettings,
   }) async {
     requests.add(sourceSettings);
+    this.options.add(WorkScrapeOptions.decode(options.encode()));
     return ScrapeJob(
       id: 'test',
       actressId: actressId,
