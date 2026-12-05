@@ -29,6 +29,7 @@ import '../core/config.dart';
 import '../core/database.dart';
 import '../core/layout.dart';
 import '../core/shapes.dart';
+import '../models/actress_label.dart';
 import '../models/data_transfer_models.dart';
 import '../models/scrape_source_settings.dart';
 import '../models/scrape_work_category.dart';
@@ -677,7 +678,50 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
             () => controller.motionEnabledChanged(enabled),
           ),
         ),
+        const SizedBox(height: AppLayoutTokens.settingsOptionGap),
+        _actressLabelBorderSettings(context, tokens),
       ],
+    );
+  }
+
+  Widget _actressLabelBorderSettings(
+    BuildContext context,
+    AppLayoutTokens tokens,
+  ) {
+    final l10n = AppLocalizations.of(context);
+    return _settingsCard(
+      context,
+      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+      child: Column(
+        children: [
+          SwitchListTile(
+            key: const ValueKey('actress-label-borders-switch'),
+            minTileHeight: tokens.controlHeight,
+            title: Text(l10n.actressLabelBorders),
+            value: controller.actressLabelBorders,
+            onChanged: (enabled) => _saveAppearancePreference(
+              context,
+              () => controller.actressLabelBordersChanged(enabled),
+            ),
+          ),
+          if (controller.actressLabelBorders)
+            for (final label in ActressLabel.values)
+              _colorTile(
+                tokens,
+                name: label.localizedName(l10n),
+                color: controller.actressLabelColor(label),
+                onTap: () => _openColorPicker(
+                  context,
+                  initialColor: controller.actressLabelColor(label),
+                  title: l10n.actressLabelColorPickerTitle(
+                    label.localizedName(l10n),
+                  ),
+                  save: (color) =>
+                      controller.actressLabelColorChanged(label, color),
+                ),
+              ),
+        ],
+      ),
     );
   }
 
@@ -1486,24 +1530,42 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
   }
 
   Widget _customThemeEditor(BuildContext context, AppLayoutTokens tokens) {
+    final l10n = AppLocalizations.of(context);
     return Column(
       spacing: AppLayoutTokens.settingsOptionGap,
-      children: controller.customColors.entries
-          .map((entry) => _customColorTile(context, tokens, entry))
-          .toList(),
+      children: [
+        for (final entry in controller.customColors.entries)
+          _colorTile(
+            tokens,
+            name: _colorLabel(context, entry.key),
+            color: entry.value,
+            onTap: () => _openColorPicker(
+              context,
+              initialColor: entry.value,
+              title: l10n.adjustColorTitle(_colorLabel(context, entry.key)),
+              save: (color) async {
+                await controller.saveCustomTheme(
+                  colors: {...controller.customColors, entry.key: color},
+                );
+                return true;
+              },
+            ),
+          ),
+      ],
     );
   }
 
-  Widget _customColorTile(
-    BuildContext context,
-    AppLayoutTokens tokens,
-    MapEntry<String, Color> entry,
-  ) {
+  Widget _colorTile(
+    AppLayoutTokens tokens, {
+    required String name,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
     return ListTile(
       minTileHeight: tokens.controlHeight,
-      title: Text(_colorLabel(context, entry.key)),
-      trailing: _colorPreview(entry.value),
-      onTap: () => _openColorPicker(context, entry.key),
+      title: Text(name),
+      trailing: _colorPreview(color),
+      onTap: onTap,
     );
   }
 
@@ -1535,8 +1597,15 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
     };
   }
 
-  Future<void> _openColorPicker(BuildContext context, String key) async {
-    Color temp = controller.customColors[key]!;
+  Future<void> _openColorPicker(
+    BuildContext context, {
+    required Color initialColor,
+    required String title,
+    required Future<bool> Function(Color) save,
+  }) async {
+    var temp = initialColor;
+    var saving = false;
+    var failed = false;
 
     await showDialog<void>(
       context: context,
@@ -1550,30 +1619,58 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
               borderRadius: BorderRadius.circular(_settingsCardRadius),
               side: BorderSide(width: 1, color: temp),
             ),
-            title: Text(
-              AppLocalizations.of(
-                context,
-              ).adjustColorTitle(_colorLabel(context, key)),
-            ),
+            title: Text(title),
             content: SingleChildScrollView(
-              child: ColorPicker(
-                pickerColor: temp,
-                onColorChanged: (color) {
-                  setDialogState(() => temp = color);
-                },
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IgnorePointer(
+                    ignoring: saving,
+                    child: ColorPicker(
+                      pickerColor: temp,
+                      onColorChanged: (color) =>
+                          setDialogState(() => temp = color),
+                    ),
+                  ),
+                  if (failed)
+                    Text(
+                      AppLocalizations.of(context).appearanceSaveFailed,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                ],
               ),
             ),
             actions: [
               TextButton(
-                onPressed: () => Navigator.pop(dialogContext),
+                onPressed: saving ? null : () => Navigator.pop(dialogContext),
                 child: Text(AppLocalizations.of(context).cancel),
               ),
               FilledButton(
-                onPressed: () async {
-                  controller.customColors[key] = temp;
-                  await controller.saveCustomTheme();
-                  if (dialogContext.mounted) Navigator.pop(dialogContext);
-                },
+                onPressed: saving
+                    ? null
+                    : () async {
+                        setDialogState(() {
+                          saving = true;
+                          failed = false;
+                        });
+                        var saved = false;
+                        try {
+                          saved = await save(temp);
+                        } on Exception catch (error) {
+                          debugPrint('Color preference save failed: $error');
+                        }
+                        if (!context.mounted) return;
+                        if (saved) {
+                          Navigator.pop(context);
+                        } else {
+                          setDialogState(() {
+                            saving = false;
+                            failed = true;
+                          });
+                        }
+                      },
                 child: Text(AppLocalizations.of(context).apply),
               ),
             ],

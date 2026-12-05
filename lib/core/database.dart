@@ -919,7 +919,7 @@ class AppDatabase {
     };
 
     final rows = await db.rawQuery('''
-      SELECT id, name, img_path,
+      SELECT id, name, img_path, main_type,
              rating_face, rating_chest, rating_body, rating_charm,
              $ratingAverage AS rating_average
       FROM actresses
@@ -933,6 +933,7 @@ class AppDatabase {
             'id': row['id'],
             'name': row['name'],
             'img_path': row['img_path'],
+            'main_type': row['main_type'],
             'rating_face': row['rating_face'],
             'rating_chest': row['rating_chest'],
             'rating_body': row['rating_body'],
@@ -1104,7 +1105,7 @@ class AppDatabase {
     final db = await database;
     final rows = await db.query(
       'works',
-      columns: const ['code', 'title', 'card_image_path'],
+      columns: const ['code', 'title', 'card_image_path', 'detail_image_path'],
       orderBy: 'RANDOM()',
       limit: 1,
     );

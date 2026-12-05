@@ -92,6 +92,15 @@
   "motionEffectsSystemReduced": "系統已開啟減少動態效果",
   "motionPreviewPlaying": "動效示意：收藏列表平滑切換至詳情",
   "motionPreviewStill": "靜態示意：收藏列表和詳情的切換前後",
+  "actressLabelBorders": "女優卡標籤色線",
+  "actressLabelColorPickerTitle": "調整{label}標籤色",
+  "@actressLabelColorPickerTitle": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
   "appearanceSaveFailed": "無法儲存外觀設定",
   "pureBlackAmoled": "純黑 AMOLED",
   "pureBlackOnlyDark": "僅深色模式有效",

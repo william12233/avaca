@@ -238,6 +238,14 @@ class AppLocalizationsJa extends AppLocalizations {
   String get motionPreviewStill => '静止プレビュー：コレクションと詳細を並べて表示';
 
   @override
+  String get actressLabelBorders => '女優カードのタグ色ライン';
+
+  @override
+  String actressLabelColorPickerTitle(String label) {
+    return '「$label」タグの色を調整';
+  }
+
+  @override
   String get appearanceSaveFailed => '外観設定を保存できませんでした';
 
   @override
@@ -1833,6 +1841,14 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get motionPreviewStill => '静止プレビュー：コレクションと詳細を並べて表示';
+
+  @override
+  String get actressLabelBorders => '女優カードのタグ色ライン';
+
+  @override
+  String actressLabelColorPickerTitle(String label) {
+    return '「$label」タグの色を調整';
+  }
 
   @override
   String get appearanceSaveFailed => '外観設定を保存できませんでした';

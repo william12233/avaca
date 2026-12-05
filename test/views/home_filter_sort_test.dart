@@ -1,17 +1,26 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:avaca/components/actress_card.dart';
+import 'package:avaca/controllers/settings_controller.dart';
+import 'package:avaca/core/app_appearance.dart';
 import 'package:avaca/core/config.dart';
 import 'package:avaca/core/database.dart';
 import 'package:avaca/l10n/app_localizations.dart';
+import 'package:avaca/models/actress_label.dart';
 import 'package:avaca/views/home_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _RecordingHomeDatabase extends AppDatabase {
   final List<({String filter, String sort})> queries = [];
   Future<Map<String, Object?>?> Function()? randomWork;
   int randomWorkQueries = 0;
+  List<Map<String, Object?>> cards = const [
+    {'id': 1, 'name': '測試女優', 'img_path': null},
+  ];
 
   @override
   Future<List<Map<String, Object?>>> getAllActresses({
@@ -21,9 +30,7 @@ class _RecordingHomeDatabase extends AppDatabase {
   }) async {
     queries.add((filter: filterType, sort: sortBy));
     if (searchKeyword.isNotEmpty) return [];
-    return const [
-      {'id': 1, 'name': '測試女優', 'img_path': null},
-    ];
+    return cards;
   }
 
   @override
@@ -34,6 +41,105 @@ class _RecordingHomeDatabase extends AppDatabase {
 }
 
 void main() {
+  for (final theme in AppVisualTheme.values) {
+    testWidgets('draws card label colors in stored order in $theme', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 520);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      SharedPreferences.setMockInitialValues({});
+      final database = _RecordingHomeDatabase()
+        ..cards = const [
+          {
+            'id': 1,
+            'name': '多標籤',
+            'main_type': 'fc2, 無修正, 欧美, Censored, 国内, FC2, legacy',
+          },
+          {'id': 2, 'name': '單標籤', 'main_type': '国产'},
+          {'id': 3, 'name': '無標籤', 'main_type': ''},
+        ];
+      final settings = SettingsController(db: database);
+      addTearDown(settings.dispose);
+      await settings.loadFromPrefs();
+      await tester.pumpWidget(
+        _homeApp(database, settings: settings, visualTheme: theme),
+      );
+      await tester.pumpAndSettle();
+
+      List<Color> colors(String name) => tester
+          .widget<ActressCard>(
+            find.ancestor(
+              of: find.text(name),
+              matching: find.byType(ActressCard),
+            ),
+          )
+          .labelColors;
+      expect(colors('多標籤'), [
+        ActressLabel.fc2.defaultColor,
+        ActressLabel.uncensored.defaultColor,
+        ActressLabel.western.defaultColor,
+        ActressLabel.censored.defaultColor,
+        ActressLabel.domestic.defaultColor,
+      ]);
+      expect(colors('單標籤'), [ActressLabel.domestic.defaultColor]);
+      expect(colors('無標籤'), isEmpty);
+      final painters = find.descendant(
+        of: find.ancestor(
+          of: find.text('多標籤'),
+          matching: find.byType(ActressCard),
+        ),
+        matching: find.byWidgetPredicate(
+          (widget) => widget is CustomPaint && widget.foregroundPainter != null,
+        ),
+      );
+      final border = tester.widget<CustomPaint>(painters.first);
+      final size = tester.getSize(painters.first);
+      expect(size.width, lessThan(100));
+      expect(
+        (Canvas canvas) => border.foregroundPainter!.paint(canvas, size),
+        paints
+          ..rect(color: ActressLabel.fc2.defaultColor)
+          ..rect(color: ActressLabel.uncensored.defaultColor)
+          ..rect(color: ActressLabel.western.defaultColor)
+          ..rect(color: ActressLabel.censored.defaultColor)
+          ..rect(color: ActressLabel.domestic.defaultColor),
+      );
+
+      await tester.tap(find.text('多標籤'));
+      await tester.pumpAndSettle();
+      expect(find.text('Card 1'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      final galleryQueries = database.queries.length;
+      const customColor = Color(0xFF123456);
+      expect(await settings.actressLabelBordersChanged(false), isTrue);
+      await tester.pumpAndSettle();
+      expect(colors('多標籤'), isEmpty);
+      expect(
+        await settings.actressLabelColorChanged(ActressLabel.fc2, customColor),
+        isTrue,
+      );
+      expect(await settings.actressLabelBordersChanged(true), isTrue);
+      await tester.pumpAndSettle();
+      expect(colors('多標籤').first, customColor);
+      expect(database.queries.length, galleryQueries);
+      await settings.actressLabelBordersChanged(false);
+
+      final restored = SettingsController(db: database);
+      addTearDown(restored.dispose);
+      await restored.loadFromPrefs();
+      expect(restored.actressLabelBorders, isFalse);
+      expect(restored.actressLabelColor(ActressLabel.fc2), customColor);
+      expect(
+        restored.actressLabelColor(ActressLabel.western),
+        ActressLabel.western.defaultColor,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
   testWidgets('filter and sort choices apply immediately and stay open', (
     tester,
   ) async {
@@ -149,18 +255,26 @@ void main() {
 
     final database = _RecordingHomeDatabase();
     final thumbnail = FileImage(File('assets/icon.png').absolute);
+    final directory = Directory.systemTemp.createTempSync('avaca-random-work-');
+    addTearDown(() => directory.deleteSync(recursive: true));
+    final detail = FileImage(
+      File('${directory.path}/detail.png')
+        ..writeAsBytesSync(img.encodePng(img.Image(width: 4, height: 3))),
+    );
     final longTitle = List.filled(30, '作品長標題').join(' ');
     database.randomWork = () async => {
       'code': 'TEST-001',
       'title': longTitle,
       'card_image_path': thumbnail.file.path,
+      'detail_image_path': detail.file.path,
     };
     await tester.pumpWidget(_homeApp(database));
     await tester.pumpAndSettle();
     final appTitle = find.text('AVACA');
-    await tester.runAsync(
-      () => precacheImage(thumbnail, tester.element(appTitle)),
-    );
+    await tester.runAsync(() async {
+      await precacheImage(thumbnail, tester.element(appTitle));
+      await precacheImage(detail, tester.element(appTitle));
+    });
 
     await tester.tap(find.byIcon(Icons.tune));
     await tester.pumpAndSettle();
@@ -178,12 +292,40 @@ void main() {
 
     await tester.tap(appTitle);
     await tester.pumpAndSettle();
-    final dialog = find.byType(AlertDialog);
-    expect(find.text('隨機作品'), findsOneWidget);
+    final dialog = find.byKey(const ValueKey('random-work-dialog'));
+    expect(find.text('隨機作品'), findsNothing);
+    final semantics = tester.ensureSemantics();
+    try {
+      await tester.pump();
+      expect(find.bySemanticsLabel('隨機作品'), findsAtLeastNWidgets(1));
+    } finally {
+      semantics.dispose();
+    }
     expect(find.text('TEST-001'), findsOneWidget);
     expect(find.text(longTitle), findsOneWidget);
-    final image = find.descendant(of: dialog, matching: find.byType(Image));
-    expect(tester.widget<Image>(image).image, thumbnail);
+    final backdrop = find.byKey(const ValueKey('random-work-background'));
+    final foreground = find.byKey(const ValueKey('random-work-detail'));
+    Image imageFor(Finder layer) => tester.widget<Image>(
+      find.descendant(of: layer, matching: find.byType(Image)),
+    );
+    expect(imageFor(backdrop).image, thumbnail);
+    expect(imageFor(backdrop).fit, BoxFit.cover);
+    expect(imageFor(foreground).image, detail);
+    expect(imageFor(foreground).fit, BoxFit.contain);
+    expect(
+      tester.getRect(backdrop),
+      tester.getRect(
+        find.ancestor(of: backdrop, matching: find.byType(Stack)).first,
+      ),
+    );
+    expect(
+      tester
+          .widget<Opacity>(
+            find.ancestor(of: backdrop, matching: find.byType(Opacity)).first,
+          )
+          .opacity,
+      0.18,
+    );
     final scrollable = find.descendant(
       of: dialog,
       matching: find.byType(Scrollable),
@@ -200,15 +342,27 @@ void main() {
 
     database.randomWork = () async => {
       'code': 'TEST-002',
+      'title': '只有封面的作品',
+      'card_image_path': thumbnail.file.path,
+      'detail_image_path': '/missing-test-detail.png',
+    };
+    await tester.tap(appTitle);
+    await tester.pumpAndSettle();
+    expect(imageFor(foreground).image, thumbnail);
+    await tester.tap(find.text('關閉'));
+    await tester.pumpAndSettle();
+
+    database.randomWork = () async => {
+      'code': 'TEST-003',
       'title': '沒有縮圖的作品',
       'card_image_path': '/missing-test-thumbnail.png',
     };
     await tester.tap(appTitle);
     await tester.pumpAndSettle();
-    expect(find.text('TEST-002'), findsOneWidget);
+    expect(find.text('TEST-003'), findsOneWidget);
     expect(find.text('沒有縮圖的作品'), findsOneWidget);
     expect(find.byIcon(Icons.movie_outlined), findsOneWidget);
-    expect(database.randomWorkQueries, 2);
+    expect(database.randomWorkQueries, 3);
     expect(tester.takeException(), isNull);
 
     await tester.tapAt(const Offset(5, 5));
@@ -228,7 +382,7 @@ void main() {
     expect(find.text('尚無作品'), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byKey(const ValueKey('random-work-dialog')), findsNothing);
 
     final pendingWork = Completer<Map<String, Object?>?>();
     database.randomWork = () => pendingWork.future;
@@ -243,12 +397,20 @@ void main() {
   });
 }
 
-Widget _homeApp(AppDatabase database) {
+Widget _homeApp(
+  AppDatabase database, {
+  SettingsController? settings,
+  AppVisualTheme visualTheme = AppVisualTheme.standard,
+}) {
   return MaterialApp(
-    theme: AppTheme.fromPalette(AppPalettes.light),
+    theme: AppTheme.fromPalette(AppPalettes.light, visualTheme: visualTheme),
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
     locale: const Locale('zh', 'TW'),
-    home: HomeView(db: database),
+    routes: {
+      '/detail/1': (_) =>
+          Scaffold(appBar: AppBar(), body: const Text('Card 1')),
+    },
+    home: HomeView(db: database, settingsController: settings),
   );
 }

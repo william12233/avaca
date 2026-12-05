@@ -553,6 +553,18 @@ abstract class AppLocalizations {
   /// **'靜態示意：收藏列表和詳情的切換前後'**
   String get motionPreviewStill;
 
+  /// No description provided for @actressLabelBorders.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'女優卡標籤色線'**
+  String get actressLabelBorders;
+
+  /// No description provided for @actressLabelColorPickerTitle.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'調整{label}標籤色'**
+  String actressLabelColorPickerTitle(String label);
+
   /// No description provided for @appearanceSaveFailed.
   ///
   /// In zh_TW, this message translates to:

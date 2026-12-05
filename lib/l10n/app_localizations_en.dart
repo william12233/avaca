@@ -244,6 +244,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'Still preview: collection and details side by side';
 
   @override
+  String get actressLabelBorders => 'Actress card label colors';
+
+  @override
+  String actressLabelColorPickerTitle(String label) {
+    return 'Adjust $label label color';
+  }
+
+  @override
   String get appearanceSaveFailed => 'Could not save appearance settings';
 
   @override

@@ -1,4 +1,7 @@
 import 'dart:io';
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:avaca/l10n/app_localizations.dart';
 import 'app_glass_components.dart';
@@ -11,6 +14,7 @@ class ActressCard extends StatelessWidget {
     this.imgPath,
     this.rank,
     this.ratingLabel,
+    this.labelColors = const [],
     this.onTap,
   });
 
@@ -25,6 +29,7 @@ class ActressCard extends StatelessWidget {
 
   /// Score for the selected ranking criterion.
   final String? ratingLabel;
+  final List<Color> labelColors;
 
   /// 點擊卡片時執行的回呼。
   final VoidCallback? onTap;
@@ -41,34 +46,40 @@ class ActressCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
-    return Align(
-      alignment: Alignment.topCenter,
-      child: AppCard(
-        margin: EdgeInsets.zero,
-        clipBehavior: Clip.antiAlias,
-        color: colorScheme.surfaceContainerHighest,
-        elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(_cardBorderRadius),
-          side: BorderSide(width: 1, color: colorScheme.outline),
-        ),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(_cardBorderRadius),
-          child: Padding(
-            padding: const EdgeInsets.all(_cardPadding),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _buildImageBox(context),
-                const SizedBox(height: _spacingBetweenImageAndName),
-                _buildNameText(context),
-              ],
-            ),
+    final card = AppCard(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      color: colorScheme.surfaceContainerHighest,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(_cardBorderRadius),
+        side: BorderSide(width: 1, color: colorScheme.outline),
+      ),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(_cardBorderRadius),
+        child: Padding(
+          padding: const EdgeInsets.all(_cardPadding),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildImageBox(context),
+              const SizedBox(height: _spacingBetweenImageAndName),
+              _buildNameText(context),
+            ],
           ),
         ),
       ),
+    );
+    return Align(
+      alignment: Alignment.topCenter,
+      child: labelColors.isEmpty
+          ? card
+          : CustomPaint(
+              foregroundPainter: _LabelBorderPainter(labelColors),
+              child: card,
+            ),
     );
   }
 
@@ -188,4 +199,35 @@ class ActressCard extends StatelessWidget {
       ),
     );
   }
+}
+
+class _LabelBorderPainter extends CustomPainter {
+  const _LabelBorderPainter(this.colors);
+
+  final List<Color> colors;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const start = ActressCard._cardBorderRadius;
+    final available = size.width - 2 * start;
+    if (available <= 0) return;
+
+    final gap = math.min(2.0, available / (2 * colors.length));
+    final length = math.min(
+      14.0,
+      (available - gap * (colors.length - 1)) / colors.length,
+    );
+    final paint = Paint();
+    for (final (index, color) in colors.indexed) {
+      paint.color = color;
+      canvas.drawRect(
+        Rect.fromLTWH(start + index * (length + gap), 0, length, 2),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_LabelBorderPainter oldDelegate) =>
+      !listEquals(colors, oldDelegate.colors);
 }

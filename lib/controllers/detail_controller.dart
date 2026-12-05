@@ -8,6 +8,7 @@ import 'package:avaca/l10n/app_localizations.dart';
 import '../components/app_snackbar.dart';
 import '../components/image_cropper.dart';
 import '../core/database.dart';
+import '../models/actress_label.dart';
 
 final class DetailActressData {
   DetailActressData({
@@ -258,13 +259,8 @@ class DetailController extends ChangeNotifier {
   }
 
   List<String> getAttrOptions(BuildContext context) {
-    return [
-      AppLocalizations.of(context).attrCensored,
-      AppLocalizations.of(context).attrUncensored,
-      AppLocalizations.of(context).attrWestern,
-      AppLocalizations.of(context).attrFc2,
-      AppLocalizations.of(context).attrDomestic,
-    ];
+    final l10n = AppLocalizations.of(context);
+    return [for (final label in ActressLabel.values) label.localizedName(l10n)];
   }
 
   // 刪除資料與相關圖片，成功後回到首頁。

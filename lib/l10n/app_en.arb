@@ -92,6 +92,8 @@
   "motionEffectsSystemReduced": "Your system is set to reduce motion",
   "motionPreviewPlaying": "Motion preview: smooth transition from collection to details",
   "motionPreviewStill": "Still preview: collection and details side by side",
+  "actressLabelBorders": "Actress card label colors",
+  "actressLabelColorPickerTitle": "Adjust {label} label color",
   "appearanceSaveFailed": "Could not save appearance settings",
   "pureBlackAmoled": "Pure Black AMOLED",
   "pureBlackOnlyDark": "Only works in dark mode",

@@ -92,6 +92,8 @@
   "motionEffectsSystemReduced": "システムで視差効果を減らす設定が有効です",
   "motionPreviewPlaying": "動きのプレビュー：コレクションから詳細へ滑らかに切り替わる",
   "motionPreviewStill": "静止プレビュー：コレクションと詳細を並べて表示",
+  "actressLabelBorders": "女優カードのタグ色ライン",
+  "actressLabelColorPickerTitle": "「{label}」タグの色を調整",
   "appearanceSaveFailed": "外観設定を保存できませんでした",
   "pureBlackAmoled": "ピュアブラック AMOLED",
   "pureBlackOnlyDark": "ダークモードでのみ有効",

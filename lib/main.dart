@@ -371,7 +371,9 @@ class _AvacaAppState extends ConsumerState<_AvacaAppContent> {
     final name = settings.name ?? '/';
 
     if (name == '/') {
-      return _page(HomeView(db: widget.db));
+      return _page(
+        HomeView(db: widget.db, settingsController: _settingsController),
+      );
     }
 
     if (name == '/add') {
@@ -456,7 +458,9 @@ class _AvacaAppState extends ConsumerState<_AvacaAppContent> {
       return _page(DataHealthView(db: widget.db));
     }
 
-    return _page(HomeView(db: widget.db));
+    return _page(
+      HomeView(db: widget.db, settingsController: _settingsController),
+    );
   }
 
   MaterialPageRoute<void> _page(Widget child) {

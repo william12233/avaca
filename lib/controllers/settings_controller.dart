@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/app_appearance.dart';
 import '../core/database.dart';
+import '../models/actress_label.dart';
 
 enum WorksPageSize { small, large }
 
@@ -18,6 +19,7 @@ class SettingsController extends ChangeNotifier {
   static const String _worksPageSizeKey = 'works_page_size';
   static const String _visualThemeKey = 'visual_theme';
   static const String _motionEnabledKey = 'motion_enabled';
+  static const String _actressLabelBordersKey = 'actress_card_label_borders';
 
   ThemeMode themeMode = ThemeMode.system;
   bool isPureBlack = false;
@@ -25,6 +27,8 @@ class SettingsController extends ChangeNotifier {
   AppAppearance _appearance = defaultAppearance;
   bool _disposed = false;
   bool _preferencesLoaded = false;
+  bool _actressLabelBorders = true;
+  final _actressLabelColors = <ActressLabel, Color>{};
 
   String _themeModeString = 'system';
   String _localeString = 'system';
@@ -40,6 +44,13 @@ class SettingsController extends ChangeNotifier {
 
   AppAppearance get appearance => _appearance;
   bool get preferencesLoaded => _preferencesLoaded;
+  bool get actressLabelBorders => _actressLabelBorders;
+
+  Color actressLabelColor(ActressLabel label) =>
+      _actressLabelColors[label] ?? label.defaultColor;
+
+  static String _actressLabelColorKey(ActressLabel label) =>
+      'actress_card_label_color_${label.name}';
 
   static AppAppearance _appearanceFromPrefs(SharedPreferences prefs) => (
     visualTheme: prefs.get(_visualThemeKey) == AppVisualTheme.frostedGlass.name
@@ -79,6 +90,14 @@ class SettingsController extends ChangeNotifier {
     _localeString = locale;
     _worksPageSize = _worksPageSizeFromString(worksPageSize);
     _appearance = _appearanceFromPrefs(prefs);
+    _actressLabelBorders = prefs.get(_actressLabelBordersKey) != false;
+    _actressLabelColors
+      ..clear()
+      ..addEntries([
+        for (final label in ActressLabel.values)
+          if (prefs.get(_actressLabelColorKey(label)) case final int argb)
+            MapEntry(label, Color(argb)),
+      ]);
     _preferencesLoaded = true;
 
     _notifyIfActive();
@@ -106,6 +125,26 @@ class SettingsController extends ChangeNotifier {
       visualTheme: _appearance.visualTheme,
       motionEnabled: enabled,
     );
+    _notifyIfActive();
+    return true;
+  }
+
+  Future<bool> actressLabelBordersChanged(bool enabled) async {
+    final saved = await _writeAppearance(
+      (prefs) => prefs.setBool(_actressLabelBordersKey, enabled),
+    );
+    if (!saved) return false;
+    _actressLabelBorders = enabled;
+    _notifyIfActive();
+    return true;
+  }
+
+  Future<bool> actressLabelColorChanged(ActressLabel label, Color color) async {
+    final saved = await _writeAppearance(
+      (prefs) => prefs.setInt(_actressLabelColorKey(label), color.toARGB32()),
+    );
+    if (!saved) return false;
+    _actressLabelColors[label] = color;
     _notifyIfActive();
     return true;
   }
@@ -203,12 +242,14 @@ class SettingsController extends ChangeNotifier {
   }
 
   // 將目前的自訂主題色寫入資料庫。
-  Future<void> saveCustomTheme() async {
+  Future<void> saveCustomTheme({Map<String, Color>? colors}) async {
+    final updated = colors ?? customColors;
     final encoded = jsonEncode(
-      customColors.map((key, value) => MapEntry(key, value.toARGB32())),
+      updated.map((key, value) => MapEntry(key, value.toARGB32())),
     );
 
     await db.setSetting(_customThemeKey, encoded);
+    customColors = updated;
 
     _notifyIfActive();
   }

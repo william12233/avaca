@@ -5,19 +5,22 @@ import '../components/adaptive_page_layout.dart';
 import '../components/actress_card.dart';
 import '../components/app_glass_components.dart';
 import '../components/app_scaffold.dart';
-import '../components/local_work_image.dart';
+import '../components/random_work_dialog.dart';
 import '../controllers/home_controller.dart';
+import '../controllers/settings_controller.dart';
 import '../core/app_motion.dart';
 import '../core/database.dart';
 import '../core/layout.dart';
+import '../models/actress_label.dart';
 
 /// 首頁畫面。
 ///
 /// 負責顯示收藏資料、搜尋列、篩選排序選單，以及導向新增、設定與詳細頁。
 class HomeView extends StatefulWidget {
-  const HomeView({super.key, required this.db});
+  const HomeView({super.key, required this.db, this.settingsController});
 
   final AppDatabase db;
+  final SettingsController? settingsController;
 
   @override
   State<HomeView> createState() => _HomeViewState();
@@ -76,67 +79,11 @@ class _HomeViewState extends State<HomeView> {
 
   Future<void> _openRandomWork() async {
     _dismissKeyboard();
-    late final workFuture = widget.db.getRandomWork();
+    final workFuture = widget.db.getRandomWork();
     await showDialog<void>(
       context: context,
       animationStyle: AppMotion.instantIfReduced(context),
-      builder: (dialogContext) {
-        final l10n = AppLocalizations.of(dialogContext);
-        return appAlertDialog(
-          dialogContext,
-          title: Text(l10n.randomWork),
-          scrollable: true,
-          content: SizedBox(
-            width: 320,
-            child: FutureBuilder<Map<String, Object?>?>(
-              future: workFuture,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                if (snapshot.hasError) {
-                  return Text(l10n.loadFailed(snapshot.error.toString()));
-                }
-                final work = snapshot.data;
-                if (work == null) {
-                  return Text(l10n.noWorks);
-                }
-                return Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
-                      child: AspectRatio(
-                        aspectRatio: 1.48,
-                        child: LocalWorkImage(
-                          path: work['card_image_path']?.toString() ?? '',
-                          fit: BoxFit.contain,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      work['code'] as String,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(work['title'] as String),
-                    if (PerverzijaCredit.isWork(work['code']))
-                      const PerverzijaCredit(),
-                  ],
-                );
-              },
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: Text(l10n.close),
-            ),
-          ],
-        );
-      },
+      builder: (_) => RandomWorkDialog(work: workFuture),
     );
   }
 
@@ -298,7 +245,13 @@ class _HomeViewState extends State<HomeView> {
           return Center(child: Text(AppLocalizations.of(context).noData));
         }
 
-        return _buildGallery(data);
+        final settings = widget.settingsController;
+        return settings == null
+            ? _buildGallery(data)
+            : ListenableBuilder(
+                listenable: settings,
+                builder: (context, _) => _buildGallery(data),
+              );
       },
     );
   }
@@ -360,6 +313,7 @@ class _HomeViewState extends State<HomeView> {
   }
 
   Widget _buildGallery(List<Map<String, Object?>> actressData) {
+    final settings = widget.settingsController;
     final gallery = LayoutBuilder(
       builder: (context, constraints) {
         const double targetCardWidth = 120;
@@ -403,6 +357,15 @@ class _HomeViewState extends State<HomeView> {
               imgPath: item['img_path']?.toString(),
               rank: ratingSort ? index + 1 : null,
               ratingLabel: _ratingLabelFor(item),
+              labelColors: settings?.actressLabelBorders == false
+                  ? const []
+                  : [
+                      for (final label in ActressLabel.fromCard(
+                        item['main_type']?.toString() ?? '',
+                      ))
+                        settings?.actressLabelColor(label) ??
+                            label.defaultColor,
+                    ],
               onTap: () => goDetail(actressId),
             );
           },

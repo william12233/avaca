@@ -92,6 +92,8 @@
   "motionEffectsSystemReduced": "系统已开启减少动态效果",
   "motionPreviewPlaying": "动效示意：收藏列表平滑切换至详情",
   "motionPreviewStill": "静态示意：收藏列表和详情的切换前后",
+  "actressLabelBorders": "女优卡标签色线",
+  "actressLabelColorPickerTitle": "调整{label}标签色",
   "appearanceSaveFailed": "无法保存外观设置",
   "pureBlackAmoled": "纯黑 AMOLED",
   "pureBlackOnlyDark": "仅深色模式有效",

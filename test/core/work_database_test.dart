@@ -36,6 +36,12 @@ void main() {
 
     tearDown(() => fixture.dispose());
 
+    test('includes saved labels in the same gallery query', () async {
+      await database.addActress(name: '標籤測試', mainType: 'FC2,有碼');
+      final cards = await database.getAllActresses(searchKeyword: '標籤測試');
+      expect(cards.single['main_type'], 'FC2,有碼');
+    });
+
     test('draws a work directly from the entire local catalog', () async {
       expect(await database.getRandomWork(), isNull);
 
@@ -44,6 +50,7 @@ void main() {
           code: 'TEST-001',
           title: '測試作品',
           cardImagePath: 'images/test-001-card.jpg',
+          detailImagePath: 'images/test-001-detail.jpg',
         ),
       );
 
@@ -52,6 +59,7 @@ void main() {
         'code': 'TEST-001',
         'title': '測試作品',
         'card_image_path': 'images/test-001-card.jpg',
+        'detail_image_path': 'images/test-001-detail.jpg',
       });
     });
 

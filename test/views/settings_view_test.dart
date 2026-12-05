@@ -1097,6 +1097,59 @@ void main() {
   });
 
   testWidgets(
+    'card label colors use the shared picker and persist only on Apply',
+    (tester) async {
+      await _pumpSettings(tester);
+      await tester.tap(find.text('Theme & Appearance'));
+      await tester.pumpAndSettle();
+      final toggle = find.byKey(const ValueKey('actress-label-borders-switch'));
+      expect(tester.widget<SwitchListTile>(toggle).value, isTrue);
+      final western = find.text('Western');
+      await tester.ensureVisible(western);
+      await tester.tap(western);
+      await tester.pumpAndSettle();
+      expect(find.text('Adjust Western label color'), findsOneWidget);
+      _expectDialogOutline(tester, const Color(0xFF97A9BE));
+
+      const replacement = Color(0xFF123456);
+      tester
+          .widget<ColorPicker>(find.byType(ColorPicker))
+          .onColorChanged(replacement);
+      await tester.pump();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getInt('actress_card_label_color_western'), isNull);
+
+      await tester.tap(western);
+      await tester.pumpAndSettle();
+      tester
+          .widget<ColorPicker>(find.byType(ColorPicker))
+          .onColorChanged(replacement);
+      await tester.pump();
+      await tester.tap(find.text('Apply'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ColorPicker), findsNothing);
+      expect(
+        prefs.getInt('actress_card_label_color_western'),
+        replacement.toARGB32(),
+      );
+
+      await tester.ensureVisible(toggle);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(western, findsNothing);
+      expect(prefs.getBool('actress_card_label_borders'), isFalse);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(western);
+      await tester.tap(western);
+      await tester.pumpAndSettle();
+      _expectDialogOutline(tester, replacement);
+    },
+  );
+
+  testWidgets(
     'category press uses a transparent tile overlay and local feedback dot',
     (tester) async {
       await _pumpSettings(tester);

@@ -238,6 +238,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get motionPreviewStill => '靜態示意：收藏列表和詳情的切換前後';
 
   @override
+  String get actressLabelBorders => '女優卡標籤色線';
+
+  @override
+  String actressLabelColorPickerTitle(String label) {
+    return '調整$label標籤色';
+  }
+
+  @override
   String get appearanceSaveFailed => '無法儲存外觀設定';
 
   @override
@@ -1820,6 +1828,14 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get motionPreviewStill => '静态示意：收藏列表和详情的切换前后';
 
   @override
+  String get actressLabelBorders => '女优卡标签色线';
+
+  @override
+  String actressLabelColorPickerTitle(String label) {
+    return '调整$label标签色';
+  }
+
+  @override
   String get appearanceSaveFailed => '无法保存外观设置';
 
   @override
@@ -3400,6 +3416,14 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get motionPreviewStill => '靜態示意：收藏列表和詳情的切換前後';
+
+  @override
+  String get actressLabelBorders => '女優卡標籤色線';
+
+  @override
+  String actressLabelColorPickerTitle(String label) {
+    return '調整$label標籤色';
+  }
 
   @override
   String get appearanceSaveFailed => '無法儲存外觀設定';
