@@ -141,7 +141,7 @@ void main() {
             source: ScrapeSourceId.avbase,
             code: 'CHECK-001',
             title: '作品',
-            genres: ['共演'],
+            genres: ['単体作品', '3P・4P'],
           ),
           'CHECK-002': const ScrapeWorkDetails(
             source: ScrapeSourceId.avbase,
@@ -161,7 +161,7 @@ void main() {
         actressId: actressId,
         actressName: '出演者',
         optionsSnapshot: const WorkScrapeOptions(
-          selectedCategories: [ScrapeWorkCategory.multi],
+          selectedCategories: [ScrapeWorkCategory.single],
         ).encode(),
         sourceSettingsSnapshot: '{}',
         rulesVersionSnapshot: 'builtin',

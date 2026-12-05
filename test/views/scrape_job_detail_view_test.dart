@@ -105,10 +105,22 @@ void main() {
         find.byKey(const Key('scrape-job-items-viewport')),
       );
       expect(viewport.height, lessThanOrEqualTo(480));
-      await tester.tap(
-        find.byKey(const ValueKey('scrape-job-item-filter-review')),
+      final filterChips = find.descendant(
+        of: find.byKey(const Key('scrape-job-item-filters')),
+        matching: find.byType(ChoiceChip),
       );
+      expect(
+        tester
+            .widgetList<ChoiceChip>(filterChips)
+            .map((chip) => chip.showCheckmark),
+        everyElement(false),
+      );
+      final reviewFilter = find.byKey(
+        const ValueKey('scrape-job-item-filter-review'),
+      );
+      await tester.tap(reviewFilter);
       await tester.pump();
+      expect(tester.widget<ChoiceChip>(reviewFilter).selected, isTrue);
       expect(find.text('REVIEW-030'), findsOneWidget);
       expect(find.textContaining('疑似重用舊作內容'), findsOneWidget);
       expect(find.textContaining('已檢查來源：JavBus'), findsOneWidget);

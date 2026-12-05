@@ -30,7 +30,7 @@ void main() {
           code: 'TEST-001',
           title: 'A title that does not define a category',
           genres: ['寫真'],
-          provenanceFacts: ScrapeWorkProvenanceFacts(tags: ['3P']),
+          provenanceFacts: ScrapeWorkProvenanceFacts(tags: ['共演']),
         ),
       ],
     );
@@ -40,6 +40,44 @@ void main() {
       containsAll([ScrapeWorkCategory.photo, ScrapeWorkCategory.multi]),
     );
   });
+
+  test(
+    'scene size neither overrides a single label nor establishes a multi work',
+    () {
+      for (final tag in ['3P', '4P', '3P・4P', '3P/4P']) {
+        final scene = ScrapeCatalogWorkEvidence(
+          source: ScrapeSourceId.avbase,
+          tags: [tag],
+        );
+        final single = ScrapeCategoryClassifier.classify(
+          catalogEvidence: [
+            scene,
+            const ScrapeCatalogWorkEvidence(
+              source: ScrapeSourceId.avbase,
+              tags: ['単体作品'],
+            ),
+          ],
+        );
+        expect(single.categories, {ScrapeWorkCategory.single}, reason: tag);
+        expect(
+          single.stateFor([ScrapeWorkCategory.single]),
+          ScrapeCategoryEvidenceState.matched,
+        );
+        expect(
+          single.stateFor([ScrapeWorkCategory.multi]),
+          ScrapeCategoryEvidenceState.knownOther,
+        );
+
+        final sceneOnly = ScrapeCategoryClassifier.classify(
+          catalogEvidence: [scene],
+        );
+        expect(
+          sceneOnly.stateFor([ScrapeWorkCategory.multi]),
+          ScrapeCategoryEvidenceState.unknown,
+        );
+      }
+    },
+  );
 
   test('selected categories use OR matching', () {
     final classification = ScrapeCategoryClassifier.classify(
@@ -64,6 +102,24 @@ void main() {
     expect(decision.finalAction, ScrapeFinalAction.keep);
     expect(decision.reason, 'category_match');
     expect(decision.reviewRequired, isFalse);
+  });
+
+  test('opposing work-level cast labels still require review', () {
+    final classification = ScrapeCategoryClassifier.classify(
+      catalogEvidence: const [
+        ScrapeCatalogWorkEvidence(
+          source: ScrapeSourceId.avbase,
+          tags: ['単体作品'],
+        ),
+        ScrapeCatalogWorkEvidence(source: ScrapeSourceId.avwiki, tags: ['共演']),
+      ],
+    );
+    final decision = ScrapeCategoryClassifier.decide(
+      selectedCategories: [ScrapeWorkCategory.single, ScrapeWorkCategory.multi],
+      classification: classification,
+    );
+    expect(decision.reviewRequired, isTrue);
+    expect(decision.reason, 'category_evidence_conflict');
   });
 
   test('known non-selected categories are excluded', () {
@@ -109,7 +165,7 @@ void main() {
       expect(classification.categories, isEmpty);
       expect(decision.finalAction, ScrapeFinalAction.keepReview);
       expect(decision.reason, 'category_unresolved');
-      expect(decision.toMetadata()['categoryPolicyVersion'], 'category-v2');
+      expect(decision.toMetadata()['categoryPolicyVersion'], 'category-v3');
     },
   );
 
@@ -137,14 +193,17 @@ void main() {
               source: ScrapeSourceId.avwiki,
               code: 'CAST-001',
               title: '作品',
-              genres: ['共演'],
+              genres: ['共演', '単体作品', '3P・4P'],
               performers: roster,
             ),
           ],
         );
         expect(classification.categories, {ScrapeWorkCategory.retrospective});
         final decision = ScrapeCategoryClassifier.decide(
-          selectedCategories: [ScrapeWorkCategory.multi],
+          selectedCategories: [
+            ScrapeWorkCategory.single,
+            ScrapeWorkCategory.multi,
+          ],
           classification: classification,
         );
         expect(decision.finalAction, ScrapeFinalAction.exclude);

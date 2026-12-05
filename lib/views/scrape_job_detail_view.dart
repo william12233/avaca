@@ -294,6 +294,7 @@ class _ScrapeJobDetailViewState extends State<ScrapeJobDetailView> {
               key: ValueKey('scrape-job-item-filter-${entry.key.name}'),
               label: Text(entry.value),
               selected: _itemFilter == entry.key,
+              showCheckmark: false,
               onSelected: (_) => setState(() => _itemFilter = entry.key),
             ),
             const SizedBox(width: 8),

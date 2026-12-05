@@ -85,7 +85,7 @@ final class ScrapeCategoryDecision {
 final class ScrapeCategoryClassifier {
   const ScrapeCategoryClassifier._();
 
-  static const version = 'category-v2';
+  static const version = 'category-v3';
 
   static const _castCategories = {
     ScrapeWorkCategory.single,
@@ -112,11 +112,8 @@ final class ScrapeCategoryClassifier {
 
   static const _aliases = <ScrapeWorkCategory, List<String>>{
     ScrapeWorkCategory.single: ['単体作品', '單體作品', '単体', '單體', 'solo', 'single'],
+    // Scene-size tags such as 3P・4P do not describe the work's credited cast.
     ScrapeWorkCategory.multi: [
-      '3p',
-      '4p',
-      '3p・4p',
-      '3p/4p',
       '複数',
       '複数人',
       '多人数',
