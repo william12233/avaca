@@ -1109,7 +1109,7 @@ void main() {
       await tester.tap(western);
       await tester.pumpAndSettle();
       expect(find.text('Adjust Western label color'), findsOneWidget);
-      _expectDialogOutline(tester, const Color(0xFF97A9BE));
+      _expectDialogOutline(tester, const Color(0xFF5FAEFF));
 
       const replacement = Color(0xFF123456);
       tester

@@ -2,11 +2,11 @@ import 'package:avaca/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 
 enum ActressLabel {
-  censored(Color(0xFFB8A1B5), ['有碼', '有码', 'モザイクあり', 'censored']),
-  uncensored(Color(0xFF96ADA1), ['無碼', '无码', '無修正', 'uncensored']),
-  western(Color(0xFF97A9BE), ['歐美', '欧美', '洋物', 'western']),
-  fc2(Color(0xFFC1AD92), ['fc2']),
-  domestic(Color(0xFFC4A09C), ['國產', '国产', '国内', 'domestic']);
+  censored(Color(0xFFD069EA), ['有碼', '有码', 'モザイクあり', 'censored']),
+  uncensored(Color(0xFF52D88A), ['無碼', '无码', '無修正', 'uncensored']),
+  western(Color(0xFF5FAEFF), ['歐美', '欧美', '洋物', 'western']),
+  fc2(Color(0xFFFFC44F), ['fc2']),
+  domestic(Color(0xFFFF788B), ['國產', '国产', '国内', 'domestic']);
 
   const ActressLabel(this.defaultColor, this._aliases);
 
@@ -26,9 +26,12 @@ enum ActressLabel {
     domestic => l10n.attrDomestic,
   };
 
-  static Set<ActressLabel> fromCard(String value) => {
-    for (final token in value.split(','))
-      if (_byAlias[token.trim().toLowerCase()] case final ActressLabel label)
-        label,
-  };
+  static Iterable<ActressLabel> fromCard(String value) {
+    final selected = {
+      for (final token in value.split(','))
+        if (_byAlias[token.trim().toLowerCase()] case final ActressLabel label)
+          label,
+    };
+    return values.where(selected.contains);
+  }
 }

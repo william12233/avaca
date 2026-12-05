@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:avaca/components/actress_card.dart';
 import 'package:avaca/controllers/settings_controller.dart';
@@ -42,7 +43,7 @@ class _RecordingHomeDatabase extends AppDatabase {
 
 void main() {
   for (final theme in AppVisualTheme.values) {
-    testWidgets('draws card label colors in stored order in $theme', (
+    testWidgets('draws connected segments in edit order in $theme', (
       tester,
     ) async {
       tester.view.devicePixelRatio = 1;
@@ -76,13 +77,10 @@ void main() {
             ),
           )
           .labelColors;
-      expect(colors('多標籤'), [
-        ActressLabel.fc2.defaultColor,
-        ActressLabel.uncensored.defaultColor,
-        ActressLabel.western.defaultColor,
-        ActressLabel.censored.defaultColor,
-        ActressLabel.domestic.defaultColor,
-      ]);
+      final editOrder = ActressLabel.values
+          .map((label) => label.defaultColor)
+          .toList();
+      expect(colors('多標籤'), editOrder);
       expect(colors('單標籤'), [ActressLabel.domestic.defaultColor]);
       expect(colors('無標籤'), isEmpty);
       final painters = find.descendant(
@@ -97,15 +95,39 @@ void main() {
       final border = tester.widget<CustomPaint>(painters.first);
       final size = tester.getSize(painters.first);
       expect(size.width, lessThan(100));
-      expect(
-        (Canvas canvas) => border.foregroundPainter!.paint(canvas, size),
-        paints
-          ..rect(color: ActressLabel.fc2.defaultColor)
-          ..rect(color: ActressLabel.uncensored.defaultColor)
-          ..rect(color: ActressLabel.western.defaultColor)
-          ..rect(color: ActressLabel.censored.defaultColor)
-          ..rect(color: ActressLabel.domestic.defaultColor),
-      );
+      const corner = 1 + 42 / math.pi;
+      void expectSegments(Size cardSize, double length) {
+        final pattern = paints
+          ..arc(
+            rect: Rect.fromCircle(
+              center: const Offset(corner, corner),
+              radius: corner - 1,
+            ),
+            startAngle: math.pi,
+            sweepAngle: math.pi / 2,
+            color: editOrder.first,
+            strokeWidth: 2,
+            style: PaintingStyle.stroke,
+          );
+        for (var i = 1; i < editOrder.length; i++) {
+          pattern.rect(
+            rect: Rect.fromLTRB(
+              corner + (i - 1) * length,
+              0,
+              corner + i * length,
+              2,
+            ),
+            color: editOrder[i],
+          );
+        }
+        expect(
+          (Canvas canvas) => border.foregroundPainter!.paint(canvas, cardSize),
+          pattern,
+        );
+      }
+
+      expectSegments(size, (size.width - corner - 12) / 4);
+      expectSegments(const Size(160, 170), 21);
 
       await tester.tap(find.text('多標籤'));
       await tester.pumpAndSettle();
@@ -124,7 +146,7 @@ void main() {
       );
       expect(await settings.actressLabelBordersChanged(true), isTrue);
       await tester.pumpAndSettle();
-      expect(colors('多標籤').first, customColor);
+      expect(colors('多標籤')[ActressLabel.fc2.index], customColor);
       expect(database.queries.length, galleryQueries);
       await settings.actressLabelBordersChanged(false);
 

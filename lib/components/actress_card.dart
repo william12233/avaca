@@ -35,6 +35,17 @@ class ActressCard extends StatelessWidget {
   final VoidCallback? onTap;
 
   static const double _cardBorderRadius = 12;
+  static const double _labelBorderWidth = 2;
+  static const double _labelSegmentLength = 21;
+  // The stroke centerline of a quarter circle has the same length as a segment.
+  static const double _labelCornerRadius =
+      _labelBorderWidth / 2 + 2 * _labelSegmentLength / math.pi;
+  static const _labeledBorderRadius = BorderRadius.only(
+    topLeft: Radius.circular(_labelCornerRadius),
+    topRight: Radius.circular(_cardBorderRadius),
+    bottomLeft: Radius.circular(_cardBorderRadius),
+    bottomRight: Radius.circular(_cardBorderRadius),
+  );
   static const double _imageBorderRadius = 8;
   static const double _cardPadding = 5;
   static const double _spacingBetweenImageAndName = 5;
@@ -45,6 +56,9 @@ class ActressCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final borderRadius = labelColors.isEmpty
+        ? const BorderRadius.all(Radius.circular(_cardBorderRadius))
+        : _labeledBorderRadius;
 
     final card = AppCard(
       margin: EdgeInsets.zero,
@@ -52,12 +66,12 @@ class ActressCard extends StatelessWidget {
       color: colorScheme.surfaceContainerHighest,
       elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(_cardBorderRadius),
+        borderRadius: borderRadius,
         side: BorderSide(width: 1, color: colorScheme.outline),
       ),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(_cardBorderRadius),
+        borderRadius: borderRadius,
         child: Padding(
           padding: const EdgeInsets.all(_cardPadding),
           child: Column(
@@ -208,21 +222,40 @@ class _LabelBorderPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    const start = ActressCard._cardBorderRadius;
-    final available = size.width - 2 * start;
-    if (available <= 0) return;
-
-    final gap = math.min(2.0, available / (2 * colors.length));
-    final length = math.min(
-      14.0,
-      (available - gap * (colors.length - 1)) / colors.length,
+    const width = ActressCard._labelBorderWidth;
+    final outline = ActressCard._labeledBorderRadius
+        .toRRect(Offset.zero & size)
+        .scaleRadii();
+    final corner = outline.tlRadiusX;
+    final arcRadius = corner - width / 2;
+    if (arcRadius <= 0) return;
+    canvas.drawArc(
+      Rect.fromCircle(center: Offset(corner, corner), radius: arcRadius),
+      math.pi,
+      math.pi / 2,
+      false,
+      Paint()
+        ..color = colors.first
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = width,
     );
-    final paint = Paint();
-    for (final (index, color) in colors.indexed) {
-      paint.color = color;
+
+    final available = size.width - corner - outline.trRadiusX;
+    if (colors.length == 1 || available <= 0) return;
+    final length = math.min(
+      ActressCard._labelSegmentLength,
+      available / (colors.length - 1),
+    );
+    final paint = Paint()..isAntiAlias = false;
+    for (var index = 1; index < colors.length; index++) {
       canvas.drawRect(
-        Rect.fromLTWH(start + index * (length + gap), 0, length, 2),
-        paint,
+        Rect.fromLTRB(
+          corner + (index - 1) * length,
+          0,
+          corner + index * length,
+          width,
+        ),
+        paint..color = colors[index],
       );
     }
   }
