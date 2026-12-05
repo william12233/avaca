@@ -44,12 +44,16 @@ class DataTransferService {
     final database = await db.database;
     final rows = await database.query(
       'actresses',
-      columns: const ['id', 'name'],
+      columns: const ['id', 'name', 'img_path'],
       orderBy: 'name COLLATE NOCASE, name, id',
     );
     return [
       for (final row in rows)
-        (id: row['id'] as int, name: row['name'] as String),
+        (
+          id: row['id'] as int,
+          name: row['name'] as String,
+          imagePath: row['img_path'] as String?,
+        ),
     ];
   }
 
@@ -81,11 +85,10 @@ class DataTransferService {
     final exportedWorks = <int>{};
     var skippedImages = 0;
     var totalBytes = 0;
-    for (final row in rows) {
-      final actress = row['actress_id'] as int;
-      final work = row['work_id'] as int;
-      final folder = folders.putIfAbsent(actress, () {
-        final base = _imageExportSegment(row['name'] as String, 'actress');
+    String folderFor(int actress, String actressName) => folders.putIfAbsent(
+      actress,
+      () {
+        final base = _imageExportSegment(actressName, 'actress');
         var name = base;
         if (!usedFolders.add(name.toLowerCase())) {
           name = '$base ($actress)';
@@ -94,48 +97,80 @@ class DataTransferService {
           }
         }
         return name;
-      });
+      },
+    );
+
+    Future<({File file, int size})?> sourceFor(String? storedPath) async {
+      if (storedPath == null || storedPath.trim().isEmpty) return null;
+      if (!imageFiles.containsKey(storedPath)) {
+        try {
+          final file = await db.resolveManagedImageForTransfer(storedPath);
+          final size = await file?.length() ?? 0;
+          imageFiles[storedPath] = file == null || size == 0
+              ? null
+              : (file: file, size: size);
+        } on FileSystemException {
+          imageFiles[storedPath] = null;
+        }
+      }
+      return imageFiles[storedPath];
+    }
+
+    void addImage(String entry, ({File file, int size}) source, int actress) {
+      totalBytes += source.size;
+      if (outputPath == null &&
+          totalBytes >= DataTransferLimits.maxArchiveBytes) {
+        throw const DataTransferException(
+          'archive_too_large',
+          'The images exceed the supported export size.',
+        );
+      }
+      images.add((entry: entry, file: source.file));
+      exportedActresses.add(actress);
+    }
+
+    if (actressId != null) {
+      final selected = await database.query(
+        'actresses',
+        columns: const ['name', 'img_path'],
+        where: 'id = ?',
+        whereArgs: [actressId],
+      );
+      if (selected.singleOrNull case {
+        'name': final String name,
+        'img_path': final String storedPath,
+      } when storedPath.trim().isNotEmpty) {
+        final avatar = await sourceFor(storedPath);
+        if (avatar == null) {
+          skippedImages++;
+        } else {
+          final folder = folderFor(actressId, name);
+          final extension = path.extension(avatar.file.path);
+          addImage('$folder/avatar$extension', avatar, actressId);
+        }
+      }
+    }
+
+    for (final row in rows) {
+      final actress = row['actress_id'] as int;
+      final work = row['work_id'] as int;
+      final folder = folderFor(actress, row['name'] as String);
       final code = _imageExportSegment(row['code'] as String, 'work-$work');
       for (final (column, suffix) in const [
         ('card_image_path', 'ps'),
         ('detail_image_path', 'pl'),
       ]) {
-        final storedPath = row[column] as String?;
-        ({File file, int size})? source;
-        if (storedPath != null && storedPath.trim().isNotEmpty) {
-          if (!imageFiles.containsKey(storedPath)) {
-            try {
-              final file = await db.resolveManagedImageForTransfer(storedPath);
-              final size = await file?.length() ?? 0;
-              imageFiles[storedPath] = file == null || size == 0
-                  ? null
-                  : (file: file, size: size);
-            } on FileSystemException {
-              imageFiles[storedPath] = null;
-            }
-          }
-          source = imageFiles[storedPath];
-        }
+        final source = await sourceFor(row[column] as String?);
         if (source == null) {
           skippedImages++;
           continue;
         }
-        final (:file, :size) = source;
-        totalBytes += size;
-        if (outputPath == null &&
-            totalBytes >= DataTransferLimits.maxArchiveBytes) {
-          throw const DataTransferException(
-            'archive_too_large',
-            'The work images exceed the supported export size.',
-          );
-        }
-        final name = '$code$suffix${path.extension(file.path)}';
+        final name = '$code$suffix${path.extension(source.file.path)}';
         var entry = '$folder/$name';
         if (!usedEntries.add(entry.toLowerCase())) {
           entry = '$folder/work-$work/$name';
         }
-        images.add((entry: entry, file: file));
-        exportedActresses.add(actress);
+        addImage(entry, source, actress);
         exportedWorks.add(work);
       }
     }

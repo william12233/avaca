@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.7.11 - 2026-12-05
+
+- Show a searchable grid of portrait cards when choosing an actress for a
+  single-actress image export.
+- Include the original portrait in the actress folder of a single-actress ZIP,
+  even when there are no saved work images.
+- Remove decorative icons from settings subpages and align their labels and
+  controls.
+
 ## 1.7.10 - 2026-12-05
 
 - Apply the active Japanese category filter to existing works in missing-only

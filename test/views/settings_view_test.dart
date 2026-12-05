@@ -96,6 +96,16 @@ void main() {
       matching: find.byIcon(Icons.chevron_right),
     );
     expect(tester.getCenter(exportArrow).dx, tester.getCenter(importArrow).dx);
+    expect(
+      tester.getTopLeft(find.text('Export data')).dx,
+      tester.getTopLeft(find.text('Import data')).dx,
+    );
+    expect(
+      tester.getTopLeft(find.text('Export data')).dx,
+      tester.getTopLeft(find.text('Data health')).dx,
+    );
+    expect(find.byIcon(Icons.file_upload_outlined), findsNothing);
+    expect(find.byIcon(Icons.file_download_outlined), findsNothing);
   });
 
   testWidgets('system and about expands GitHub and feedback links inline', (
@@ -118,7 +128,7 @@ void main() {
       BoxConstraints.tight(tester.view.physicalSize),
     ).controlHeight;
     expect(find.text('About'), findsOneWidget);
-    expect(find.byIcon(Icons.info_outline), findsOneWidget);
+    expect(find.byIcon(Icons.info_outline), findsNothing);
     expect(
       tester
           .getSize(find.byKey(const PageStorageKey('system-software-update')))
@@ -137,7 +147,8 @@ void main() {
     expect(find.widgetWithText(AppBar, 'About'), findsNothing);
     expect(find.text('github'), findsOneWidget);
     expect(find.text('Feedback'), findsOneWidget);
-    expect(find.byIcon(Icons.open_in_new), findsNWidgets(2));
+    expect(find.byIcon(Icons.chevron_right), findsNWidgets(2));
+    expect(find.byIcon(Icons.open_in_new), findsNothing);
 
     await tester.tap(find.text('github'));
     await tester.pump();
@@ -504,6 +515,27 @@ void main() {
       );
       expect(find.byKey(const Key('scrape-category-single')), findsOneWidget);
       expect(find.byKey(const Key('scrape-category-vr')), findsOneWidget);
+
+      final policyArrow = find.descendant(
+        of: find.byKey(const Key('scrape-existing-data-policy')),
+        matching: find.byIcon(Icons.arrow_drop_down),
+      );
+      final japaneseArrow = find.descendant(
+        of: find.byKey(const PageStorageKey('scrape-rules-japanese')),
+        matching: find.byIcon(Icons.expand_more),
+      );
+      final aliasToggle = find.descendant(
+        of: find.byKey(const Key('scrape-aliases-switch')),
+        matching: find.byType(Switch),
+      );
+      expect(
+        tester.getCenter(policyArrow).dx,
+        tester.getCenter(japaneseArrow).dx,
+      );
+      expect(
+        tester.getCenter(aliasToggle).dx,
+        tester.getCenter(japaneseArrow).dx,
+      );
 
       await tester.tap(find.byKey(const Key('scrape-category-single')));
       await tester.pumpAndSettle();
@@ -1317,7 +1349,11 @@ void _expectBorderlessExpansionTile(
 void _expectSecondaryExpansionTile(WidgetTester tester, Finder tileFinder) {
   final tile = tester.widget<ExpansionTile>(tileFinder);
 
-  expect(tile.leading, isA<Radio<String>>());
+  expect(tile.leading, isNull);
+  expect(
+    find.descendant(of: tileFinder, matching: find.byType(Radio<String>)),
+    findsOneWidget,
+  );
   expect(tile.trailing, isNull);
   expect(tile.showTrailingIcon, isTrue);
   expect(tile.shape, const Border());

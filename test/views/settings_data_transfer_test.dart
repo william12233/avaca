@@ -1,3 +1,7 @@
+import 'dart:io';
+
+import 'package:avaca/components/actress_card.dart';
+import 'package:avaca/components/frame_image.dart';
 import 'package:avaca/controllers/data_transfer_controller.dart';
 import 'package:avaca/models/data_transfer_models.dart';
 import 'package:avaca/services/data_transfer_service.dart';
@@ -10,8 +14,10 @@ import '../support/ui_test_harness.dart';
 void main() {
   testWidgets('data management offers three ZIP exports', (tester) async {
     final database = GoldenFixtureDatabase();
+    final avatar = File('assets/icon.png').absolute;
     final controller = _RecordingTransferController(
       service: DataTransferService(db: database),
+      avatarPath: avatar.path,
     );
     addTearDown(controller.dispose);
     await pumpGoldenApp(
@@ -42,6 +48,12 @@ void main() {
 
     await tester.tap(find.text('單女優圖'));
     await tester.pumpAndSettle();
+    expect(find.byType(GridView), findsOneWidget);
+    expect(find.byType(ActressCard), findsNWidgets(2));
+    expect(
+      tester.widget<FrameImage>(find.byType(FrameImage)).source,
+      FileImage(avatar),
+    );
     await tester.tap(find.text('取消').last);
     await tester.pumpAndSettle();
     expect(controller.exports, isEmpty);
@@ -69,14 +81,19 @@ void main() {
 }
 
 class _RecordingTransferController extends DataTransferController {
-  _RecordingTransferController({required super.service});
+  _RecordingTransferController({
+    required super.service,
+    required this.avatarPath,
+  });
+
+  final String avatarPath;
 
   final exports = <(DataTransferExportScope, int?)>[];
 
   @override
   Future<List<DataTransferActressChoice>> listExportActresses() async => [
-    (id: 1, name: 'First actress'),
-    (id: 2, name: 'Second actress'),
+    (id: 1, name: 'First actress', imagePath: null),
+    (id: 2, name: 'Second actress', imagePath: avatarPath),
   ];
 
   @override

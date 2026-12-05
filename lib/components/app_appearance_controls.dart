@@ -78,7 +78,10 @@ class _ThemeChoice extends StatelessWidget {
       selected: selected,
       inMutuallyExclusiveGroup: true,
       child: Material(
-        shape: RoundedRectangleBorder(borderRadius: radius),
+        shape: RoundedRectangleBorder(
+          borderRadius: radius,
+          side: selected ? BorderSide(color: scheme.primary) : BorderSide.none,
+        ),
         color: selected ? scheme.surfaceContainerHigh : scheme.surfaceContainer,
         child: InkWell(
           key: ValueKey('appearance-theme-${visualTheme.name}'),
@@ -96,21 +99,7 @@ class _ThemeChoice extends StatelessWidget {
                     child: _ThemeThumbnail(radius: radius),
                   ),
                 ),
-                Row(
-                  spacing: 6,
-                  children: [
-                    Icon(
-                      selected
-                          ? Icons.check_circle_rounded
-                          : Icons.radio_button_unchecked,
-                      size: 17,
-                      color: selected
-                          ? scheme.primary
-                          : scheme.onSurfaceVariant,
-                    ),
-                    Expanded(child: Text(label)),
-                  ],
-                ),
+                Text(label),
               ],
             ),
           ),

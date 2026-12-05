@@ -30,7 +30,21 @@ class AppGridGeometry {
 @immutable
 class AppLayoutTokens {
   static const double settingsOptionGap = 8;
-  static const settingsTilePadding = EdgeInsets.symmetric(horizontal: 16);
+  static const double settingsInset = 16;
+  static const double settingsIconSize = 24;
+  static const double settingsTitleGap = 16;
+  static const double settingsControlWidth = 60;
+  static const double settingsArrowInset =
+      (settingsControlWidth - settingsIconSize) / 2;
+  static const double settingsRadioInset =
+      (settingsControlWidth - kMinInteractiveDimension) / 2;
+  static const settingsTilePadding = EdgeInsets.symmetric(
+    horizontal: settingsInset,
+  );
+  static const settingsExpansionPadding = EdgeInsetsDirectional.only(
+    start: settingsInset,
+    end: settingsInset + settingsArrowInset,
+  );
 
   const AppLayoutTokens({
     required this.layoutClass,

@@ -57,7 +57,6 @@ extension _AppearanceSettings on _SettingsViewState {
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
-              trailing: const Icon(Icons.lock_outline, size: 18),
             ),
           )
         else
@@ -154,6 +153,23 @@ extension _AppearanceSettings on _SettingsViewState {
   Widget _themeModeSelector(BuildContext context, AppLayoutTokens tokens) {
     final current = controller.themeModeString;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final hasExpandableOption = isDark || controller.isCustomTheme;
+
+    Widget radioOption(String value) => RadioListTile<String>(
+      contentPadding: EdgeInsetsDirectional.only(
+        end: hasExpandableOption
+            ? AppLayoutTokens.settingsArrowInset +
+                  AppLayoutTokens.settingsIconSize +
+                  AppLayoutTokens.settingsTitleGap
+            : AppLayoutTokens.settingsRadioInset,
+      ),
+      controlAffinity: ListTileControlAffinity.trailing,
+      materialTapTargetSize: MaterialTapTargetSize.padded,
+      minTileHeight: tokens.controlHeight,
+      title: Text(_themeModeLabel(context, value)),
+      value: value,
+    );
+
     return _settingsExpansionCard(
       context: context,
       tokens: tokens,
@@ -169,8 +185,8 @@ extension _AppearanceSettings on _SettingsViewState {
         child: Column(
           spacing: AppLayoutTokens.settingsOptionGap,
           children: [
-            _themeModeRadioOption(context, tokens, 'system'),
-            _themeModeRadioOption(context, tokens, 'light'),
+            radioOption('system'),
+            radioOption('light'),
             if (isDark && !controller.isCustomTheme)
               _expandableThemeModeOption(
                 context,
@@ -180,7 +196,7 @@ extension _AppearanceSettings on _SettingsViewState {
                 child: _pureBlackSwitch(context, tokens),
               )
             else
-              _themeModeRadioOption(context, tokens, 'dark'),
+              radioOption('dark'),
             if (controller.isCustomTheme)
               _expandableThemeModeOption(
                 context,
@@ -190,23 +206,10 @@ extension _AppearanceSettings on _SettingsViewState {
                 child: _customThemeEditor(context, tokens),
               )
             else
-              _themeModeRadioOption(context, tokens, 'custom'),
+              radioOption('custom'),
           ],
         ),
       ),
-    );
-  }
-
-  Widget _themeModeRadioOption(
-    BuildContext context,
-    AppLayoutTokens tokens,
-    String value,
-  ) {
-    return RadioListTile<String>(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-      minTileHeight: tokens.controlHeight,
-      title: Text(_themeModeLabel(context, value)),
-      value: value,
     );
   }
 
@@ -219,11 +222,22 @@ extension _AppearanceSettings on _SettingsViewState {
   }) {
     return ExpansionTile(
       key: key,
-      leading: Radio<String>(value: value),
-      title: Text(_themeModeLabel(context, value)),
-      tilePadding: const EdgeInsets.symmetric(horizontal: 8),
+      title: Row(
+        children: [
+          Expanded(child: Text(_themeModeLabel(context, value))),
+          Radio<String>(
+            value: value,
+            materialTapTargetSize: MaterialTapTargetSize.padded,
+          ),
+        ],
+      ),
+      tilePadding: const EdgeInsetsDirectional.only(
+        end: AppLayoutTokens.settingsArrowInset,
+      ),
       minTileHeight: tokens.controlHeight,
-      childrenPadding: const EdgeInsets.all(AppLayoutTokens.settingsOptionGap),
+      childrenPadding: const EdgeInsets.symmetric(
+        vertical: AppLayoutTokens.settingsOptionGap,
+      ),
       backgroundColor: Colors.transparent,
       collapsedBackgroundColor: Colors.transparent,
       shape: const Border(),
@@ -251,7 +265,11 @@ extension _AppearanceSettings on _SettingsViewState {
           spacing: AppLayoutTokens.settingsOptionGap,
           children: controller.getLocaleOptions().map((value) {
             return RadioListTile<String>(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+              contentPadding: const EdgeInsetsDirectional.only(
+                end: AppLayoutTokens.settingsRadioInset,
+              ),
+              controlAffinity: ListTileControlAffinity.trailing,
+              materialTapTargetSize: MaterialTapTargetSize.padded,
               minTileHeight: tokens.controlHeight,
               title: Text(_localeLabel(context, value)),
               value: value,
@@ -281,14 +299,22 @@ extension _AppearanceSettings on _SettingsViewState {
           children: [
             RadioListTile<WorksPageSize>(
               key: const PageStorageKey('works-page-size-option-small'),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+              contentPadding: const EdgeInsetsDirectional.only(
+                end: AppLayoutTokens.settingsRadioInset,
+              ),
+              controlAffinity: ListTileControlAffinity.trailing,
+              materialTapTargetSize: MaterialTapTargetSize.padded,
               minTileHeight: tokens.controlHeight,
               title: Text(AppLocalizations.of(context).worksPageSizeSmall),
               value: WorksPageSize.small,
             ),
             RadioListTile<WorksPageSize>(
               key: const PageStorageKey('works-page-size-option-large'),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+              contentPadding: const EdgeInsetsDirectional.only(
+                end: AppLayoutTokens.settingsRadioInset,
+              ),
+              controlAffinity: ListTileControlAffinity.trailing,
+              materialTapTargetSize: MaterialTapTargetSize.padded,
               minTileHeight: tokens.controlHeight,
               title: Text(AppLocalizations.of(context).worksPageSizeLarge),
               value: WorksPageSize.large,
@@ -344,6 +370,7 @@ extension _AppearanceSettings on _SettingsViewState {
             tokens,
             name: _colorLabel(context, entry.key),
             color: entry.value,
+            contentPadding: EdgeInsets.zero,
             onTap: () => _openColorPicker(
               context,
               initialColor: entry.value,
@@ -365,11 +392,13 @@ extension _AppearanceSettings on _SettingsViewState {
     required String name,
     required Color color,
     required VoidCallback onTap,
+    EdgeInsetsGeometry? contentPadding,
   }) {
     return ListTile(
       minTileHeight: tokens.controlHeight,
+      contentPadding: contentPadding,
       title: Text(name),
-      trailing: _colorPreview(color),
+      trailing: CenteredSettingsControl(child: _colorPreview(color)),
       onTap: onTap,
     );
   }

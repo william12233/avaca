@@ -70,6 +70,7 @@ class AppDropdownField<T> extends StatelessWidget {
     this.elevation = 3,
     this.dropdownColor,
     this.borderRadius,
+    this.icon,
   });
   final T? initialValue;
   final List<DropdownMenuItem<T>> items;
@@ -79,6 +80,7 @@ class AppDropdownField<T> extends StatelessWidget {
   final int elevation;
   final Color? dropdownColor;
   final BorderRadius? borderRadius;
+  final Widget? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -92,6 +94,7 @@ class AppDropdownField<T> extends StatelessWidget {
         elevation: elevation,
         dropdownColor: dropdownColor,
         borderRadius: borderRadius,
+        icon: icon,
       );
     }
     final selected = items
@@ -120,7 +123,7 @@ class AppDropdownField<T> extends StatelessWidget {
           child: InputDecorator(
             decoration: decoration.copyWith(
               enabled: onChanged != null,
-              suffixIcon: const Icon(Icons.arrow_drop_down),
+              suffixIcon: icon ?? const Icon(Icons.arrow_drop_down),
             ),
             isFocused: controller.isOpen,
             isEmpty: selected == null,

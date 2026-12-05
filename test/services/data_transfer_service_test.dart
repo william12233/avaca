@@ -96,14 +96,21 @@ void main() {
         });
       }
       final service = DataTransferService(db: source);
+      expect(
+        (await service.listExportActresses()).first.imagePath,
+        avatar.path,
+      );
       final single = await service.buildWorkImageExport(actressId: first);
       final singleZip = ZipDecoder().decodeBytes(single.bytes);
       expect(singleZip.files.map((file) => file.name), [
+        'Actor_Test/avatar.png',
         'Actor_Test/SONE-561ps.jpg',
         'Actor_Test/SONE-561pl.webp',
       ]);
-      expect(singleZip.files.first.content, [1, 2, 3]);
+      expect(singleZip.files.first.content, [7, 8, 9]);
+      expect(singleZip.files[1].content, [1, 2, 3]);
       expect(singleZip.files.last.content, [4, 5, 6]);
+      expect(single.summary.images, 3);
 
       final output = File(path.join(targetDirectory.path, 'work-images.zip'));
       final all = await service.buildWorkImageExport(outputPath: output.path);
@@ -123,6 +130,24 @@ void main() {
       expect(all.summary.images, 6);
     },
   );
+
+  test('single actress export can contain just the avatar', () async {
+    final avatar = File(path.join(source.imgDir, 'avatar.webp'));
+    await avatar.writeAsBytes([7, 8, 9]);
+    final id = await (await source.database).insert('actresses', {
+      'name': 'Avatar only',
+      'img_path': avatar.path,
+    });
+    final export = await DataTransferService(
+      db: source,
+    ).buildWorkImageExport(actressId: id);
+    final entry = ZipDecoder().decodeBytes(export.bytes).files.single;
+    expect(entry.name, 'Avatar only/avatar.webp');
+    expect(entry.content, [7, 8, 9]);
+    expect(export.summary.actresses, 1);
+    expect(export.summary.works, 0);
+    expect(export.summary.images, 1);
+  });
 
   test('an export without work images leaves the destination intact', () async {
     final destination = File(path.join(targetDirectory.path, 'empty.zip'));

@@ -8,7 +8,6 @@ extension _ScrapeSettings on _SettingsViewState {
         tokens: tokens,
         context: context,
         feedbackId: 'scrape-sources-page',
-        icon: Icons.language,
         title: localizations.scrapeSources,
         enabled: true,
         onTap: () => _openCategory(
@@ -21,7 +20,6 @@ extension _ScrapeSettings on _SettingsViewState {
         tokens: tokens,
         context: context,
         feedbackId: 'scrape-preferences-page',
-        icon: Icons.filter_list,
         title: localizations.scrapeCategoryWhitelist,
         enabled: true,
         onTap: () => _openCategory(
@@ -38,7 +36,6 @@ extension _ScrapeSettings on _SettingsViewState {
         tokens: tokens,
         context: context,
         feedbackId: 'scrape-prefix-route-rules',
-        icon: Icons.route_outlined,
         title: localizations.prefixRouteRulesTitle,
         minVerticalPadding: 0,
         child: _buildPrefixRouteRulesSettings(context, shrinkWrap: true),
@@ -47,7 +44,6 @@ extension _ScrapeSettings on _SettingsViewState {
         tokens: tokens,
         context: context,
         feedbackId: 'scrape-jobs',
-        icon: Icons.queue_play_next_outlined,
         title: localizations.settingsScrapeJobsTitle,
         statusText: widget.scrapeJobCoordinator == null
             ? localizations.scrapeJobsEmpty
@@ -423,16 +419,10 @@ class _ScrapeConnectionSettingsBodyState
             _connectionStatusTile(context, source, tokens),
           SizedBox(
             width: double.infinity,
-            child: FilledButton.icon(
+            child: FilledButton(
               key: const ValueKey('scrape-source-retest-button'),
               onPressed: _isTestingConnections ? null : _testConnections,
-              icon: _isTestingConnections
-                  ? const SizedBox.square(
-                      dimension: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.refresh),
-              label: Text(
+              child: Text(
                 _isTestingConnections
                     ? localizations.scrapeSourceTesting
                     : localizations.scrapeSourceRetest,
@@ -577,7 +567,9 @@ class _ScrapeConnectionSettingsBodyState
         ],
       ),
       onTap: canVerify ? () => _showFc2SamplePages(unavailable) : null,
-      trailing: canVerify ? const Icon(Icons.chevron_right) : null,
+      trailing: canVerify
+          ? const CenteredSettingsControl(child: Icon(Icons.chevron_right))
+          : null,
     );
   }
 }
@@ -821,25 +813,38 @@ class _ScrapeSourcesSettingsBodyState
             key: ValueKey(
               'scrape-works-source-${checked ? 'selected' : 'available'}-${source.name}',
             ),
-            contentPadding: EdgeInsets.zero,
+            contentPadding: const EdgeInsetsDirectional.only(
+              end: AppLayoutTokens.settingsRadioInset,
+            ),
             minTileHeight: tokens.controlHeight,
             minVerticalPadding: 0,
             value: checked,
-            controlAffinity: ListTileControlAffinity.leading,
-            title: _annotatedSourceLabel(
-              context,
-              _sourceLabel(l10n, source),
-              note:
-                  ScrapeSourceRegistry.categoryEvidenceSources.contains(source)
-                  ? l10n.scrapeCategoryFallbackLabel
-                  : null,
-            ),
-            secondary: checked && selected.length > 1
-                ? ReorderableDragStartListener(
+            controlAffinity: ListTileControlAffinity.trailing,
+            materialTapTargetSize: MaterialTapTargetSize.padded,
+            title: Row(
+              children: [
+                Expanded(
+                  child: _annotatedSourceLabel(
+                    context,
+                    _sourceLabel(l10n, source),
+                    note:
+                        ScrapeSourceRegistry.categoryEvidenceSources.contains(
+                          source,
+                        )
+                        ? l10n.scrapeCategoryFallbackLabel
+                        : null,
+                  ),
+                ),
+                if (checked && selected.length > 1)
+                  ReorderableDragStartListener(
                     index: index,
-                    child: const Icon(Icons.drag_handle),
-                  )
-                : null,
+                    child: const SizedBox.square(
+                      dimension: kMinInteractiveDimension,
+                      child: Icon(Icons.drag_handle),
+                    ),
+                  ),
+              ],
+            ),
             onChanged: (_) {
               final latest = (_settings ?? settings).worksSources
                   .where(group.sources.contains)
@@ -914,10 +919,15 @@ Widget _scrapeDropdown<T>(
       isExpanded: true,
       dropdownColor: Theme.of(context).colorScheme.surfaceContainer,
       borderRadius: BorderRadius.circular(AppShapeTokens.popupMenuRadius),
+      icon: const CenteredSettingsControl(child: Icon(Icons.arrow_drop_down)),
       decoration: InputDecoration(
         labelText: title,
         isDense: true,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        filled: false,
+        border: InputBorder.none,
+        enabledBorder: InputBorder.none,
+        focusedBorder: InputBorder.none,
+        contentPadding: const EdgeInsets.symmetric(vertical: 8),
       ),
       items: items,
       onChanged: onChanged,

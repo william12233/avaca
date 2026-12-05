@@ -19,7 +19,7 @@ enum DataTransferExportScope {
   allActressImages,
 }
 
-typedef DataTransferActressChoice = ({int id, String name});
+typedef DataTransferActressChoice = ({int id, String name, String? imagePath});
 
 class DataTransferProgress {
   const DataTransferProgress({required this.phase, this.completed, this.total});

@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../app/app_providers.dart';
+import '../components/actress_card.dart';
 import '../components/aligned_app_bar_back_button.dart';
 import '../components/adaptive_page_layout.dart';
 import '../components/app_appearance_controls.dart';
@@ -18,6 +19,7 @@ import '../components/app_glass_components.dart';
 import '../components/app_glass_menus.dart';
 import '../components/app_scaffold.dart';
 import '../components/app_snackbar.dart';
+import '../components/centered_settings_control.dart';
 import '../components/javbus_verification_dialog.dart';
 import '../controllers/data_transfer_controller.dart';
 import '../controllers/prefix_route_file_transfer.dart';
@@ -107,7 +109,6 @@ Widget _settingsExpansionCard({
   required AppLayoutTokens tokens,
   required BuildContext context,
   required String feedbackId,
-  IconData? icon,
   required String title,
   double? minVerticalPadding,
   required Widget child,
@@ -118,12 +119,12 @@ Widget _settingsExpansionCard({
   const shape = RoundedRectangleBorder(borderRadius: _settingsPanelRadius);
   final expansionTile = ExpansionTile(
     key: PageStorageKey(feedbackId),
-    tilePadding: AppLayoutTokens.settingsTilePadding,
+    tilePadding: AppLayoutTokens.settingsExpansionPadding,
     minTileHeight: tokens.controlHeight,
     childrenPadding: const EdgeInsets.fromLTRB(
-      16,
+      AppLayoutTokens.settingsInset,
       AppLayoutTokens.settingsOptionGap,
-      16,
+      AppLayoutTokens.settingsInset,
       AppLayoutTokens.settingsOptionGap,
     ),
     backgroundColor: fill,
@@ -132,7 +133,6 @@ Widget _settingsExpansionCard({
     collapsedShape: shape,
     clipBehavior: Clip.antiAlias,
     expansionAnimationStyle: AppMotion.expansionOf(context),
-    leading: icon == null ? null : Icon(icon),
     title: Text(title),
     children: [child],
   );
@@ -224,6 +224,7 @@ class _SettingsInteractionTheme extends StatelessWidget {
       ),
       child: ListTileTheme.merge(
         contentPadding: AppLayoutTokens.settingsTilePadding,
+        horizontalTitleGap: AppLayoutTokens.settingsTitleGap,
         titleAlignment: ListTileTitleAlignment.center,
         child: child,
       ),
@@ -609,12 +610,12 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
     required AppLayoutTokens tokens,
     required BuildContext context,
     required String feedbackId,
-    required IconData icon,
     required String title,
     String? statusText,
     required bool enabled,
     required VoidCallback onTap,
     Widget? trailing,
+    EdgeInsetsGeometry? contentPadding,
   }) {
     final colorScheme = Theme.of(context).colorScheme;
     return _SettingsTapFeedback(
@@ -625,12 +626,14 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
         child: ListTile(
           key: ValueKey(feedbackId),
           enabled: enabled,
+          contentPadding: contentPadding,
           minTileHeight: tokens.controlHeight,
           minVerticalPadding: statusText == null ? 0 : 8,
-          leading: Icon(icon),
           title: Text(title),
           subtitle: statusText == null ? null : Text(statusText),
-          trailing: trailing ?? const Icon(Icons.chevron_right),
+          trailing: CenteredSettingsControl(
+            child: trailing ?? const Icon(Icons.chevron_right),
+          ),
           onTap: enabled ? onTap : null,
         ),
       ),

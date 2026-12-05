@@ -4,6 +4,7 @@ import '../components/adaptive_page_layout.dart';
 import '../components/aligned_app_bar_back_button.dart';
 import '../components/app_glass_components.dart';
 import '../components/app_scaffold.dart';
+import '../components/centered_settings_control.dart';
 import '../core/app_motion.dart';
 import '../core/database.dart';
 import '../core/layout.dart';
@@ -142,10 +143,9 @@ class _DataHealthViewState extends State<DataHealthView> {
             children: [
               Text(l10n.loadFailedGeneric),
               const SizedBox(height: 12),
-              FilledButton.icon(
+              FilledButton(
                 onPressed: _refresh,
-                icon: const Icon(Icons.refresh),
-                label: Text(l10n.dataHealthRefresh),
+                child: Text(l10n.dataHealthRefresh),
               ),
             ],
           ),
@@ -162,23 +162,14 @@ class _DataHealthViewState extends State<DataHealthView> {
       color: colorScheme.errorContainer,
       child: Padding(
         padding: const EdgeInsets.all(16),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(Icons.warning_amber_outlined, color: colorScheme.error),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                warnings
-                    .map(
-                      (warning) => l10n.dataHealthSectionUnavailable(
-                        _warningLabel(context, warning),
-                      ),
-                    )
-                    .join('\n'),
-              ),
-            ),
-          ],
+        child: Text(
+          warnings
+              .map(
+                (warning) => l10n.dataHealthSectionUnavailable(
+                  _warningLabel(context, warning),
+                ),
+              )
+              .join('\n'),
         ),
       ),
     );
@@ -247,7 +238,7 @@ class _DataHealthViewState extends State<DataHealthView> {
     contentPadding: AppLayoutTokens.settingsTilePadding,
     titleAlignment: ListTileTitleAlignment.center,
     title: Text(label),
-    trailing: Text('$value'),
+    trailing: CenteredSettingsControl(child: Text('$value')),
   );
 
   Widget _mapSection(
@@ -258,7 +249,7 @@ class _DataHealthViewState extends State<DataHealthView> {
     return AppCard(
       margin: EdgeInsets.zero,
       child: ExpansionTile(
-        tilePadding: AppLayoutTokens.settingsTilePadding,
+        tilePadding: AppLayoutTokens.settingsExpansionPadding,
         expansionAnimationStyle: AppMotion.instantIfReduced(context),
         shape: const Border(),
         collapsedShape: const Border(),

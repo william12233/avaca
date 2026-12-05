@@ -24,7 +24,6 @@ extension _DataManagementSettings on _SettingsViewState {
               tokens: tokens,
               context: context,
               feedbackId: 'data-transfer-export',
-              icon: Icons.file_upload_outlined,
               title: localizations.dataTransferExportTitle,
               child: Column(
                 children: [
@@ -48,7 +47,9 @@ extension _DataManagementSettings on _SettingsViewState {
                           ? Text(progressText)
                           : null,
                       trailing: isBusy && _activeExportScope == scope
-                          ? const _TransferProgressIndicator()
+                          ? const CenteredSettingsControl(
+                              child: _TransferProgressIndicator(),
+                            )
                           : null,
                       enabled: !isBusy,
                       onTap: isBusy ? null : () => _exportData(scope),
@@ -61,7 +62,6 @@ extension _DataManagementSettings on _SettingsViewState {
               tokens: tokens,
               context: context,
               feedbackId: 'data-transfer-import',
-              icon: Icons.file_download_outlined,
               title: localizations.dataTransferImportTitle,
               statusText: isBusy && _activeExportScope == null
                   ? progressText
@@ -77,7 +77,6 @@ extension _DataManagementSettings on _SettingsViewState {
               tokens: tokens,
               context: context,
               feedbackId: 'data-health-entry',
-              icon: Icons.monitor_heart_outlined,
               title: localizations.settingsDataHealthTitle,
               enabled: true,
               onTap: () => Navigator.of(context).push<void>(
@@ -320,10 +319,7 @@ class _ExportActressPickerState extends State<_ExportActressPicker> {
         child: Column(
           children: [
             TextField(
-              decoration: InputDecoration(
-                hintText: l10n.searchNameHint,
-                prefixIcon: const Icon(Icons.search),
-              ),
+              decoration: InputDecoration(hintText: l10n.searchNameHint),
               onChanged: (value) =>
                   setState(() => _query = value.trim().toLowerCase()),
             ),
@@ -344,14 +340,36 @@ class _ExportActressPickerState extends State<_ExportActressPicker> {
                   if (matches.isEmpty) {
                     return Center(child: Text(l10n.dataNotFound));
                   }
-                  return ListView.builder(
-                    itemCount: matches.length,
-                    itemBuilder: (context, index) {
-                      final item = matches[index];
-                      return ListTile(
-                        key: ValueKey('data-transfer-actress-${item.id}'),
-                        title: Text(item.name),
-                        onTap: () => Navigator.of(context).pop(item.id),
+                  return LayoutBuilder(
+                    builder: (context, constraints) {
+                      const gap = AppLayoutTokens.settingsOptionGap;
+                      final columns = ((constraints.maxWidth + gap) / 84)
+                          .floor()
+                          .clamp(2, 4);
+                      final cardWidth =
+                          (constraints.maxWidth - (columns - 1) * gap) /
+                          columns;
+                      return GridView.builder(
+                        primary: false,
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: columns,
+                          crossAxisSpacing: gap,
+                          mainAxisSpacing: gap,
+                          mainAxisExtent:
+                              cardWidth +
+                              MediaQuery.textScalerOf(context).scale(16) +
+                              8,
+                        ),
+                        itemCount: matches.length,
+                        itemBuilder: (context, index) {
+                          final item = matches[index];
+                          return ActressCard(
+                            key: ValueKey('data-transfer-actress-${item.id}'),
+                            name: item.name,
+                            imgPath: item.imagePath,
+                            onTap: () => Navigator.of(context).pop(item.id),
+                          );
+                        },
                       );
                     },
                   );

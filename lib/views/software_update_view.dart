@@ -60,7 +60,7 @@ class _SoftwareUpdateViewState extends State<SoftwareUpdateView> {
             const SizedBox(height: AppLayoutTokens.settingsOptionGap),
             _VersionRow(label: localizations.latestVersion, value: latest),
             const SizedBox(height: AppLayoutTokens.settingsOptionGap),
-            SwitchListTile.adaptive(
+            SwitchListTile(
               contentPadding: EdgeInsets.zero,
               minTileHeight: tokens.controlHeight,
               minVerticalPadding: 0,
@@ -78,7 +78,7 @@ class _SoftwareUpdateViewState extends State<SoftwareUpdateView> {
                 onPressed: controller.isBusy ? null : _checkForUpdates,
                 style: TextButton.styleFrom(
                   minimumSize: Size(0, tokens.controlHeight),
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  padding: EdgeInsets.zero,
                 ),
                 child: Text(localizations.checkForUpdates),
               ),
@@ -274,7 +274,7 @@ class _VersionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Expanded(child: Text(label)),
         const SizedBox(width: 16),

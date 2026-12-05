@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../components/app_glass_components.dart';
 import '../components/app_glass_menus.dart';
 import '../components/app_snackbar.dart';
+import '../components/centered_settings_control.dart';
 import '../controllers/prefix_route_file_transfer.dart';
 import '../core/app_motion.dart';
 import '../core/database.dart';
@@ -127,7 +128,6 @@ class _PrefixRouteRulesBodyState extends State<PrefixRouteRulesBody> {
             controller: _searchController,
             textInputAction: TextInputAction.search,
             decoration: InputDecoration(
-              prefixIcon: const Icon(Icons.search),
               hintText: localizations.prefixRouteSearchHint,
               suffixIcon: _searchController.text.isEmpty
                   ? null
@@ -153,49 +153,41 @@ class _PrefixRouteRulesBodyState extends State<PrefixRouteRulesBody> {
           spacing: AppLayoutTokens.settingsOptionGap,
           runSpacing: AppLayoutTokens.settingsOptionGap,
           children: [
-            OutlinedButton.icon(
+            OutlinedButton(
               key: const ValueKey('prefix-route-export'),
               onPressed: _export,
               style: OutlinedButton.styleFrom(
                 minimumSize: Size(0, tokens.controlHeight),
               ),
-              icon: const Icon(Icons.file_upload_outlined),
-              label: Text(localizations.prefixRouteExport),
+              child: Text(localizations.prefixRouteExport),
             ),
-            OutlinedButton.icon(
+            OutlinedButton(
               key: const ValueKey('prefix-route-import'),
               onPressed: _import,
               style: OutlinedButton.styleFrom(
                 minimumSize: Size(0, tokens.controlHeight),
               ),
-              icon: const Icon(Icons.file_download_outlined),
-              label: Text(localizations.prefixRouteImport),
+              child: Text(localizations.prefixRouteImport),
             ),
-            TextButton.icon(
+            TextButton(
               key: const ValueKey('prefix-route-clear-automatic'),
               onPressed: _clearAutomaticLearning,
               style: TextButton.styleFrom(
                 minimumSize: Size(0, tokens.controlHeight),
               ),
-              icon: const Icon(Icons.cleaning_services_outlined),
-              label: Text(localizations.prefixRouteClearAutomatic),
+              child: Text(localizations.prefixRouteClearAutomatic),
             ),
           ],
         ),
         if (_loadError != null) ...[
           const SizedBox(height: AppLayoutTokens.settingsOptionGap),
-          _messageCard(
-            context,
-            icon: Icons.warning_amber_outlined,
-            message: _loadError!,
-          ),
+          _messageCard(context, _loadError!),
         ],
         const SizedBox(height: AppLayoutTokens.settingsOptionGap),
         if (filteredRules.isEmpty)
           _messageCard(
             context,
-            icon: Icons.route_outlined,
-            message: _rules.isEmpty
+            _rules.isEmpty
                 ? localizations.prefixRouteNoRules
                 : localizations.prefixRouteNoSearchResults,
           )
@@ -235,91 +227,71 @@ class _PrefixRouteRulesBodyState extends State<PrefixRouteRulesBody> {
   Widget _summaryCard(BuildContext context) {
     final localizations = AppLocalizations.of(context);
     final colorScheme = Theme.of(context).colorScheme;
+    final summary = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (!widget.shrinkWrap) ...[
+          Text(
+            localizations.prefixRouteRulesTitle,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: 4),
+        ],
+        Text(
+          localizations.prefixRouteRulesSubtitle,
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        Text(localizations.prefixRouteRuleCount(_rules.length)),
+      ],
+    );
+    if (widget.shrinkWrap) return summary;
     return AppCard(
       margin: EdgeInsets.zero,
       elevation: 0,
       color: colorScheme.surfaceContainerHighest,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(Icons.route_outlined, color: colorScheme.primary),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (!widget.shrinkWrap) ...[
-                    Text(
-                      localizations.prefixRouteRulesTitle,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 4),
-                  ],
-                  Text(
-                    localizations.prefixRouteRulesSubtitle,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                  Text(localizations.prefixRouteRuleCount(_rules.length)),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
+      child: Padding(padding: const EdgeInsets.all(16), child: summary),
     );
   }
 
-  Widget _messageCard(
-    BuildContext context, {
-    required IconData icon,
-    required String message,
-  }) {
+  Widget _messageCard(BuildContext context, String message) {
+    if (widget.shrinkWrap) return Text(message);
     final colorScheme = Theme.of(context).colorScheme;
     return AppCard(
       margin: EdgeInsets.zero,
       elevation: 0,
       color: colorScheme.surfaceContainer,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icon, color: colorScheme.onSurfaceVariant),
-            const SizedBox(width: 12),
-            Expanded(child: Text(message)),
-          ],
-        ),
-      ),
+      child: Padding(padding: const EdgeInsets.all(16), child: Text(message)),
     );
   }
 
   Widget _ruleCard(BuildContext context, WorkImagePrefixRouteRule rule) {
     final localizations = AppLocalizations.of(context);
     final family = rule.manualOverride ?? rule.preferredFamily;
-    final status = _statusPresentation(context, rule.status);
+    final status = _prefixRouteStatus(context, rule.status);
+    final row = ListTile(
+      key: ValueKey('prefix-route-rule-${rule.prefix}'),
+      contentPadding: widget.shrinkWrap
+          ? EdgeInsets.zero
+          : AppLayoutTokens.settingsTilePadding,
+      titleAlignment: ListTileTitleAlignment.center,
+      onTap: () => _openDetail(rule),
+      title: Text(rule.prefix, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: Text(
+        '${localizations.prefixRouteBestFamily}: '
+        '${family == null ? localizations.prefixRouteNotAvailable : _familyLabel(context, family)}\n'
+        '${status.label}',
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+      ),
+      trailing: const CenteredSettingsControl(child: Icon(Icons.chevron_right)),
+    );
+    if (widget.shrinkWrap) return row;
     return AppCard(
       margin: EdgeInsets.zero,
       elevation: 0,
       clipBehavior: Clip.antiAlias,
       color: Theme.of(context).colorScheme.surfaceContainerHighest,
-      child: ListTile(
-        key: ValueKey('prefix-route-rule-${rule.prefix}'),
-        contentPadding: AppLayoutTokens.settingsTilePadding,
-        titleAlignment: ListTileTitleAlignment.center,
-        onTap: () => _openDetail(rule),
-        leading: Icon(status.$1, color: status.$2),
-        title: Text(rule.prefix, maxLines: 1, overflow: TextOverflow.ellipsis),
-        subtitle: Text(
-          '${localizations.prefixRouteBestFamily}: '
-          '${family == null ? localizations.prefixRouteNotAvailable : _familyLabel(context, family)}\n'
-          '${status.$3}',
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-        ),
-        trailing: const Icon(Icons.chevron_right),
-      ),
+      child: row,
     );
   }
 
@@ -526,36 +498,6 @@ class _PrefixRouteRulesBodyState extends State<PrefixRouteRulesBody> {
     }
   }
 
-  (IconData, Color, String) _statusPresentation(
-    BuildContext context,
-    WorkImagePrefixRouteStatus status,
-  ) {
-    final localizations = AppLocalizations.of(context);
-    final colorScheme = Theme.of(context).colorScheme;
-    return switch (status) {
-      WorkImagePrefixRouteStatus.verified => (
-        Icons.verified_outlined,
-        colorScheme.tertiary,
-        localizations.prefixRouteStatusVerified,
-      ),
-      WorkImagePrefixRouteStatus.hasExceptions => (
-        Icons.warning_amber_outlined,
-        colorScheme.error,
-        localizations.prefixRouteStatusExceptions,
-      ),
-      WorkImagePrefixRouteStatus.pendingValidation => (
-        Icons.hourglass_empty,
-        colorScheme.primary,
-        localizations.prefixRouteStatusPending,
-      ),
-      WorkImagePrefixRouteStatus.probeFailed => (
-        Icons.error_outline,
-        colorScheme.error,
-        localizations.prefixRouteStatusProbeFailed,
-      ),
-    };
-  }
-
   String _familyLabel(
     BuildContext context,
     WorkImageNormalizationFamily family,
@@ -696,7 +638,7 @@ class _PrefixRouteRuleDetailSheetState
   @override
   Widget build(BuildContext context) {
     final localizations = AppLocalizations.of(context);
-    final status = _statusPresentation(context, _rule.status);
+    final status = _prefixRouteStatus(context, _rule.status);
     final manual = _rule.manualOverride;
     final inputRadius = BorderRadius.circular(AppShapeTokens.dialogRadius);
     final menuRadius = BorderRadius.circular(AppShapeTokens.popupMenuRadius);
@@ -724,13 +666,7 @@ class _PrefixRouteRuleDetailSheetState
                 '${manual == null && _rule.preferredFamily == null ? localizations.prefixRouteNotAvailable : _familyLabel(context, manual ?? _rule.preferredFamily!)}',
               ),
               const SizedBox(height: 4),
-              Row(
-                children: [
-                  Icon(status.$1, color: status.$2, size: 20),
-                  const SizedBox(width: 8),
-                  Expanded(child: Text(status.$3)),
-                ],
-              ),
+              Text(status.label, style: TextStyle(color: status.color)),
               const SizedBox(height: 16),
               Text(
                 localizations.prefixRouteCandidates,
@@ -789,21 +725,19 @@ class _PrefixRouteRuleDetailSheetState
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               const SizedBox(height: 16),
-              OutlinedButton.icon(
+              OutlinedButton(
                 onPressed: _isBusy ? null : _resetLearning,
                 style: OutlinedButton.styleFrom(
                   minimumSize: Size(0, tokens.controlHeight),
                 ),
-                icon: const Icon(Icons.restart_alt),
-                label: Text(localizations.prefixRouteReset),
+                child: Text(localizations.prefixRouteReset),
               ),
-              TextButton.icon(
+              TextButton(
                 onPressed: _isBusy ? null : _forgetRule,
                 style: TextButton.styleFrom(
                   minimumSize: Size(0, tokens.controlHeight),
                 ),
-                icon: const Icon(Icons.delete_outline),
-                label: Text(localizations.prefixRouteForget),
+                child: Text(localizations.prefixRouteForget),
               ),
             ],
           ),
@@ -830,9 +764,8 @@ class _PrefixRouteRuleDetailSheetState
         subtitle: Text(
           '${localizations.prefixRouteSuccessCount(candidate.successCount)} · '
           '${localizations.prefixRouteFailureCount(candidate.failureCount)}\n'
-          '${status.$2}${_candidateTimes(context, candidate)}',
+          '$status${_candidateTimes(context, candidate)}',
         ),
-        trailing: Icon(status.$1, color: status.$3),
       ),
     );
   }
@@ -878,63 +811,46 @@ class _PrefixRouteRuleDetailSheetState
     };
   }
 
-  (IconData, String, Color) _candidateStatus(
+  String _candidateStatus(
     BuildContext context,
     WorkImageRouteCandidateStatus status,
   ) {
     final localizations = AppLocalizations.of(context);
-    final colors = Theme.of(context).colorScheme;
     return switch (status) {
-      WorkImageRouteCandidateStatus.untested => (
-        Icons.hourglass_empty,
+      WorkImageRouteCandidateStatus.untested =>
         localizations.prefixRouteStatusPending,
-        colors.primary,
-      ),
-      WorkImageRouteCandidateStatus.healthy => (
-        Icons.check_circle_outline,
+      WorkImageRouteCandidateStatus.healthy =>
         localizations.prefixRouteStatusVerified,
-        colors.tertiary,
-      ),
-      WorkImageRouteCandidateStatus.degraded => (
-        Icons.warning_amber_outlined,
+      WorkImageRouteCandidateStatus.degraded =>
         localizations.prefixRouteStatusExceptions,
-        colors.error,
-      ),
-      WorkImageRouteCandidateStatus.failed => (
-        Icons.error_outline,
+      WorkImageRouteCandidateStatus.failed =>
         localizations.prefixRouteStatusProbeFailed,
-        colors.error,
-      ),
     };
   }
+}
 
-  (IconData, Color, String) _statusPresentation(
-    BuildContext context,
-    WorkImagePrefixRouteStatus status,
-  ) {
-    final localizations = AppLocalizations.of(context);
-    final colors = Theme.of(context).colorScheme;
-    return switch (status) {
-      WorkImagePrefixRouteStatus.verified => (
-        Icons.verified_outlined,
-        colors.tertiary,
-        localizations.prefixRouteStatusVerified,
-      ),
-      WorkImagePrefixRouteStatus.hasExceptions => (
-        Icons.warning_amber_outlined,
-        colors.error,
-        localizations.prefixRouteStatusExceptions,
-      ),
-      WorkImagePrefixRouteStatus.pendingValidation => (
-        Icons.hourglass_empty,
-        colors.primary,
-        localizations.prefixRouteStatusPending,
-      ),
-      WorkImagePrefixRouteStatus.probeFailed => (
-        Icons.error_outline,
-        colors.error,
-        localizations.prefixRouteStatusProbeFailed,
-      ),
-    };
-  }
+({Color color, String label}) _prefixRouteStatus(
+  BuildContext context,
+  WorkImagePrefixRouteStatus status,
+) {
+  final localizations = AppLocalizations.of(context);
+  final colors = Theme.of(context).colorScheme;
+  return switch (status) {
+    WorkImagePrefixRouteStatus.verified => (
+      color: colors.tertiary,
+      label: localizations.prefixRouteStatusVerified,
+    ),
+    WorkImagePrefixRouteStatus.hasExceptions => (
+      color: colors.error,
+      label: localizations.prefixRouteStatusExceptions,
+    ),
+    WorkImagePrefixRouteStatus.pendingValidation => (
+      color: colors.primary,
+      label: localizations.prefixRouteStatusPending,
+    ),
+    WorkImagePrefixRouteStatus.probeFailed => (
+      color: colors.error,
+      label: localizations.prefixRouteStatusProbeFailed,
+    ),
+  };
 }

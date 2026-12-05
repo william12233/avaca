@@ -150,7 +150,7 @@ class _ScrapePreferencesSettingsBodyState
               context,
               color: Theme.of(context).colorScheme.surfaceContainer,
               child: Padding(
-                padding: const EdgeInsets.all(16),
+                padding: AppLayoutTokens.settingsTilePadding,
                 child: _scrapeDropdown(
                   context,
                   key: const Key('scrape-existing-data-policy'),
