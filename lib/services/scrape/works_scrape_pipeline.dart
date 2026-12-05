@@ -309,7 +309,7 @@ extension _WorksScrapePipeline on WorksScrapeService {
       details.addAll(result.fetched.map((work) => work.details));
     }
 
-    bool unresolved() {
+    bool needsMoreEvidence() {
       if (details.isEmpty) return true;
       if (isFc2) {
         return group.candidates.any(
@@ -320,12 +320,15 @@ extension _WorksScrapePipeline on WorksScrapeService {
       }
       return selectedCategories.isNotEmpty &&
           !details.first.source.usesConfirmedPerformer &&
-          _categoryDecision(
-            selectedCategories: selectedCategories,
-            catalogEvidence: group.catalogEvidence,
-            details: details,
-            context: classificationContext,
-          ).reviewRequired;
+          ScrapeCategoryClassifier.shouldCheckOtherSources(
+            _categoryDecision(
+              selectedCategories: selectedCategories,
+              catalogEvidence: group.catalogEvidence,
+              details: details,
+              context: classificationContext,
+            ),
+            selectedCategories,
+          );
     }
 
     Future<void> fetchCandidate(
@@ -383,7 +386,7 @@ extension _WorksScrapePipeline on WorksScrapeService {
           sourceIds: sourceIds,
           unresolved: [group],
           record: record,
-          remainingGroups: (groups) => unresolved() ? groups : const [],
+          remainingGroups: (groups) => needsMoreEvidence() ? groups : const [],
           requests: requests,
           cancellationToken: cancellationToken,
           onProgress: onProgress,
@@ -391,7 +394,7 @@ extension _WorksScrapePipeline on WorksScrapeService {
 
     final primaryIndex = requestedWorkIds.indexOf(primaryId);
     for (var index = primaryIndex; index < requestedWorkIds.length; index++) {
-      if (_isCancelled(cancellationToken) || !unresolved()) break;
+      if (_isCancelled(cancellationToken) || !needsMoreEvidence()) break;
       final id = requestedWorkIds[index];
       final candidates = group.candidates
           .where((candidate) => candidate.source.id == id)
@@ -438,7 +441,7 @@ extension _WorksScrapePipeline on WorksScrapeService {
           (candidate) =>
               ScrapeWorksGroup.japanese.sources.contains(candidate.source.id),
         ) &&
-        unresolved()) {
+        needsMoreEvidence()) {
       await fetchCategoryEvidence(optionalSources);
     }
     return stages;

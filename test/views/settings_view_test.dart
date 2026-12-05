@@ -644,7 +644,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.textContaining('Save works matching any selected category.'),
+      find.textContaining(
+        'Exclude a work if any confirmed category is unchecked.',
+      ),
       findsOneWidget,
     );
     expect(find.byIcon(Icons.help_outline), findsNothing);

@@ -56,7 +56,7 @@ void main() {
       final primary = _CategoryEvidenceSource(
         id: ScrapeSourceId.javbus,
         works: [
-          for (final code in [...counts.keys, taggedCode])
+          for (final code in [taggedCode, ...counts.keys])
             ScrapeWorkSummary(
               source: ScrapeSourceId.javbus,
               code: code,
@@ -116,7 +116,7 @@ void main() {
       expect(result.saved, 4);
       expect(result.review, 0);
       expect(result.failed, 0);
-      expect(transport.requests, hasLength(6));
+      expect(transport.requests, hasLength(8));
       expect(transport.requests.map((uri) => uri.host).toSet(), {
         'www.avbase.net',
         'av-wiki.net',
@@ -326,7 +326,7 @@ void main() {
   );
 
   test(
-    'supplements unknown category evidence with direct code lookups',
+    'checks other sources before keeping a work with a selected category',
     () async {
       final directory = await Directory.systemTemp.createTemp(
         'avaca_category_evidence_lookup_test_',
@@ -348,18 +348,31 @@ void main() {
       final primary = _CategoryEvidenceSource(
         id: ScrapeSourceId.avwiki,
         works: [
-          ScrapeWorkSummary(
-            source: ScrapeSourceId.avwiki,
-            code: 'AUTO-001',
-            title: '分類補查作品',
-            detailUri: Uri.parse('https://av-wiki.net/auto-001/'),
-          ),
+          for (final code in ['AUTO-001', 'AUTO-002', 'AUTO-003'])
+            ScrapeWorkSummary(
+              source: ScrapeSourceId.avwiki,
+              code: code,
+              title: '分類補查作品',
+              detailUri: Uri.https('av-wiki.net', '/${code.toLowerCase()}/'),
+            ),
         ],
-        detailsByCode: {
-          'AUTO-001': const ScrapeWorkDetails(
+        detailsByCode: const {
+          'AUTO-001': ScrapeWorkDetails(
             source: ScrapeSourceId.avwiki,
             code: 'AUTO-001',
             title: '分類補查作品',
+          ),
+          'AUTO-002': ScrapeWorkDetails(
+            source: ScrapeSourceId.avwiki,
+            code: 'AUTO-002',
+            title: '分類補查作品',
+            genres: ['單體'],
+          ),
+          'AUTO-003': ScrapeWorkDetails(
+            source: ScrapeSourceId.avwiki,
+            code: 'AUTO-003',
+            title: '分類補查作品',
+            genres: ['VR'],
           ),
         },
       );
@@ -371,6 +384,12 @@ void main() {
             code: 'AUTO-001',
             title: '分類補查作品',
             genres: ['單體'],
+          ),
+          'AUTO-002': const ScrapeWorkDetails(
+            source: ScrapeSourceId.avbase,
+            code: 'AUTO-002',
+            title: '分類補查作品',
+            genres: ['VR'],
           ),
         },
       );
@@ -401,17 +420,28 @@ void main() {
       );
 
       expect(result.saved, 1);
+      expect(result.excluded, 2);
       expect(result.review, 0);
       expect(result.failed, 0);
       expect(result.partialSuccess, isFalse);
-      expect(primary.detailRequests, ['AUTO-001']);
-      expect(evidence.detailRequests, ['AUTO-001']);
+      expect(
+        primary.detailRequests,
+        unorderedEquals(['AUTO-001', 'AUTO-002', 'AUTO-003']),
+      );
+      expect(
+        evidence.detailRequests,
+        unorderedEquals(['AUTO-001', 'AUTO-002']),
+      );
+      expect(
+        (await database.getWorksForActress(actressId)).single['code'],
+        'AUTO-001',
+      );
       expect(evidence.searchRequests, 0);
       expect(
         progress.any(
           (item) =>
-              item.supplementalEvidenceCompleted == 1 &&
-              item.supplementalEvidenceTotal == 1,
+              item.supplementalEvidenceCompleted == 2 &&
+              item.supplementalEvidenceTotal == 2,
         ),
         isTrue,
       );
@@ -663,14 +693,28 @@ final class _SoneDetailTransport implements AvBaseTransport, AvWikiTransport {
   @override
   Future<String> get(Uri uri) async {
     requests.add(uri);
-    if (requests.length == 2 && requests.first.host != uri.host) {
-      _bothSitesStarted.complete();
-    }
-    await _bothSitesStarted.future.timeout(const Duration(seconds: 2));
     final code = uri.pathSegments
         .where((segment) => segment.isNotEmpty)
         .last
         .toUpperCase();
+    if (code == 'TAG-010') {
+      return uri.host == 'www.avbase.net'
+          ? '<link rel="canonical" href="$uri"><h1>作品</h1>'
+          : '<main><article><h1>作品</h1><dl class="dltable">'
+                '<dt>メーカー品番</dt><dd>TAG-010</dd></dl></article></main>';
+    }
+    if (!_bothSitesStarted.isCompleted &&
+        requests
+                .where(
+                  (request) => request.path.toUpperCase().contains('SONE-'),
+                )
+                .map((request) => request.host)
+                .toSet()
+                .length ==
+            2) {
+      _bothSitesStarted.complete();
+    }
+    await _bothSitesStarted.future.timeout(const Duration(seconds: 2));
     if (code == 'SONE-561' && uri.host == 'www.avbase.net') {
       evidenceWaiting.complete();
       await releaseEvidence.future;

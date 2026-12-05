@@ -518,7 +518,13 @@ void main() {
             ],
           ),
         ],
-        detailsByCode: const {},
+        detailsByCode: const {
+          'MIZD-270': ScrapeWorkDetails(
+            source: ScrapeSourceId.avbase,
+            code: 'MIZD-270',
+            title: '普通作品名',
+          ),
+        },
       );
       final observer = _RecordingScrapeObserver();
       final service = WorksScrapeService(
@@ -546,7 +552,7 @@ void main() {
       expect(result.excluded, 0);
       expect(result.review, 0);
       expect(javbus.detailRequests, ['MIZD-270']);
-      expect(avbase.detailRequests, isEmpty);
+      expect(avbase.detailRequests, ['MIZD-270']);
       expect(
         result.sourceResults[ScrapeSourceId.javbus]?.state,
         ScrapeSourceRunState.success,

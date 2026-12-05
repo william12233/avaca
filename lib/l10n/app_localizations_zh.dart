@@ -532,7 +532,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get scrapeCategoryWhitelistDescription =>
-      '儲存命中任一所選分類的作品。未選擇分類時納入全部作品。無法判定分類的作品會保留並標記為待複核。';
+      '任一已確認的類型未勾選就排除。全不勾選時停用篩選。無法判定的作品保留為待檢視。';
 
   @override
   String get scrapeCategorySingle => '單體';
@@ -1302,7 +1302,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get scrapeCategoryRetrospectiveNotSelected => '屬於未選取的回顧或舊作重用類型';
 
   @override
-  String get scrapeCategoryNotSelected => '不符合所選類型';
+  String get scrapeCategoryNotSelected => '含未選取的類型';
 
   @override
   String get scrapeJobRetryFailed => '只重試失敗作品';
@@ -2134,7 +2134,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get scrapeCategoryWhitelistDescription =>
-      '保存命中任一所选分类的作品。未选择分类时纳入全部作品。无法判定分类的作品会保留并标记为待复核。';
+      '任一已确认的类型未勾选就排除。全不勾选时停用筛选。无法判定的作品保留为待复核。';
 
   @override
   String get scrapeCategorySingle => '单体';
@@ -2904,7 +2904,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get scrapeCategoryRetrospectiveNotSelected => '属于未选取的回顾或旧作重用类型';
 
   @override
-  String get scrapeCategoryNotSelected => '不符合所选类型';
+  String get scrapeCategoryNotSelected => '含未选择的类型';
 
   @override
   String get scrapeJobRetryFailed => '只重试失败作品';
@@ -3736,7 +3736,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get scrapeCategoryWhitelistDescription =>
-      '儲存命中任一所選分類的作品。未選擇分類時納入全部作品。無法判定分類的作品會保留並標記為待複核。';
+      '任一已確認的類型未勾選就排除。全不勾選時停用篩選。無法判定的作品保留為待檢視。';
 
   @override
   String get scrapeCategorySingle => '單體';
@@ -4506,7 +4506,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get scrapeCategoryRetrospectiveNotSelected => '屬於未選取的回顧或舊作重用類型';
 
   @override
-  String get scrapeCategoryNotSelected => '不符合所選類型';
+  String get scrapeCategoryNotSelected => '含未選取的類型';
 
   @override
   String get scrapeJobRetryFailed => '只重試失敗作品';

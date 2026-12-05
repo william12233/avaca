@@ -539,7 +539,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get scrapeCategoryWhitelistDescription =>
-      'Save works matching any selected category. With no category selected, all works are included. Works that cannot be classified are kept and marked for review.';
+      'Exclude a work if any confirmed category is unchecked. Leaving all categories unchecked turns the filter off. Unclassified works are kept for review.';
 
   @override
   String get scrapeCategorySingle => 'Single';
@@ -1351,7 +1351,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Retrospective or reused work outside the selected categories';
 
   @override
-  String get scrapeCategoryNotSelected => 'Outside the selected categories';
+  String get scrapeCategoryNotSelected => 'Has an unchecked category';
 
   @override
   String get scrapeJobRetryFailed => 'Retry failed works only';

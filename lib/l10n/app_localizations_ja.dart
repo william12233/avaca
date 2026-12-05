@@ -533,7 +533,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get scrapeCategoryWhitelistDescription =>
-      '選択した分類のいずれかに一致する作品を保存します。未選択の場合はすべての作品を対象にします。判定できない作品は保存し、要確認として記録します。';
+      '確認済みの分類に未選択のものがあれば除外します。すべて未選択の場合は絞り込みを無効にします。分類不明の作品は要確認として保存します。';
 
   @override
   String get scrapeCategorySingle => '単体';
@@ -1313,7 +1313,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get scrapeCategoryRetrospectiveNotSelected => '選択外の総集編または旧作の再利用';
 
   @override
-  String get scrapeCategoryNotSelected => '選択したカテゴリの対象外';
+  String get scrapeCategoryNotSelected => '未選択の分類を含む';
 
   @override
   String get scrapeJobRetryFailed => '失敗した作品だけ再試行';
@@ -2150,7 +2150,7 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get scrapeCategoryWhitelistDescription =>
-      '選択した分類のいずれかに一致する作品を保存します。未選択の場合はすべての作品を対象にします。判定できない作品は保存し、要確認として記録します。';
+      '確認済みの分類に未選択のものがあれば除外します。すべて未選択の場合は絞り込みを無効にします。分類不明の作品は要確認として保存します。';
 
   @override
   String get scrapeCategorySingle => '単体';
@@ -2930,7 +2930,7 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get scrapeCategoryRetrospectiveNotSelected => '選択外の総集編または旧作の再利用';
 
   @override
-  String get scrapeCategoryNotSelected => '選択したカテゴリの対象外';
+  String get scrapeCategoryNotSelected => '未選択の分類を含む';
 
   @override
   String get scrapeJobRetryFailed => '失敗した作品だけ再試行';

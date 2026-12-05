@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.7.9 - 2026-12-05
+
+- Require every confirmed Japanese work category to be selected before saving.
+  For example, a single-performer VR work requires both Single and VR.
+- Check other available sources before keeping a provisional match when the
+  filter has unchecked categories. Keep unclassified works for review.
+- Clarify the category filter and exclusion messages. Leaving all categories
+  unchecked turns the filter off.
+
 ## 1.7.8 - 2026-12-05
 
 - Corroborate single and shared cast across catalog sources using the same

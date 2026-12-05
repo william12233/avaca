@@ -1190,7 +1190,12 @@ class WorksScrapeService {
               unavailable.addAll(result.unavailableCategoryEvidence);
             },
             remainingGroups: (groups) => groups
-                .where((group) => decide(group.identityKey).reviewRequired)
+                .where(
+                  (group) => ScrapeCategoryClassifier.shouldCheckOtherSources(
+                    decide(group.identityKey),
+                    selectedCategories,
+                  ),
+                )
                 .toList(),
           ),
       ]),

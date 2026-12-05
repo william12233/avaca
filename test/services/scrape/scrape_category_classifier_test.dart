@@ -80,29 +80,50 @@ void main() {
     },
   );
 
-  test('selected categories use OR matching', () {
+  test('a work is kept only when every confirmed category is selected', () {
     final classification = ScrapeCategoryClassifier.classify(
       details: [
         const ScrapeWorkDetails(
           source: ScrapeSourceId.javbus,
           code: 'TEST-001',
-          title: 'Photo work',
-          genres: ['写真'],
+          title: 'Work',
+          genres: ['単体作品', 'VR'],
         ),
       ],
     );
 
-    final decision = ScrapeCategoryClassifier.decide(
-      selectedCategories: const [
-        ScrapeWorkCategory.single,
-        ScrapeWorkCategory.photo,
+    for (final (selected, action) in const [
+      (
+        [ScrapeWorkCategory.single, ScrapeWorkCategory.vr],
+        ScrapeFinalAction.keep,
+      ),
+      ([ScrapeWorkCategory.single], ScrapeFinalAction.exclude),
+      ([ScrapeWorkCategory.vr], ScrapeFinalAction.exclude),
+    ]) {
+      final decision = ScrapeCategoryClassifier.decide(
+        selectedCategories: selected,
+        classification: classification,
+      );
+      expect(decision.finalAction, action);
+      expect(decision.reviewRequired, isFalse);
+    }
+  });
+
+  test('reports the unchecked VR type when retrospective is selected', () {
+    final classification = ScrapeCategoryClassifier.classify(
+      catalogEvidence: const [
+        ScrapeCatalogWorkEvidence(
+          source: ScrapeSourceId.avbase,
+          tags: ['総集編', 'VR'],
+        ),
       ],
+    );
+    final decision = ScrapeCategoryClassifier.decide(
+      selectedCategories: const [ScrapeWorkCategory.retrospective],
       classification: classification,
     );
-
-    expect(decision.finalAction, ScrapeFinalAction.keep);
-    expect(decision.reason, 'category_match');
-    expect(decision.reviewRequired, isFalse);
+    expect(decision.finalAction, ScrapeFinalAction.exclude);
+    expect(decision.reason, 'category_not_selected');
   });
 
   test('opposing work-level cast labels still require review', () {
@@ -166,7 +187,7 @@ void main() {
       expect(classification.categories, isEmpty);
       expect(decision.finalAction, ScrapeFinalAction.keepReview);
       expect(decision.reason, 'category_unresolved');
-      expect(decision.toMetadata()['categoryPolicyVersion'], 'category-v4');
+      expect(decision.toMetadata()['categoryPolicyVersion'], 'category-v5');
     },
   );
 
@@ -214,7 +235,7 @@ void main() {
   );
 
   test(
-    'unverified cast evidence stays reviewable even with an explicit VR tag',
+    'an unchecked VR tag excludes the work even if its cast is unverified',
     () {
       const roster = [
         WorkPerformer(name: '出演者 A'),
@@ -251,7 +272,7 @@ void main() {
             selectedCategories: [ScrapeWorkCategory.multi],
             classification: classification,
           ).finalAction,
-          ScrapeFinalAction.keepReview,
+          ScrapeFinalAction.exclude,
         );
       }
     },

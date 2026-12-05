@@ -167,7 +167,7 @@ void main() {
   );
 
   test(
-    'escalates only the unresolved work for secondary provenance evidence',
+    'checks secondary evidence for both provisional matches and unknown works',
     () async {
       final fixture = await _Fixture.create();
       addTearDown(fixture.dispose);
@@ -232,7 +232,10 @@ void main() {
         unorderedEquals(['NEW-002', 'UNKNOWN-002']),
       );
       expect(secondary.worksCalls, 1);
-      expect(secondary.detailRequests, ['UNKNOWN-002']);
+      expect(
+        secondary.detailRequests,
+        unorderedEquals(['NEW-002', 'UNKNOWN-002']),
+      );
     },
   );
 

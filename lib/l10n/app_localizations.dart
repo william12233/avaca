@@ -1126,7 +1126,7 @@ abstract class AppLocalizations {
   /// No description provided for @scrapeCategoryWhitelistDescription.
   ///
   /// In zh_TW, this message translates to:
-  /// **'儲存命中任一所選分類的作品。未選擇分類時納入全部作品。無法判定分類的作品會保留並標記為待複核。'**
+  /// **'任一已確認的類型未勾選就排除。全不勾選時停用篩選。無法判定的作品保留為待檢視。'**
   String get scrapeCategoryWhitelistDescription;
 
   /// No description provided for @scrapeCategorySingle.
@@ -2566,7 +2566,7 @@ abstract class AppLocalizations {
   /// No description provided for @scrapeCategoryNotSelected.
   ///
   /// In zh_TW, this message translates to:
-  /// **'不符合所選類型'**
+  /// **'含未選取的類型'**
   String get scrapeCategoryNotSelected;
 
   /// No description provided for @scrapeJobRetryFailed.

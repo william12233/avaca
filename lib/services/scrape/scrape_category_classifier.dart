@@ -29,18 +29,12 @@ final class ScrapeCategoryClassification {
   ScrapeCategoryEvidenceState stateFor(Iterable<ScrapeWorkCategory> selected) {
     final selectedSet = selected.toSet();
     if (selectedSet.isEmpty) return ScrapeCategoryEvidenceState.matched;
-    if (categories.any(selectedSet.contains)) {
-      return ScrapeCategoryEvidenceState.matched;
+    if (!selectedSet.containsAll(categories)) {
+      return ScrapeCategoryEvidenceState.knownOther;
     }
-    final castUnresolved =
-        selectedSet.any(ScrapeCategoryClassifier._castCategories.contains) &&
-        !categories.any(ScrapeCategoryClassifier._castCategories.contains) &&
-        !categories.contains(ScrapeWorkCategory.retrospective);
-    return categories.isEmpty ||
-            castUnresolved ||
-            reviewReason != 'category_unresolved'
+    return categories.isEmpty || reviewReason != 'category_unresolved'
         ? ScrapeCategoryEvidenceState.unknown
-        : ScrapeCategoryEvidenceState.knownOther;
+        : ScrapeCategoryEvidenceState.matched;
   }
 }
 
@@ -86,7 +80,7 @@ final class ScrapeCategoryDecision {
 final class ScrapeCategoryClassifier {
   const ScrapeCategoryClassifier._();
 
-  static const version = 'category-v4';
+  static const version = 'category-v5';
 
   static const _castCategories = {
     ScrapeWorkCategory.single,
@@ -435,7 +429,10 @@ final class ScrapeCategoryClassifier {
     final reason = switch (state) {
       ScrapeCategoryEvidenceState.matched => 'category_match',
       ScrapeCategoryEvidenceState.knownOther =>
-        classification.categories.contains(ScrapeWorkCategory.retrospective)
+        !selected.contains(ScrapeWorkCategory.retrospective) &&
+                classification.categories.contains(
+                  ScrapeWorkCategory.retrospective,
+                )
             ? 'category_retrospective_not_selected'
             : 'category_not_selected',
       ScrapeCategoryEvidenceState.unknown =>
@@ -453,6 +450,16 @@ final class ScrapeCategoryClassifier {
       evidenceSources: classification.sources.toList(growable: false),
     );
   }
+
+  /// A keep decision can change if another source confirms an unchecked type.
+  static bool shouldCheckOtherSources(
+    ScrapeCategoryDecision decision,
+    Iterable<ScrapeWorkCategory> selectedCategories,
+  ) =>
+      decision.reviewRequired ||
+      (decision.finalAction == ScrapeFinalAction.keep &&
+          selectedCategories.isNotEmpty &&
+          selectedCategories.toSet().length < ScrapeWorkCategory.values.length);
 
   static bool _matchesCategory(ScrapeWorkCategory category, String raw) {
     final value = _tokenKey(raw);
