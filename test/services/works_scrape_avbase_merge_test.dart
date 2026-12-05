@@ -200,67 +200,80 @@ void main() {
     expect(work['series'], 'AvBase 系列');
   });
 
-  test('waits for enabled catalog union before resolving details', () async {
-    final directory = await Directory.systemTemp.createTemp(
-      'avaca_list_barrier_test_',
-    );
-    final database = AppDatabase.forTesting(
-      baseDir: directory.path,
-      databaseFactory: databaseFactoryFfi,
-    );
-    addTearDown(() async {
-      await database.close();
-      await directory.delete(recursive: true);
-    });
-    await database.init();
-    await database.addActress(name: '測試女優');
-    final actressId =
-        (await (await database.database).query('actresses')).single['id']
-            as int;
-    final gate = Completer<void>();
-    final started = Completer<void>();
-    final javbus = _FakeScrapeSource(
-      id: ScrapeSourceId.javbus,
-      title: 'JavBus',
-      studio: null,
-      durationMinutes: 10,
-      performerCount: 1,
-    );
-    final avbase = _FakeScrapeSource(
-      id: ScrapeSourceId.avbase,
-      title: 'AvBase',
-      studio: null,
-      durationMinutes: 10,
-      performerCount: 1,
-      worksGate: gate,
-      worksStarted: started,
-    );
-    final service = WorksScrapeService(
-      db: database,
-      sources: {ScrapeSourceId.javbus: javbus, ScrapeSourceId.avbase: avbase},
-      workImageDownloader: _FakeWorkImageDownloader(),
-      imageDirectory: directory.path,
-      javBusDetailDelay: Duration.zero,
-    );
-    addTearDown(service.close);
+  test(
+    'starts detail on discovery and waits to commit the catalog union',
+    () async {
+      final directory = await Directory.systemTemp.createTemp(
+        'avaca_list_barrier_test_',
+      );
+      final database = AppDatabase.forTesting(
+        baseDir: directory.path,
+        databaseFactory: databaseFactoryFfi,
+      );
+      addTearDown(() async {
+        await database.close();
+        await directory.delete(recursive: true);
+      });
+      await database.init();
+      await database.addActress(name: '測試女優');
+      final actressId =
+          (await (await database.database).query('actresses')).single['id']
+              as int;
+      final gate = Completer<void>();
+      final started = Completer<void>();
+      final detailStarted = Completer<void>();
+      final javbus = _FakeScrapeSource(
+        id: ScrapeSourceId.javbus,
+        title: 'JavBus',
+        detailStarted: detailStarted,
+        studio: null,
+        durationMinutes: 10,
+        performerCount: 1,
+      );
+      final avbase = _FakeScrapeSource(
+        id: ScrapeSourceId.avbase,
+        title: 'AvBase',
+        studio: null,
+        durationMinutes: 10,
+        performerCount: 1,
+        worksGate: gate,
+        worksStarted: started,
+      );
+      final service = WorksScrapeService(
+        db: database,
+        sources: {ScrapeSourceId.javbus: javbus, ScrapeSourceId.avbase: avbase},
+        workImageDownloader: _FakeWorkImageDownloader(),
+        imageDirectory: directory.path,
+        javBusDetailDelay: Duration.zero,
+      );
+      addTearDown(service.close);
 
-    final scrape = service.scrape(
-      actressId: actressId,
-      actressName: '測試女優',
-      options: const WorkScrapeOptions(syncDetails: false),
-      sourceSettings: const ScrapeSourceSettings(
-        actressDetailsSource: ScrapeSourceId.javbus,
-        worksSources: [ScrapeSourceId.javbus, ScrapeSourceId.avbase],
-      ),
-    );
-    await started.future;
-    await Future<void>.delayed(Duration.zero);
-    expect(javbus.detailRequests, 0);
-    expect(avbase.detailRequests, 0);
-    gate.complete();
-    expect((await scrape).saved, 1);
-    expect(javbus.detailRequests, 1);
-  });
+      final scrape = service.scrape(
+        actressId: actressId,
+        actressName: '測試女優',
+        options: const WorkScrapeOptions(syncDetails: false),
+        sourceSettings: const ScrapeSourceSettings(
+          actressDetailsSource: ScrapeSourceId.javbus,
+          worksSources: [ScrapeSourceId.javbus, ScrapeSourceId.avbase],
+        ),
+      );
+      try {
+        await started.future.timeout(const Duration(seconds: 5));
+        await detailStarted.future.timeout(const Duration(seconds: 5));
+        expect(await database.getWorkCountForActress(actressId), 0);
+        expect(avbase.detailRequests, 0);
+      } finally {
+        gate.complete();
+      }
+      expect((await scrape).saved, 1);
+      expect(javbus.detailRequests, 1);
+      expect(avbase.detailRequests, 0);
+      expect(
+        (await database.getWorksForActress(actressId)).single['title'],
+        'JavBus',
+      );
+    },
+  );
 
   test(
     'stores a special edition suffix when no ordinary edition exists',
@@ -327,6 +340,7 @@ final class _FakeScrapeSource implements ScrapeSource {
     this.failDetails = false,
     this.worksGate,
     this.worksStarted,
+    this.detailStarted,
   });
 
   @override
@@ -341,6 +355,7 @@ final class _FakeScrapeSource implements ScrapeSource {
   final bool failDetails;
   final Completer<void>? worksGate;
   final Completer<void>? worksStarted;
+  final Completer<void>? detailStarted;
   int detailRequests = 0;
 
   final _actressUri = Uri.parse('https://example.test/talents/test');
@@ -382,12 +397,21 @@ final class _FakeScrapeSource implements ScrapeSource {
   }) async {
     if (worksStarted?.isCompleted == false) worksStarted!.complete();
     await worksGate?.future;
+    onProgress?.call(
+      ScrapeCollectionProgress(
+        currentPage: 1,
+        totalPages: 1,
+        discovered: firstPage.works.length,
+        newWorks: firstPage.works,
+      ),
+    );
     return firstPage.works;
   }
 
   @override
   Future<ScrapeWorkDetails> fetchWorkDetails(ScrapeWorkSummary work) async {
     detailRequests++;
+    if (detailStarted?.isCompleted == false) detailStarted!.complete();
     if (failDetails) throw StateError('simulated detail failure');
     return ScrapeWorkDetails(
       source: id,

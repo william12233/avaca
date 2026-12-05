@@ -1,7 +1,8 @@
-import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show listEquals;
+
+import 'frame_image.dart';
 import 'package:flutter/material.dart';
 import 'package:avaca/l10n/app_localizations.dart';
 import 'app_glass_components.dart';
@@ -153,8 +154,8 @@ class ActressCard extends StatelessWidget {
     if (path != null && path.trim().isNotEmpty) {
       return ClipRRect(
         borderRadius: BorderRadius.circular(_imageBorderRadius),
-        child: Image.file(
-          File(path),
+        child: FrameImage.file(
+          path,
           fit: BoxFit.cover,
           errorBuilder: (context, error, stackTrace) {
             return _buildEmptyImagePlaceholder(context);

@@ -1,7 +1,6 @@
 import '../core/database.dart';
 import '../models/catalog_identity.dart';
 import '../models/scrape_job.dart';
-import '../models/scrape_exclusion_policy.dart';
 import '../models/scrape_source_settings.dart';
 import '../models/work_scrape_options.dart';
 import 'avbase/avbase_client.dart';
@@ -23,15 +22,10 @@ import 'website_verification.dart';
 import 'works_scrape_service.dart';
 
 class WorksScrapeSession {
-  WorksScrapeSession({
-    required this.service,
-    required this.javBusTransport,
-    required this.policySnapshot,
-  });
+  WorksScrapeSession({required this.service, required this.javBusTransport});
 
   final WorksScrapeService service;
   final HttpJavBusTransport? javBusTransport;
-  final ScrapePolicySnapshot policySnapshot;
 }
 
 class WorksScrapeSessionFactory {
@@ -48,12 +42,6 @@ class WorksScrapeSessionFactory {
       job.sourceSettingsSnapshot,
     );
     final options = WorkScrapeOptions.decode(job.optionsSnapshot);
-    final policySnapshot = ScrapePolicySnapshot.fromEncoded(
-      encoded: job.rulesSnapshot,
-      exactAllows: options.exactAllows,
-      autoExcludeDerivedWorks: options.autoExcludeDerivedWorks,
-      exactDenies: options.exactDenies,
-    );
     final categoryEvidenceSources = options.selectedCategories.isEmpty
         ? const <ScrapeSourceId>[]
         : ScrapeSourceRegistry.categoryEvidenceSources;
@@ -179,7 +167,6 @@ class WorksScrapeSessionFactory {
     return WorksScrapeSession(
       service: service,
       javBusTransport: javBusTransport,
-      policySnapshot: policySnapshot,
     );
   }
 

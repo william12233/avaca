@@ -1,6 +1,6 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
+
+import 'frame_image.dart';
 
 class LocalWorkImage extends StatelessWidget {
   const LocalWorkImage({
@@ -26,9 +26,9 @@ class LocalWorkImage extends StatelessWidget {
   }
 
   Widget _image(String imagePath, Widget Function() onUnavailable) {
-    if (imagePath.isNotEmpty && File(imagePath).existsSync()) {
-      return Image.file(
-        File(imagePath),
+    if (imagePath.isNotEmpty) {
+      return FrameImage.file(
+        imagePath,
         fit: fit,
         errorBuilder: (context, error, stackTrace) => onUnavailable(),
       );

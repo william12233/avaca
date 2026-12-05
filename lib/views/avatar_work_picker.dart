@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 
 import '../components/aligned_app_bar_back_button.dart';
@@ -9,7 +7,7 @@ import '../components/local_work_image.dart';
 import '../core/app_motion.dart';
 import '../core/database.dart';
 import '../l10n/app_localizations.dart';
-import '../services/catalog/catalog_image.dart';
+import '../components/frame_image.dart';
 
 typedef _WorkImages = ({
   String code,
@@ -38,28 +36,21 @@ class _AvatarWorkPickerState extends State<AvatarWorkPicker> {
 
   Future<List<_WorkImages>> _loadWorks() async {
     final rows = await widget.db.getWorksForActress(widget.actressId);
-    final works = <_WorkImages>[];
-    for (final row in rows) {
-      if (!mounted) break;
-      final card = await _readableImage(row['card_image_path']);
-      final detail = row['card_image_path'] == row['detail_image_path']
-          ? card
-          : await _readableImage(row['detail_image_path']);
-      if (card == null && detail == null) continue;
-      works.add((
-        code: row['code']?.toString() ?? '',
-        title: row['title']?.toString() ?? '',
-        card: card,
-        detail: detail,
-      ));
-    }
-    return works;
+    return [
+      for (final row in rows)
+        if (_imagePath(row['card_image_path']) != null ||
+            _imagePath(row['detail_image_path']) != null)
+          (
+            code: row['code']?.toString() ?? '',
+            title: row['title']?.toString() ?? '',
+            card: _imagePath(row['card_image_path']),
+            detail: _imagePath(row['detail_image_path']),
+          ),
+    ];
   }
 
-  Future<String?> _readableImage(Object? value) async {
-    if (value is! String || value.isEmpty) return null;
-    return await localCatalogImageDimensions(value) == null ? null : value;
-  }
+  String? _imagePath(Object? value) =>
+      value is String && value.isNotEmpty ? value : null;
 
   Future<void> _chooseImage(_WorkImages work) async {
     final l10n = AppLocalizations.of(context);
@@ -145,7 +136,10 @@ class _AvatarWorkPickerState extends State<AvatarWorkPicker> {
                 leading: SizedBox(
                   width: 48,
                   height: 56,
-                  child: LocalWorkImage(path: (work.card ?? work.detail)!),
+                  child: LocalWorkImage(
+                    path: work.card ?? '',
+                    fallbackPath: work.detail,
+                  ),
                 ),
                 title: Text(work.code),
                 subtitle: work.title == work.code ? null : Text(work.title),
@@ -193,15 +187,21 @@ class _ImageOption extends StatelessWidget {
       ),
     );
     if (location == null) return _preview(context, unavailable);
-    return Image.file(
-      File(location),
-      fit: BoxFit.contain,
-      cacheHeight: 360,
-      excludeFromSemantics: true,
-      frameBuilder: (context, child, frame, _) => frame == null
-          ? _preview(context, const Center(child: CircularProgressIndicator()))
-          : _preview(context, child, selection: location),
-      errorBuilder: (context, _, _) => _preview(context, unavailable),
+    return LayoutBuilder(
+      builder: (context, constraints) => FrameImage.file(
+        location,
+        width: (constraints.maxWidth - 16).clamp(0.0, double.infinity),
+        height: 120,
+        fit: BoxFit.contain,
+        excludeFromSemantics: true,
+        frameBuilder: (context, child, frame, _) => frame == null
+            ? _preview(
+                context,
+                const Center(child: CircularProgressIndicator()),
+              )
+            : _preview(context, child, selection: location),
+        errorBuilder: (context, _, _) => _preview(context, unavailable),
+      ),
     );
   }
 }

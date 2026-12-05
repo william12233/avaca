@@ -1,7 +1,8 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+
+import '../components/frame_image.dart';
 import 'package:flutter/material.dart';
 
 import '../components/adaptive_page_layout.dart';
@@ -298,7 +299,7 @@ class _WorksViewState extends State<WorksView> {
 
       if (report.databaseCommitted) {
         for (final imagePath in report.cacheEvictionPaths) {
-          await FileImage(File(imagePath)).evict();
+          evictFrameFileImage(imagePath);
         }
 
         await controller.reloadWorks();

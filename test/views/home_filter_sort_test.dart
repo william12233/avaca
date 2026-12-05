@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:avaca/components/frame_image.dart';
 import 'package:avaca/components/actress_card.dart';
 import 'package:avaca/controllers/settings_controller.dart';
 import 'package:avaca/core/app_appearance.dart';
@@ -327,12 +328,12 @@ void main() {
     expect(find.text(longTitle), findsOneWidget);
     final backdrop = find.byKey(const ValueKey('random-work-background'));
     final foreground = find.byKey(const ValueKey('random-work-detail'));
-    Image imageFor(Finder layer) => tester.widget<Image>(
-      find.descendant(of: layer, matching: find.byType(Image)),
+    FrameImage imageFor(Finder layer) => tester.widget<FrameImage>(
+      find.descendant(of: layer, matching: find.byType(FrameImage)),
     );
-    expect(imageFor(backdrop).image, thumbnail);
+    expect(imageFor(backdrop).source, thumbnail);
     expect(imageFor(backdrop).fit, BoxFit.cover);
-    expect(imageFor(foreground).image, detail);
+    expect(imageFor(foreground).source, detail);
     expect(imageFor(foreground).fit, BoxFit.contain);
     expect(
       tester.getRect(backdrop),
@@ -370,7 +371,14 @@ void main() {
     };
     await tester.tap(appTitle);
     await tester.pumpAndSettle();
-    expect(imageFor(foreground).image, thumbnail);
+    final fallback = find.descendant(
+      of: foreground,
+      matching: find.byWidgetPredicate(
+        (widget) => widget is FrameImage && widget.source == thumbnail,
+      ),
+    );
+    await _waitForImage(tester, fallback);
+    expect(fallback, findsOneWidget);
     await tester.tap(find.text('關閉'));
     await tester.pumpAndSettle();
 
@@ -383,7 +391,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('TEST-003'), findsOneWidget);
     expect(find.text('沒有縮圖的作品'), findsOneWidget);
-    expect(find.byIcon(Icons.movie_outlined), findsOneWidget);
+    final placeholder = find.byIcon(Icons.movie_outlined);
+    await _waitForImage(tester, placeholder);
+    expect(placeholder, findsOneWidget);
     expect(database.randomWorkQueries, 3);
     expect(tester.takeException(), isNull);
 
@@ -435,4 +445,13 @@ Widget _homeApp(
     },
     home: HomeView(db: database, settingsController: settings),
   );
+}
+
+Future<void> _waitForImage(WidgetTester tester, Finder finder) async {
+  for (var attempt = 0; attempt < 100 && finder.evaluate().isEmpty; attempt++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 5)),
+    );
+    await tester.pump(const Duration(milliseconds: 16));
+  }
 }

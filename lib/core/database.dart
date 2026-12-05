@@ -14,6 +14,12 @@ import '../models/work.dart';
 import '../models/work_storage.dart';
 import 'platform_adapter.dart';
 
+part 'database/collection_queries.dart';
+part 'database/managed_images.dart';
+part 'database/schema.dart';
+
+part 'database/transfers.dart';
+
 typedef ManagedFileDelete = Future<void> Function(File file);
 typedef DeleteTransactionCommittedCallback = Future<void> Function();
 typedef ManagedImageCanonicalPathResolver = String Function(String path);
@@ -445,33 +451,15 @@ class AppDatabase {
     return _database!;
   }
 
-  /// Runs a portable-data import inside the same serialized image lifecycle
-  /// used by the normal CRUD flows. Callers must finish writing any referenced
-  /// managed files before invoking this transaction.
   Future<T> runDataTransferTransaction<T>(
     Future<T> Function(DatabaseExecutor transaction) operation,
-  ) {
-    return runManagedImageLifecycle(() async {
-      final db = await database;
-      return db.transaction(operation);
-    });
-  }
+  ) => _runTransfer(operation);
 
-  /// Resolves an existing stored image only when it is a valid managed image.
-  /// Portable export code must never copy an arbitrary absolute path.
-  Future<File?> resolveManagedImageForTransfer(String? imagePath) async {
-    final value = imagePath?.trim();
-    if (value == null || value.isEmpty) return null;
-    final validated = await _validateManagedImage(value);
-    return validated.exists ? validated.resolvedFile : null;
-  }
+  Future<File?> resolveManagedImageForTransfer(String? imagePath) =>
+      _resolveTransferImage(imagePath);
 
-  /// Flushes pending managed-file deletions after an import transaction has
-  /// committed new references.
-  Future<ManagedFileCleanupReport> flushDataTransferFileDeletions() async {
-    final db = await database;
-    return _flushPendingFileDeletions(db);
-  }
+  Future<ManagedFileCleanupReport> flushDataTransferFileDeletions() =>
+      _flushTransferFiles();
 
   // 關閉資料庫連線並重置初始化狀態。
   Future<void> close() async {
@@ -486,465 +474,17 @@ class AppDatabase {
     _initialized = false;
   }
 
-  // 建立收藏資料的基礎資料表。
-  Future<void> _createBaseTable(Database db) async {
-    await db.execute('''
-      CREATE TABLE IF NOT EXISTS actresses (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        name TEXT NOT NULL UNIQUE,
-        img_path TEXT,
-        birth_date TEXT,
-        modified_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-      )
-    ''');
-  }
-
-  // 確保收藏資料表存在，並補齊舊資料庫可能缺少的欄位。
-  Future<void> _migrateActressesTable(Database db) async {
-    await _createBaseTable(db);
-
-    final columns = await _getTableColumns(db, 'actresses');
-
-    if (!columns.contains('main_type')) {
-      await db.execute(
-        "ALTER TABLE actresses ADD COLUMN main_type TEXT DEFAULT ''",
-      );
-    }
-
-    if (!columns.contains('tags')) {
-      await db.execute("ALTER TABLE actresses ADD COLUMN tags TEXT DEFAULT ''");
-    }
-
-    if (!columns.contains('memo')) {
-      await db.execute("ALTER TABLE actresses ADD COLUMN memo TEXT DEFAULT ''");
-    }
-
-    if (!columns.contains('height')) {
-      await db.execute(
-        "ALTER TABLE actresses ADD COLUMN height TEXT DEFAULT ''",
-      );
-    }
-
-    if (!columns.contains('weight')) {
-      await db.execute(
-        "ALTER TABLE actresses ADD COLUMN weight TEXT DEFAULT ''",
-      );
-    }
-
-    if (!columns.contains('bwh')) {
-      await db.execute("ALTER TABLE actresses ADD COLUMN bwh TEXT DEFAULT ''");
-    }
-
-    if (!columns.contains('cup')) {
-      await db.execute("ALTER TABLE actresses ADD COLUMN cup TEXT DEFAULT ''");
-    }
-
-    if (!columns.contains('modified_at')) {
-      await db.execute(
-        'ALTER TABLE actresses ADD COLUMN modified_at TIMESTAMP DEFAULT NULL',
-      );
-      await db.execute(
-        'UPDATE actresses SET modified_at = CURRENT_TIMESTAMP WHERE modified_at IS NULL',
-      );
-    }
-
-    if (!columns.contains('birth_date')) {
-      await db.execute(
-        'ALTER TABLE actresses ADD COLUMN birth_date TEXT DEFAULT NULL',
-      );
-    }
-
-    const ratingColumns = {
-      'rating_face',
-      'rating_chest',
-      'rating_body',
-      'rating_charm',
-    };
-    for (final column in ratingColumns) {
-      if (!columns.contains(column)) {
-        await db.execute('ALTER TABLE actresses ADD COLUMN $column INTEGER');
-      }
-    }
-  }
-
-  // 讀取指定資料表目前擁有的欄位名稱。
-  Future<Set<String>> _getTableColumns(Database db, String tableName) async {
-    final tableInfo = await db.rawQuery('PRAGMA table_info($tableName)');
-
-    return tableInfo
-        .map((column) => column['name']?.toString())
-        .whereType<String>()
-        .toSet();
-  }
-
-  // 建立作品資料與女優、作品多對多關聯。
-  Future<void> _createWorksTables(Database db) async {
-    await db.execute('''
-      CREATE TABLE IF NOT EXISTS works (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        code TEXT NOT NULL COLLATE NOCASE UNIQUE,
-        title TEXT NOT NULL,
-        release_date TEXT,
-        duration_minutes INTEGER,
-        studio TEXT,
-        publisher TEXT,
-        series TEXT,
-        card_image_path TEXT,
-        detail_image_path TEXT,
-        is_stored INTEGER NOT NULL DEFAULT 0,
-        storage_cracked INTEGER NOT NULL DEFAULT 0,
-        storage_original INTEGER NOT NULL DEFAULT 0,
-        storage_subtitles INTEGER NOT NULL DEFAULT 0,
-        storage_quality TEXT,
-        storage_frame_rate INTEGER,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        modified_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-      )
-    ''');
-    final columns = await _getTableColumns(db, 'works');
-    final storageOptionsNeedMigration =
-        !columns.contains('storage_cracked') ||
-        !columns.contains('storage_original') ||
-        !columns.contains('storage_subtitles');
-    if (!columns.contains('is_stored')) {
-      await db.execute(
-        'ALTER TABLE works ADD COLUMN is_stored INTEGER NOT NULL DEFAULT 0',
-      );
-    }
-    if (!columns.contains('storage_cracked')) {
-      await db.execute(
-        'ALTER TABLE works ADD COLUMN storage_cracked INTEGER NOT NULL DEFAULT 0',
-      );
-    }
-    if (!columns.contains('storage_original')) {
-      await db.execute(
-        'ALTER TABLE works ADD COLUMN storage_original INTEGER NOT NULL DEFAULT 0',
-      );
-    }
-    if (!columns.contains('storage_subtitles')) {
-      await db.execute(
-        'ALTER TABLE works ADD COLUMN storage_subtitles INTEGER NOT NULL DEFAULT 0',
-      );
-    }
-    if (!columns.contains('storage_quality')) {
-      await db.execute('ALTER TABLE works ADD COLUMN storage_quality TEXT');
-    }
-    if (!columns.contains('storage_frame_rate')) {
-      await db.execute(
-        'ALTER TABLE works ADD COLUMN storage_frame_rate INTEGER',
-      );
-    }
-    if (storageOptionsNeedMigration) {
-      await db.execute('''
-        UPDATE works
-        SET is_stored = 0,
-            storage_cracked = 0,
-            storage_original = 0,
-            storage_subtitles = 0,
-            storage_quality = NULL,
-            storage_frame_rate = NULL
-      ''');
-    }
-    await db.execute('''
-      CREATE TABLE IF NOT EXISTS actress_works (
-        actress_id INTEGER NOT NULL,
-        work_id INTEGER NOT NULL,
-        PRIMARY KEY (actress_id, work_id),
-        FOREIGN KEY (actress_id) REFERENCES actresses(id) ON DELETE CASCADE,
-        FOREIGN KEY (work_id) REFERENCES works(id) ON DELETE CASCADE
-      )
-    ''');
-    await db.execute('''
-      CREATE TABLE IF NOT EXISTS work_performers (
-        work_id INTEGER NOT NULL,
-        source TEXT NOT NULL,
-        name TEXT NOT NULL COLLATE NOCASE,
-        source_uri TEXT,
-        PRIMARY KEY (work_id, source, name),
-        FOREIGN KEY (work_id) REFERENCES works(id) ON DELETE CASCADE
-      )
-    ''');
-    await db.execute('''
-      CREATE TABLE IF NOT EXISTS actress_aliases (
-        actress_id INTEGER NOT NULL,
-        alias TEXT NOT NULL COLLATE NOCASE,
-        PRIMARY KEY (actress_id, alias),
-        FOREIGN KEY (actress_id) REFERENCES actresses(id) ON DELETE CASCADE
-      )
-    ''');
-    await db.execute('''
-      CREATE TABLE IF NOT EXISTS actress_catalog_profiles (
-        source TEXT NOT NULL,
-        external_id TEXT NOT NULL,
-        actress_id INTEGER NOT NULL REFERENCES actresses(id) ON DELETE CASCADE,
-        name TEXT NOT NULL,
-        PRIMARY KEY (source, external_id),
-        UNIQUE (actress_id, source)
-      )
-    ''');
-    await db.execute('''
-      CREATE TABLE IF NOT EXISTS unidentified_works (
-        work_id INTEGER PRIMARY KEY REFERENCES works(id) ON DELETE CASCADE
-      )
-    ''');
-    await db.execute(
-      'CREATE INDEX IF NOT EXISTS idx_actress_aliases_actress '
-      'ON actress_aliases(actress_id, alias COLLATE NOCASE)',
-    );
-    await db.execute(
-      'CREATE INDEX IF NOT EXISTS idx_actress_works_work '
-      'ON actress_works(work_id)',
-    );
-    await db.execute('''
-      CREATE TABLE IF NOT EXISTS pending_file_deletions (
-        path TEXT PRIMARY KEY
-      )
-    ''');
-  }
-
-  // Operational tables are additive and idempotent so existing version-1
-  // databases receive the same schema on open without rewriting user data.
-  Future<void> _createOperationalTables(Database db) async {
-    await db.execute('''
-      CREATE TABLE IF NOT EXISTS work_field_provenance (
-        work_id INTEGER NOT NULL,
-        field TEXT NOT NULL,
-        source TEXT NOT NULL,
-        source_uri TEXT,
-        observed_at TEXT,
-        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        PRIMARY KEY (work_id, field),
-        FOREIGN KEY (work_id) REFERENCES works(id) ON DELETE CASCADE
-      )
-    ''');
-    await db.execute(
-      'CREATE INDEX IF NOT EXISTS idx_work_field_provenance_source '
-      'ON work_field_provenance(source, field)',
-    );
-    await db.execute('''
-      CREATE TABLE IF NOT EXISTS scrape_jobs (
-        id TEXT PRIMARY KEY,
-        actress_id INTEGER NOT NULL,
-        actress_name_snapshot TEXT NOT NULL,
-        state TEXT NOT NULL,
-        phase TEXT NOT NULL,
-        options_snapshot TEXT NOT NULL,
-        source_settings_snapshot TEXT NOT NULL,
-        catalog_scope TEXT NOT NULL DEFAULT '',
-        rules_version_snapshot TEXT NOT NULL,
-        rules_snapshot TEXT NOT NULL,
-        retry_target_codes TEXT NOT NULL DEFAULT '[]',
-        discovered_count INTEGER NOT NULL DEFAULT 0,
-        raw_discovered_count INTEGER NOT NULL DEFAULT 0,
-        duplicate_count INTEGER NOT NULL DEFAULT 0,
-        detail_completed_count INTEGER NOT NULL DEFAULT 0,
-        detail_total_count INTEGER NOT NULL DEFAULT 0,
-        processed_count INTEGER NOT NULL DEFAULT 0,
-        saved_count INTEGER NOT NULL DEFAULT 0,
-        excluded_count INTEGER NOT NULL DEFAULT 0,
-        failed_count INTEGER NOT NULL DEFAULT 0,
-        review_count INTEGER NOT NULL DEFAULT 0,
-        supplemental_evidence_completed_count INTEGER NOT NULL DEFAULT 0,
-        supplemental_evidence_total_count INTEGER NOT NULL DEFAULT 0,
-        image_failure_count INTEGER NOT NULL DEFAULT 0,
-        attempt_count INTEGER NOT NULL DEFAULT 0,
-        created_at TEXT NOT NULL,
-        started_at TEXT,
-        updated_at TEXT NOT NULL,
-        finished_at TEXT,
-        last_error TEXT,
-        FOREIGN KEY (actress_id) REFERENCES actresses(id) ON DELETE CASCADE
-      )
-    ''');
-    await db.execute(
-      'CREATE INDEX IF NOT EXISTS idx_scrape_jobs_actress_state '
-      'ON scrape_jobs(actress_id, state, updated_at DESC)',
-    );
-    final scrapeJobColumns = await _getTableColumns(db, 'scrape_jobs');
-    for (final column in const {
-      'raw_discovered_count': 'INTEGER NOT NULL DEFAULT 0',
-      'duplicate_count': 'INTEGER NOT NULL DEFAULT 0',
-      'detail_completed_count': 'INTEGER NOT NULL DEFAULT 0',
-      'detail_total_count': 'INTEGER NOT NULL DEFAULT 0',
-      'review_count': 'INTEGER NOT NULL DEFAULT 0',
-      'catalog_scope': "TEXT NOT NULL DEFAULT ''",
-      'supplemental_evidence_completed_count': 'INTEGER NOT NULL DEFAULT 0',
-      'supplemental_evidence_total_count': 'INTEGER NOT NULL DEFAULT 0',
-    }.entries) {
-      if (!scrapeJobColumns.contains(column.key)) {
-        await db.execute(
-          'ALTER TABLE scrape_jobs ADD COLUMN ${column.key} ${column.value}',
-        );
-      }
-    }
-    await db.execute(
-      'CREATE INDEX IF NOT EXISTS idx_scrape_jobs_state_updated '
-      'ON scrape_jobs(state, updated_at DESC)',
-    );
-    await db.execute('''
-      CREATE UNIQUE INDEX IF NOT EXISTS idx_scrape_jobs_active_scope
-      ON scrape_jobs(actress_id, catalog_scope)
-      WHERE state IN ('queued', 'running', 'paused', 'waiting_for_verification')
-    ''');
-    await db.execute(
-      'DROP INDEX IF EXISTS idx_scrape_jobs_one_active_per_actress',
-    );
-    await db.execute('''
-      CREATE TABLE IF NOT EXISTS scrape_job_items (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        job_id TEXT NOT NULL,
-        canonical_code TEXT NOT NULL,
-        observed_raw_code TEXT,
-        state TEXT NOT NULL,
-        stage TEXT,
-        attempt_count INTEGER NOT NULL DEFAULT 0,
-        last_error TEXT,
-        created_at TEXT NOT NULL,
-        updated_at TEXT NOT NULL,
-        UNIQUE(job_id, canonical_code),
-        FOREIGN KEY (job_id) REFERENCES scrape_jobs(id) ON DELETE CASCADE
-      )
-    ''');
-    await db.execute(
-      'CREATE INDEX IF NOT EXISTS idx_scrape_job_items_job_state '
-      'ON scrape_job_items(job_id, state, updated_at DESC)',
-    );
-    await db.execute('''
-      CREATE TABLE IF NOT EXISTS scrape_job_source_progress (
-        job_id TEXT NOT NULL,
-        source TEXT NOT NULL,
-        phase TEXT NOT NULL,
-        current_value INTEGER NOT NULL DEFAULT 0,
-        total_value INTEGER NOT NULL DEFAULT 0,
-        total_known INTEGER NOT NULL DEFAULT 0,
-        work_code TEXT,
-        discovered_count INTEGER NOT NULL DEFAULT 0,
-        state TEXT,
-        last_error TEXT,
-        updated_at TEXT NOT NULL,
-        PRIMARY KEY (job_id, source),
-        FOREIGN KEY (job_id) REFERENCES scrape_jobs(id) ON DELETE CASCADE
-      )
-    ''');
-    await db.execute('''
-      CREATE TABLE IF NOT EXISTS scrape_job_events (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        job_id TEXT NOT NULL,
-        item_id INTEGER,
-        canonical_code TEXT,
-        source TEXT,
-        severity TEXT NOT NULL,
-        stage TEXT NOT NULL,
-        message TEXT NOT NULL,
-        metadata_json TEXT NOT NULL DEFAULT '{}',
-        created_at TEXT NOT NULL,
-        FOREIGN KEY (job_id) REFERENCES scrape_jobs(id) ON DELETE CASCADE,
-        FOREIGN KEY (item_id) REFERENCES scrape_job_items(id) ON DELETE SET NULL
-      )
-    ''');
-    final sourceProgressColumns = await _getTableColumns(
-      db,
-      'scrape_job_source_progress',
-    );
-    if (!sourceProgressColumns.contains('discovered_count')) {
-      await db.execute(
-        'ALTER TABLE scrape_job_source_progress '
-        'ADD COLUMN discovered_count INTEGER NOT NULL DEFAULT 0',
-      );
-    }
-    await db.execute(
-      'CREATE INDEX IF NOT EXISTS idx_scrape_job_events_job_time '
-      'ON scrape_job_events(job_id, created_at DESC, id DESC)',
-    );
-    await db.execute(
-      'CREATE INDEX IF NOT EXISTS idx_scrape_job_events_source_severity '
-      'ON scrape_job_events(source, severity, created_at DESC)',
-    );
-  }
-
   // 依搜尋、分類與排序條件取得收藏列表。
   Future<List<Map<String, Object?>>> getAllActresses({
     String searchKeyword = '',
     String filterType = '全部',
     String sortBy = '新增時間 (新到舊)',
-  }) async {
-    final db = await database;
-    final whereClauses = <String>['1=1'];
-    final params = <Object?>[];
+  }) => _queryActresses(
+    searchKeyword: searchKeyword,
+    filterType: filterType,
+    sortBy: sortBy,
+  );
 
-    if (searchKeyword.isNotEmpty) {
-      whereClauses.add('name LIKE ?');
-      params.add('%$searchKeyword%');
-    }
-
-    if (filterType != '全部') {
-      whereClauses.add('main_type LIKE ?');
-      params.add('%$filterType%');
-    }
-
-    const ratingAverage = '''
-      CASE
-        WHEN rating_face IS NULL AND rating_chest IS NULL
-          AND rating_body IS NULL AND rating_charm IS NULL THEN NULL
-        ELSE (
-          (COALESCE(rating_face, 0) + COALESCE(rating_chest, 0) +
-           COALESCE(rating_body, 0) + COALESCE(rating_charm, 0)) * 1.0 /
-          ((CASE WHEN rating_face IS NULL THEN 0 ELSE 1 END) +
-           (CASE WHEN rating_chest IS NULL THEN 0 ELSE 1 END) +
-           (CASE WHEN rating_body IS NULL THEN 0 ELSE 1 END) +
-           (CASE WHEN rating_charm IS NULL THEN 0 ELSE 1 END))
-        )
-      END
-    ''';
-    final orderBy = switch (sortBy) {
-      '新增時間 (新到舊)' => 'id DESC',
-      '新增時間 (舊到新)' => 'id ASC',
-      '修改時間 (新到舊)' => 'modified_at DESC, id DESC',
-      '修改時間 (舊到新)' => 'modified_at ASC, id DESC',
-      '年齡 (低到高)' => 'birth_date IS NULL, birth_date DESC, id DESC',
-      '年齡 (高到低)' => 'birth_date IS NULL, birth_date ASC, id DESC',
-      '名稱 (A-Z)' => 'name ASC',
-      '名稱 (Z-A)' => 'name DESC',
-      'rating_face_desc' =>
-        'rating_face IS NULL ASC, rating_face DESC, name COLLATE NOCASE ASC, id ASC',
-      'rating_chest_desc' =>
-        'rating_chest IS NULL ASC, rating_chest DESC, name COLLATE NOCASE ASC, id ASC',
-      'rating_body_desc' =>
-        'rating_body IS NULL ASC, rating_body DESC, name COLLATE NOCASE ASC, id ASC',
-      'rating_charm_desc' =>
-        'rating_charm IS NULL ASC, rating_charm DESC, name COLLATE NOCASE ASC, id ASC',
-      'rating_average_desc' =>
-        '($ratingAverage) IS NULL ASC, ($ratingAverage) DESC, name COLLATE NOCASE ASC, id ASC',
-      _ => 'id DESC',
-    };
-
-    final rows = await db.rawQuery('''
-      SELECT id, name, img_path, main_type,
-             rating_face, rating_chest, rating_body, rating_charm,
-             $ratingAverage AS rating_average
-      FROM actresses
-      WHERE ${whereClauses.join(' AND ')}
-      ORDER BY $orderBy
-      ''', params);
-
-    return rows
-        .map(
-          (row) => {
-            'id': row['id'],
-            'name': row['name'],
-            'img_path': row['img_path'],
-            'main_type': row['main_type'],
-            'rating_face': row['rating_face'],
-            'rating_chest': row['rating_chest'],
-            'rating_body': row['rating_body'],
-            'rating_charm': row['rating_charm'],
-            'rating_average': row['rating_average'],
-          },
-        )
-        .toList();
-  }
-
-  // 依 id 取得單筆收藏的詳細資料。
   Future<Map<String, Object?>?> getActressById(int actressId) async {
     final db = await database;
 
@@ -1101,31 +641,10 @@ class AppDatabase {
     'storage_frame_rate',
   ];
 
-  Future<Map<String, Object?>?> getRandomWork() async {
-    final db = await database;
-    final rows = await db.query(
-      'works',
-      columns: const ['code', 'title', 'card_image_path', 'detail_image_path'],
-      orderBy: 'RANDOM()',
-      limit: 1,
-    );
-    return rows.isEmpty ? null : rows.single;
-  }
+  Future<Map<String, Object?>?> getRandomWork() => _queryRandomWork();
 
-  // 取得指定女優的本機作品，最新發行日期優先。
-  Future<List<Map<String, Object?>>> getWorksForActress(int actressId) async {
-    final db = await database;
-    return db.rawQuery(
-      '''
-      SELECT ${_workColumns.map((column) => 'w.$column').join(', ')}
-      FROM works w
-      INNER JOIN actress_works aw ON aw.work_id = w.id
-      WHERE aw.actress_id = ?
-      ORDER BY w.release_date IS NULL, w.release_date DESC, w.id DESC
-      ''',
-      [actressId],
-    );
-  }
+  Future<List<Map<String, Object?>>> getWorksForActress(int actressId) =>
+      _queryWorksForActress(actressId);
 
   Future<List<Map<String, Object?>>> getUnidentifiedWorks() async {
     final db = await database;
@@ -1597,11 +1116,47 @@ class AppDatabase {
     return (actressId: result.actressId!, workId: result.workId);
   }
 
-  Future<({int? actressId, int workId})> _upsertCollectedWork({
+  Future<Map<String, Object?>?> getCollectedWork(String code) async =>
+      _findCollectedWork(await database, code);
+
+  Future<({Set<String> savedImages, Set<String> retiredImages})>
+  upsertScrapedActressWork({
+    required int actressId,
+    required Work work,
+    required bool missingOnly,
+    required Iterable<WorkFieldProvenance> provenance,
+    required List<WorkPerformer>? performers,
+    required String? performerSource,
+  }) async {
+    final result = await _upsertCollectedWork(
+      actressId: actressId,
+      work: work,
+      missingOnly: missingOnly,
+      provenance: provenance,
+      performers: performers,
+      performerSource: performerSource,
+      reconcileImages: true,
+    );
+    return (
+      savedImages: result.savedImages,
+      retiredImages: result.retiredImages,
+    );
+  }
+
+  Future<
+    ({
+      int? actressId,
+      int workId,
+      Set<String> savedImages,
+      Set<String> retiredImages,
+    })
+  >
+  _upsertCollectedWork({
     ({String name, String? alias})? newFc2Card,
     int? actressId,
     required Work work,
     required bool missingOnly,
+    bool reconcileImages = false,
     String? performerSource,
     Iterable<WorkPerformer>? performers,
     Iterable<WorkFieldProvenance>? provenance,
@@ -1634,41 +1189,32 @@ class AppDatabase {
             });
           }
         }
-        final requestedCode = work.code.trim().toUpperCase();
-        final existingRows = await transaction.query(
-          'works',
-          columns: _workColumns,
-          where: 'code = ? COLLATE NOCASE',
-          whereArgs: [requestedCode],
-          limit: 1,
-        );
-        var existing = existingRows.firstOrNull;
-        final productId = fc2ProductId(requestedCode);
-        if (existing == null && productId != null) {
-          final candidates = await transaction.rawQuery(
-            '''
-            WITH fc2 AS (
-              SELECT ${_workColumns.join(', ')},
-                REPLACE(REPLACE(REPLACE(UPPER(code), '-', ''), '_', ''), ' ', '')
-                AS compact_code
-              FROM works WHERE code LIKE 'FC2%'
-            )
-            SELECT ${_workColumns.join(', ')} FROM fc2
-            WHERE LTRIM(SUBSTR(compact_code, 4), '0') = ?
-              OR (compact_code LIKE 'FC2PPV%' AND LTRIM(SUBSTR(compact_code, 7), '0') = ?)
-            ORDER BY id
-            ''',
-            [productId, productId],
-          );
-          existing = candidates
-              .where((row) => fc2ProductId(row['code'] as String) == productId)
-              .firstOrNull;
+        final existing = await _findCollectedWork(transaction, work.code);
+        final repairColumns = <String>{};
+        final savedImages = <String>{};
+        final retiredImages = <String>{};
+        if (reconcileImages) {
+          final incoming = work.toDatabaseMap();
+          for (final column in ['card_image_path', 'detail_image_path']) {
+            final oldPath = existing?[column]?.toString() ?? '';
+            final newPath = incoming[column]?.toString() ?? '';
+            if (newPath.isEmpty || newPath == oldPath) continue;
+            if (missingOnly &&
+                oldPath.isNotEmpty &&
+                await File(oldPath).exists()) {
+              continue;
+            }
+            repairColumns.add(column);
+            savedImages.add(newPath);
+            if (oldPath.isNotEmpty) retiredImages.add(oldPath);
+          }
         }
         final workId = await _upsertWork(
           transaction,
           work,
           missingOnly: missingOnly,
           existingId: existing?['id'] as int?,
+          repairColumns: repairColumns,
         );
         if (provenance != null) {
           await _upsertWorkProvenance(
@@ -1717,9 +1263,56 @@ class AppDatabase {
             );
           }
         }
-        return (actressId: targetActressId, workId: workId);
+        for (final retiredPath in retiredImages) {
+          await transaction.insert('pending_file_deletions', {
+            'path': retiredPath,
+          }, conflictAlgorithm: ConflictAlgorithm.ignore);
+        }
+        return (
+          actressId: targetActressId,
+          workId: workId,
+          savedImages: savedImages,
+          retiredImages: retiredImages,
+        );
       });
     });
+  }
+
+  Future<Map<String, Object?>?> _findCollectedWork(
+    DatabaseExecutor executor,
+    String code,
+  ) async {
+    final requestedCode = code.trim().toUpperCase();
+    final existingRows = await executor.query(
+      'works',
+      columns: _workColumns,
+      where: 'code = ? COLLATE NOCASE',
+      whereArgs: [requestedCode],
+      limit: 1,
+    );
+    var existing = existingRows.firstOrNull;
+    final productId = fc2ProductId(requestedCode);
+    if (existing == null && productId != null) {
+      final candidates = await executor.rawQuery(
+        '''
+        WITH fc2 AS (
+          SELECT ${_workColumns.join(', ')},
+            REPLACE(REPLACE(REPLACE(UPPER(code), '-', ''), '_', ''), ' ', '')
+            AS compact_code
+          FROM works WHERE code LIKE 'FC2%'
+        )
+        SELECT ${_workColumns.join(', ')} FROM fc2
+        WHERE LTRIM(SUBSTR(compact_code, 4), '0') = ?
+          OR (compact_code LIKE 'FC2PPV%' AND LTRIM(SUBSTR(compact_code, 7), '0') = ?)
+        ORDER BY id
+        ''',
+        [productId, productId],
+      );
+      existing = candidates
+          .where((row) => fc2ProductId(row['code'] as String) == productId)
+          .firstOrNull;
+    }
+    return existing;
   }
 
   Future<void> _upsertWorkProvenance(
@@ -1909,6 +1502,7 @@ class AppDatabase {
     Work work, {
     required bool missingOnly,
     int? existingId,
+    Set<String> repairColumns = const {},
   }) async {
     final values = work.toDatabaseMap();
     final code = values['code'] as String;
@@ -1942,7 +1536,7 @@ class AppDatabase {
     ];
     final assignments = updatable
         .map((column) {
-          if (missingOnly) {
+          if (missingOnly && !repairColumns.contains(column)) {
             return '$column = CASE '
                 "WHEN $column IS NULL OR TRIM(CAST($column AS TEXT)) = '' "
                 'THEN COALESCE(?, $column) ELSE $column END';
@@ -2764,687 +2358,6 @@ class AppDatabase {
   }
 
   // 僅清理由應用程式圖片目錄管理、且已不再被資料庫引用的檔案。
-  Future<ManagedFileCleanupReport> _flushPendingFileDeletions(
-    Database db, {
-    List<_FileDeletionCandidate> validatedCandidates = const [],
-  }) async {
-    final deleted = <String>[];
-    final missing = <String>[];
-    final deferred = <String>[];
-    final rejected = <String>[];
-    final emptyDirectoriesRemoved = <String>[];
-    final records = <ManagedFileCleanupRecord>[];
-    final captureDiagnostics = _shouldCaptureDeletionDiagnostics;
-    var deletedCount = 0;
-    var deletedBytes = 0;
-    var missingCount = 0;
-    var deferredCount = 0;
-    var rejectedCount = 0;
-    final deletedFileKeys = <String>{};
-    void recordDeleted(String pendingPath, _ValidatedManagedImage validated) {
-      deletedCount++;
-      if (captureDiagnostics) {
-        deleted.add(pendingPath);
-      }
-      final canonicalFilePath = validated.canonicalFilePath;
-      if (canonicalFilePath != null && deletedFileKeys.add(canonicalFilePath)) {
-        deletedBytes += validated.bytes;
-      }
-    }
-
-    void recordMissing(String pendingPath) {
-      missingCount++;
-      if (captureDiagnostics) {
-        missing.add(pendingPath);
-      }
-    }
-
-    void recordDeferred(String pendingPath) {
-      deferredCount++;
-      if (captureDiagnostics) {
-        deferred.add(pendingPath);
-      }
-    }
-
-    void recordRejected(String pendingPath) {
-      rejectedCount++;
-      if (captureDiagnostics) {
-        rejected.add(pendingPath);
-      }
-    }
-
-    final candidatesByPendingPath = <String, List<_FileDeletionCandidate>>{};
-    for (final candidate in validatedCandidates) {
-      candidatesByPendingPath
-          .putIfAbsent(candidate.pendingPath, () => [])
-          .add(candidate);
-    }
-
-    Future<void> appendRecords({
-      required String pendingPath,
-      required List<_FileDeletionCandidate> candidates,
-      required String deleteResult,
-      required int databaseReferenceCount,
-      String? rejectionReason,
-      required bool existsAfter,
-    }) async {
-      if (!captureDiagnostics) {
-        return;
-      }
-      for (final candidate in candidates) {
-        final before = candidate.validated;
-        final existsBefore =
-            before.exists || await _diagnosticPathExists(before);
-        final bytesBefore = before.bytes == 0
-            ? await _diagnosticPathBytes(before)
-            : before.bytes;
-        records.add(
-          ManagedFileCleanupRecord(
-            kind: candidate.kind,
-            databaseStoredPath: candidate.databaseStoredPath,
-            normalizedPath: before.normalizedPath,
-            resolvedAbsolutePath: before.canonicalFilePath,
-            managedRoot: before.canonicalRootPath,
-            existsBefore: existsBefore,
-            databaseReferenceCount: databaseReferenceCount,
-            classifyResult: before.status.name,
-            deleteResult: deleteResult,
-            rejectionReason: rejectionReason ?? before.reason,
-            existsAfter: existsAfter,
-            bytesBefore: bytesBefore,
-          ),
-        );
-      }
-    }
-
-    try {
-      final pending = await db.query('pending_file_deletions');
-      final referencedCounts = await _referencedManagedImageCounts(db);
-      final processedKeys = <String>{};
-
-      for (final row in pending) {
-        final pendingPath = row['path']?.toString();
-        if (pendingPath == null) {
-          await _removePendingFileDeletion(db, null);
-          recordRejected('<null>');
-          _writeSecurityWarning('<null>', 'pending path is null');
-          continue;
-        }
-
-        final candidates =
-            candidatesByPendingPath[pendingPath] ??
-            [
-              _FileDeletionCandidate(
-                kind: 'pending',
-                databaseStoredPath: pendingPath,
-                validated: await _validateManagedImage(pendingPath),
-              ),
-            ];
-        final validated = candidates.first.validated;
-        switch (validated.status) {
-          case _ManagedImageStatus.missing:
-            await _removePendingFileDeletion(db, pendingPath);
-            recordMissing(pendingPath);
-            await appendRecords(
-              pendingPath: pendingPath,
-              candidates: candidates,
-              deleteResult: 'missing',
-              databaseReferenceCount: 0,
-              existsAfter: false,
-            );
-            continue;
-          case _ManagedImageStatus.rejected:
-            await _removePendingFileDeletion(db, pendingPath);
-            recordRejected(pendingPath);
-            _writeSecurityWarning(pendingPath, validated.reason);
-            await appendRecords(
-              pendingPath: pendingPath,
-              candidates: candidates,
-              deleteResult: 'rejected',
-              databaseReferenceCount: 0,
-              rejectionReason: validated.reason,
-              existsAfter: await _diagnosticPathExists(validated),
-            );
-            continue;
-          case _ManagedImageStatus.valid:
-            final imageFile = validated.resolvedFile!;
-            final fileKey = _fileKey(imageFile.path);
-            final databaseReferenceCount = referencedCounts[fileKey] ?? 0;
-            if (!processedKeys.add(fileKey)) {
-              await _removePendingFileDeletion(db, pendingPath);
-              recordRejected(pendingPath);
-              await appendRecords(
-                pendingPath: pendingPath,
-                candidates: candidates,
-                deleteResult: 'rejected',
-                databaseReferenceCount: databaseReferenceCount,
-                rejectionReason: 'duplicate canonical pending path',
-                existsAfter: await imageFile.exists(),
-              );
-              continue;
-            }
-            if (databaseReferenceCount > 0) {
-              await _removePendingFileDeletion(db, pendingPath);
-              recordRejected(pendingPath);
-              _writeSecurityWarning(
-                pendingPath,
-                'path remains referenced by another database row',
-              );
-              await appendRecords(
-                pendingPath: pendingPath,
-                candidates: candidates,
-                deleteResult: 'rejected',
-                databaseReferenceCount: databaseReferenceCount,
-                rejectionReason:
-                    'path remains referenced by another database row',
-                existsAfter: await imageFile.exists(),
-              );
-              continue;
-            }
-
-            try {
-              await _deleteManagedFile(validated);
-              if (await imageFile.exists()) {
-                recordDeferred(pendingPath);
-                await appendRecords(
-                  pendingPath: pendingPath,
-                  candidates: candidates,
-                  deleteResult: 'deferred',
-                  databaseReferenceCount: databaseReferenceCount,
-                  rejectionReason: 'delete completed without removing file',
-                  existsAfter: true,
-                );
-                continue;
-              }
-              await _removePendingFileDeletion(db, pendingPath);
-              recordDeleted(pendingPath, validated);
-              await appendRecords(
-                pendingPath: pendingPath,
-                candidates: candidates,
-                deleteResult: 'deleted',
-                databaseReferenceCount: databaseReferenceCount,
-                existsAfter: false,
-              );
-            } on FileSystemException catch (error) {
-              if (!await imageFile.exists()) {
-                await _removePendingFileDeletion(db, pendingPath);
-                recordMissing(pendingPath);
-                await appendRecords(
-                  pendingPath: pendingPath,
-                  candidates: candidates,
-                  deleteResult: 'missing',
-                  databaseReferenceCount: databaseReferenceCount,
-                  existsAfter: false,
-                );
-              } else {
-                recordDeferred(pendingPath);
-                stderr.writeln('圖片刪除失敗，將於下次啟動重試: $error');
-                await appendRecords(
-                  pendingPath: pendingPath,
-                  candidates: candidates,
-                  deleteResult: 'deferred',
-                  databaseReferenceCount: databaseReferenceCount,
-                  rejectionReason: error.message,
-                  existsAfter: true,
-                );
-              }
-            }
-        }
-      }
-      emptyDirectoriesRemoved.addAll(
-        await _pruneEmptyManagedImageDirectories(),
-      );
-    } on DatabaseException catch (error) {
-      stderr.writeln('待刪圖片清理資料庫操作失敗: $error');
-    } on FileSystemException catch (error) {
-      stderr.writeln('待刪圖片暫時無法驗證，將於下次啟動重試: $error');
-    }
-
-    return ManagedFileCleanupReport(
-      deleted: deleted,
-      missing: missing,
-      deferred: deferred,
-      rejected: rejected,
-      emptyDirectoriesRemoved: emptyDirectoriesRemoved,
-      records: records,
-      deletedCount: deletedCount,
-      deletedBytes: deletedBytes,
-      missingCount: missingCount,
-      deferredCount: deferredCount,
-      rejectedCount: rejectedCount,
-    );
-  }
-
-  Future<Map<String, int>> _referencedManagedImageCounts(Database db) async {
-    final referencedPaths = <String>{
-      ...(await db.query(
-        'actresses',
-        columns: ['img_path'],
-      )).map((row) => row['img_path']?.toString()).whereType<String>(),
-      ...(await db.query(
-            'works',
-            columns: ['card_image_path', 'detail_image_path'],
-          ))
-          .expand(
-            (work) => [
-              work['card_image_path']?.toString(),
-              work['detail_image_path']?.toString(),
-            ],
-          )
-          .whereType<String>(),
-    }..removeWhere((value) => value.trim().isEmpty);
-    final counts = <String, int>{};
-    for (final referencedPath in referencedPaths) {
-      final validated = await _validateManagedImage(referencedPath);
-      if (validated.status == _ManagedImageStatus.valid) {
-        final key = _fileKey(validated.resolvedFile!.path);
-        counts[key] = (counts[key] ?? 0) + 1;
-      }
-    }
-    return counts;
-  }
-
-  Future<bool> _diagnosticPathExists(_ValidatedManagedImage validation) async {
-    final candidatePath =
-        validation.canonicalFilePath ?? validation.normalizedPath;
-    return candidatePath != null && await File(candidatePath).exists();
-  }
-
-  Future<int> _diagnosticPathBytes(_ValidatedManagedImage validation) async {
-    final candidatePath =
-        validation.canonicalFilePath ?? validation.normalizedPath;
-    if (candidatePath == null) {
-      return 0;
-    }
-    try {
-      return await File(candidatePath).length();
-    } on FileSystemException {
-      return 0;
-    }
-  }
-
-  Future<void> _removePendingFileDeletion(Database db, String? pendingPath) {
-    if (pendingPath == null) {
-      return db.delete('pending_file_deletions', where: 'path IS NULL');
-    }
-    return db.delete(
-      'pending_file_deletions',
-      where: 'path = ?',
-      whereArgs: [pendingPath],
-    );
-  }
-
-  Future<void> _deleteManagedFile(_ValidatedManagedImage validated) {
-    final file = validated.resolvedFile;
-    if (file == null) {
-      throw StateError('Only a validated managed image may be deleted.');
-    }
-    return _deleteFileOverride?.call(file) ?? file.delete();
-  }
-
-  Future<_ValidatedManagedImage> _validateManagedImage(String imagePath) async {
-    final trimmed = imagePath.trim();
-    final lexicalRoot = path.normalize(
-      path.absolute(_normalizeAndroidPrivateDataAlias(imgDir)),
-    );
-    final managedRoot = await _canonicalManagedImageRoot();
-    if (trimmed.isEmpty) {
-      return _ValidatedManagedImage.rejected(
-        originalPath: imagePath,
-        reason: 'path is empty',
-        normalizedPath: null,
-        managedRoot: managedRoot,
-      );
-    }
-    final candidates = _managedImagePathCandidates(trimmed);
-    String? safeMissingPath;
-    String? rejectedPath;
-    String? rejectedReason;
-
-    for (final candidate in candidates) {
-      final lexicalPath = path.normalize(path.absolute(candidate));
-      if (!_isWithinPath(lexicalRoot, lexicalPath)) {
-        rejectedPath ??= lexicalPath;
-        rejectedReason ??= 'path is outside image root';
-        continue;
-      }
-      safeMissingPath ??= lexicalPath;
-
-      final entityType = await FileSystemEntity.type(
-        lexicalPath,
-        followLinks: false,
-      );
-      if (entityType == FileSystemEntityType.notFound) {
-        continue;
-      }
-      if (entityType != FileSystemEntityType.file) {
-        rejectedPath = lexicalPath;
-        rejectedReason = 'path is not a regular image file';
-        continue;
-      }
-      if (!_isManagedImageFile(lexicalPath)) {
-        rejectedPath = lexicalPath;
-        rejectedReason = 'path is not a supported image file';
-        continue;
-      }
-
-      final resolvedPath = path.normalize(
-        _normalizeAndroidPrivateDataAlias(
-          await File(lexicalPath).resolveSymbolicLinks(),
-        ),
-      );
-      if (!_isWithinPath(managedRoot, resolvedPath)) {
-        rejectedPath = lexicalPath;
-        rejectedReason = 'canonical path resolves outside image root';
-        continue;
-      }
-      final imageFile = File(resolvedPath);
-      return _ValidatedManagedImage.valid(
-        originalPath: imagePath,
-        resolvedFile: imageFile,
-        normalizedPath: lexicalPath,
-        canonicalFilePath: resolvedPath,
-        canonicalRootPath: managedRoot,
-        exists: true,
-        bytes: await imageFile.length(),
-      );
-    }
-
-    if (safeMissingPath != null) {
-      return _ValidatedManagedImage.missing(
-        originalPath: imagePath,
-        normalizedPath: safeMissingPath,
-        managedRoot: managedRoot,
-      );
-    }
-    return _ValidatedManagedImage.rejected(
-      originalPath: imagePath,
-      reason: rejectedReason ?? 'path cannot be resolved under image root',
-      normalizedPath: rejectedPath,
-      managedRoot: managedRoot,
-    );
-  }
-
-  List<String> _managedImagePathCandidates(String storedPath) {
-    final mappedStoredPath =
-        _managedImageCanonicalPathResolver?.call(storedPath) ?? storedPath;
-    final fileUri = Uri.tryParse(mappedStoredPath);
-    if (fileUri != null && fileUri.scheme.toLowerCase() == 'file') {
-      try {
-        return [
-          path.normalize(
-            path.absolute(
-              _normalizeAndroidPrivateDataAlias(
-                fileUri.toFilePath(windows: Platform.isWindows),
-              ),
-            ),
-          ),
-        ];
-      } on ArgumentError {
-        return const [];
-      } on UnsupportedError {
-        return const [];
-      }
-    }
-
-    final resolvedStoredPath = _normalizeAndroidPrivateDataAlias(
-      mappedStoredPath,
-    );
-    final slashPath = resolvedStoredPath.replaceAll('\\', '/');
-    if (slashPath == '/works' || slashPath.startsWith('/works/')) {
-      final suffix = slashPath == '/works'
-          ? ''
-          : slashPath.substring('/works/'.length);
-      return [path.normalize(path.join(imgDir, 'works', suffix))];
-    }
-    if (path.isAbsolute(resolvedStoredPath)) {
-      return [path.normalize(path.absolute(resolvedStoredPath))];
-    }
-
-    final documentsDirectory = path.dirname(baseDir);
-    final candidates = <String>[];
-    void addCandidate(String candidate) {
-      final normalized = path.normalize(path.absolute(candidate));
-      if (!candidates.contains(normalized)) {
-        candidates.add(normalized);
-      }
-    }
-
-    if (slashPath == 'works' || slashPath.startsWith('works/')) {
-      addCandidate(path.join(imgDir, 'scraped', resolvedStoredPath));
-    }
-    addCandidate(path.join(imgDir, resolvedStoredPath));
-    addCandidate(path.join(baseDir, resolvedStoredPath));
-    addCandidate(path.join(documentsDirectory, resolvedStoredPath));
-    if (!slashPath.contains('/')) {
-      addCandidate(path.join(imgDir, 'scraped', 'works', resolvedStoredPath));
-    }
-    return candidates;
-  }
-
-  String _normalizeAndroidPrivateDataAlias(String candidatePath) {
-    const userDataPrefix = '/data/user/0/';
-    if (candidatePath.replaceAll('\\', '/').startsWith(userDataPrefix)) {
-      return '/data/data/${candidatePath.substring(userDataPrefix.length)}';
-    }
-    return candidatePath;
-  }
-
-  bool _isWithinPath(String root, String candidate) {
-    final comparableRoot = Platform.isWindows ? root.toLowerCase() : root;
-    final comparableCandidate = Platform.isWindows
-        ? candidate.toLowerCase()
-        : candidate;
-    return path.equals(comparableRoot, comparableCandidate) ||
-        path.isWithin(comparableRoot, comparableCandidate);
-  }
-
-  bool _isManagedImageFile(String filePath) {
-    const supportedExtensions = {'.jpg', '.jpeg', '.png', '.webp', '.gif'};
-    return supportedExtensions.contains(path.extension(filePath).toLowerCase());
-  }
-
-  Future<String> _canonicalManagedImageRoot() async {
-    return path.normalize(
-      _normalizeAndroidPrivateDataAlias(
-        await Directory(imgDir).resolveSymbolicLinks(),
-      ),
-    );
-  }
-
-  Future<List<String>> _pruneEmptyManagedImageDirectories() async {
-    final root = Directory(imgDir);
-    if (!await root.exists()) {
-      return const [];
-    }
-    final managedRoot = await _canonicalManagedImageRoot();
-    final directories = <Directory>[];
-    await for (final entity in root.list(recursive: true, followLinks: false)) {
-      if (entity is Directory) {
-        directories.add(entity);
-      }
-    }
-    directories.sort((a, b) => b.path.length.compareTo(a.path.length));
-
-    final removed = <String>[];
-    for (final directory in directories) {
-      final resolvedPath = path.normalize(
-        _normalizeAndroidPrivateDataAlias(
-          await directory.resolveSymbolicLinks(),
-        ),
-      );
-      if (!_isWithinPath(managedRoot, resolvedPath)) {
-        _writeSecurityWarning(
-          directory.path,
-          'directory resolves outside image root',
-        );
-        continue;
-      }
-      try {
-        if (await directory.list(followLinks: false).isEmpty) {
-          await directory.delete();
-          removed.add(directory.path);
-        }
-      } on FileSystemException catch (error) {
-        stderr.writeln('空圖片目錄清理失敗: $error');
-      }
-    }
-    return removed;
-  }
-
-  // checkpoint 每次在 transaction 外執行；只有足夠多空頁時才進行 VACUUM。
-  Future<DatabaseMaintenanceReport> _compactDatabaseIfNeeded(
-    Database db,
-  ) async {
-    var walCheckpointAttempted = false;
-    var vacuumAttempted = false;
-    var vacuumCompleted = false;
-    try {
-      walCheckpointAttempted = true;
-      await db.execute('PRAGMA wal_checkpoint(TRUNCATE)');
-    } on DatabaseException catch (error) {
-      stderr.writeln('SQLite WAL checkpoint 失敗: $error');
-    }
-
-    try {
-      final rows = await db.rawQuery('PRAGMA freelist_count');
-      final freePages = (rows.single.values.single as num?)?.toInt() ?? 0;
-      if (freePages >= 32) {
-        vacuumAttempted = true;
-        await db.execute('VACUUM');
-        vacuumCompleted = true;
-      }
-    } on DatabaseException catch (error) {
-      stderr.writeln('SQLite 壓縮失敗: $error');
-    }
-
-    return DatabaseMaintenanceReport(
-      walCheckpointAttempted: walCheckpointAttempted,
-      vacuumAttempted: vacuumAttempted,
-      vacuumCompleted: vacuumCompleted,
-    );
-  }
-
-  Future<Map<String, int>> _tableCounts(Database db) async {
-    const tables = [
-      'actresses',
-      'works',
-      'actress_works',
-      'pending_file_deletions',
-    ];
-    final counts = <String, int>{};
-    for (final table in tables) {
-      final rows = await db.rawQuery('SELECT COUNT(*) AS count FROM $table');
-      counts[table] = (rows.single['count'] as num).toInt();
-    }
-    return counts;
-  }
-
-  Future<ManagedImageStats> _managedImageStats() async {
-    final root = Directory(imgDir);
-    if (!await root.exists()) {
-      return const ManagedImageStats(fileCount: 0, totalBytes: 0);
-    }
-    var fileCount = 0;
-    var totalBytes = 0;
-    await for (final entity in root.list(recursive: true, followLinks: false)) {
-      if (entity is File) {
-        fileCount++;
-        totalBytes += await entity.length();
-      }
-    }
-    return ManagedImageStats(fileCount: fileCount, totalBytes: totalBytes);
-  }
-
-  Future<List<String>> _pendingFileDeletionPaths(Database db) async {
-    final rows = await db.query(
-      'pending_file_deletions',
-      columns: ['path'],
-      orderBy: 'path ASC',
-    );
-    return rows
-        .map((row) => row['path']?.toString())
-        .whereType<String>()
-        .toList(growable: false);
-  }
-
-  bool get _shouldCaptureDeletionDiagnostics {
-    var isDebugBuild = false;
-    assert(() {
-      isDebugBuild = true;
-      return true;
-    }());
-    return isDebugBuild;
-  }
-
-  void _writeStructuredResult(
-    String event,
-    Map<String, Object?> Function() buildResult,
-  ) {
-    assert(() {
-      stderr.writeln(jsonEncode({'event': event, ...buildResult()}));
-      return true;
-    }());
-  }
-
-  void _writeSecurityWarning(String path, String? reason) {
-    _writeStructuredResult(
-      'managed_image_rejected',
-      () => {
-        'path': path,
-        'reason': reason ?? 'managed image validation failed',
-      },
-    );
-  }
-
-  String _fileKey(String filePath) {
-    final normalized = path.normalize(path.absolute(filePath));
-    return Platform.isWindows ? normalized.toLowerCase() : normalized;
-  }
-
-  // 建立設定資料表。
-  Future<void> _createSettingsTable(Database db) async {
-    await db.execute('''
-      CREATE TABLE IF NOT EXISTS settings (
-        key TEXT PRIMARY KEY,
-        value TEXT
-      )
-    ''');
-  }
-
-  Future<void> _retireStashDbSettings(Database db) async {
-    await db.transaction((transaction) async {
-      await transaction.delete(
-        'settings',
-        where: 'key IN (?, ?)',
-        whereArgs: ['stashdb_api_key', 'website_session_stashdb'],
-      );
-      final sources = await transaction.query(
-        'settings',
-        columns: ['value'],
-        where: 'key = ?',
-        whereArgs: [scrapeSourceSettingsKey],
-      );
-      final raw = sources.firstOrNull?['value'] as String?;
-      if (raw != null &&
-          ScrapeSourceSettings.decode(
-            raw,
-          ).worksSources.contains(ScrapeSourceId.stashdb)) {
-        await transaction.update(
-          'settings',
-          {
-            'value': ScrapeSourceSettings.decodePreferences(
-              raw,
-            ).encode(asPreferences: true),
-          },
-          where: 'key = ?',
-          whereArgs: [scrapeSourceSettingsKey],
-        );
-      }
-    });
-  }
-
-  // 寫入或覆蓋指定設定值。
   Future<void> setSetting(String key, String value) async {
     final db = await database;
 
@@ -3478,214 +2391,4 @@ class AppDatabase {
 
     await db.delete('settings', where: 'key = ?', whereArgs: [key]);
   }
-}
-
-class _ManagedImageLifecycleOwner {
-  _ManagedImageLifecycleOwner(this.database);
-
-  final AppDatabase database;
-  bool acceptingNestedOperations = true;
-  var _nestedOperationCount = 0;
-  Completer<void>? _nestedOperationsFinished;
-
-  Future<T> runNested<T>(Future<T> Function() operation) async {
-    _nestedOperationCount++;
-    try {
-      return await operation();
-    } finally {
-      _nestedOperationCount--;
-      if (_nestedOperationCount == 0) {
-        _nestedOperationsFinished?.complete();
-      }
-    }
-  }
-
-  Future<void> close() async {
-    acceptingNestedOperations = false;
-    if (_nestedOperationCount > 0) {
-      await (_nestedOperationsFinished ??= Completer<void>()).future;
-    }
-  }
-}
-
-class _ActressDeletionSnapshot {
-  const _ActressDeletionSnapshot({
-    required this.actressId,
-    required this.actressImagePath,
-    required this.works,
-    required this.targetActressWorkCount,
-    required this.uiWorkIds,
-    required this.fileCandidates,
-  });
-
-  final int actressId;
-  final String? actressImagePath;
-  final List<_WorkDeletionSnapshot> works;
-  final int targetActressWorkCount;
-  final List<int> uiWorkIds;
-  final List<_FileDeletionCandidate> fileCandidates;
-
-  List<int> get workIds => works.map((work) => work.id).toList(growable: false);
-
-  List<ActressDeletionSnapshotWork> get reportWorks => works
-      .map(
-        (work) => ActressDeletionSnapshotWork(
-          workId: work.id,
-          cardImagePath: work.cardImagePath,
-          detailImagePath: work.detailImagePath,
-          actressReferenceCount: work.actressReferenceCount,
-        ),
-      )
-      .toList(growable: false);
-
-  List<_FileDeletionCandidate> selectCandidates(List<int> orphanWorkIds) {
-    final orphanIds = orphanWorkIds.toSet();
-    return fileCandidates
-        .where(
-          (candidate) =>
-              candidate.workId == null || orphanIds.contains(candidate.workId),
-        )
-        .toList(growable: false);
-  }
-}
-
-class _WorkDeletionSnapshot {
-  const _WorkDeletionSnapshot({
-    required this.id,
-    required this.cardImagePath,
-    required this.detailImagePath,
-    required this.actressReferenceCount,
-  });
-
-  final int id;
-  final String? cardImagePath;
-  final String? detailImagePath;
-  final int actressReferenceCount;
-}
-
-class _DeleteTransactionOutcome {
-  const _DeleteTransactionOutcome({
-    required this.orphanWorkIds,
-    required this.actressRowsDeleted,
-    required this.actressWorkRowsDeleted,
-    required this.deletedWorkRows,
-    required this.fileCandidates,
-    required this.cacheEvictionPaths,
-  });
-
-  final List<int> orphanWorkIds;
-  final int actressRowsDeleted;
-  final int actressWorkRowsDeleted;
-  final int deletedWorkRows;
-  final List<_FileDeletionCandidate> fileCandidates;
-  final List<String> cacheEvictionPaths;
-}
-
-class _WorkDeleteTransactionOutcome {
-  const _WorkDeleteTransactionOutcome({
-    required this.deletedWorkIds,
-    required this.deletedActressWorkRows,
-    required this.deletedWorkRows,
-  });
-
-  final List<int> deletedWorkIds;
-  final int deletedActressWorkRows;
-  final int deletedWorkRows;
-}
-
-class _FileDeletionCandidate {
-  const _FileDeletionCandidate({
-    required this.kind,
-    required this.databaseStoredPath,
-    required this.validated,
-    this.workId,
-  });
-
-  final String kind;
-  final String databaseStoredPath;
-  final _ValidatedManagedImage validated;
-  final int? workId;
-
-  String get pendingPath => validated.pendingPath;
-}
-
-enum _ManagedImageStatus { valid, missing, rejected }
-
-class _ValidatedManagedImage {
-  const _ValidatedManagedImage._({
-    required this.originalPath,
-    required this.status,
-    required this.resolvedFile,
-    required this.reason,
-    required this.normalizedPath,
-    required this.canonicalFilePath,
-    required this.canonicalRootPath,
-    required this.exists,
-    required this.bytes,
-  });
-
-  const _ValidatedManagedImage.valid({
-    required String originalPath,
-    required File resolvedFile,
-    required String normalizedPath,
-    required String canonicalFilePath,
-    required String canonicalRootPath,
-    required bool exists,
-    required int bytes,
-  }) : this._(
-         originalPath: originalPath,
-         status: _ManagedImageStatus.valid,
-         resolvedFile: resolvedFile,
-         reason: null,
-         normalizedPath: normalizedPath,
-         canonicalFilePath: canonicalFilePath,
-         canonicalRootPath: canonicalRootPath,
-         exists: exists,
-         bytes: bytes,
-       );
-
-  const _ValidatedManagedImage.missing({
-    required String originalPath,
-    required String normalizedPath,
-    required String managedRoot,
-  }) : this._(
-         originalPath: originalPath,
-         status: _ManagedImageStatus.missing,
-         resolvedFile: null,
-         reason: null,
-         normalizedPath: normalizedPath,
-         canonicalFilePath: normalizedPath,
-         canonicalRootPath: managedRoot,
-         exists: false,
-         bytes: 0,
-       );
-
-  const _ValidatedManagedImage.rejected({
-    required String originalPath,
-    required String reason,
-    required String? normalizedPath,
-    required String managedRoot,
-  }) : this._(
-         originalPath: originalPath,
-         status: _ManagedImageStatus.rejected,
-         resolvedFile: null,
-         reason: reason,
-         normalizedPath: normalizedPath,
-         canonicalFilePath: null,
-         canonicalRootPath: managedRoot,
-         exists: false,
-         bytes: 0,
-       );
-
-  final String originalPath;
-  final _ManagedImageStatus status;
-  final File? resolvedFile;
-  final String? reason;
-  final String? normalizedPath;
-  final String? canonicalFilePath;
-  final String canonicalRootPath;
-  final bool exists;
-  final int bytes;
-
-  String get pendingPath => canonicalFilePath ?? normalizedPath ?? originalPath;
 }

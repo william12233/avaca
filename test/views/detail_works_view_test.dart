@@ -153,6 +153,7 @@ void main() {
     );
     await tester.tap(large);
     await _waitForRealFrame(tester, () => confirmCrop.evaluate().isNotEmpty);
+    await tester.pumpAndSettle();
     expect(find.byType(AvatarWorkPicker), findsNothing);
     await tester.tap(confirmCrop);
     await _waitForRealFrame(

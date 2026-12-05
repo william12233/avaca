@@ -18,6 +18,7 @@ import 'scrape/scrape_classification_context.dart';
 import 'scrape/scrape_models.dart';
 import 'works_scrape_service.dart';
 import 'works_scrape_session_factory.dart';
+import 'website_verification.dart';
 
 class ScrapeJobProgressAccumulator {
   ScrapeJobProgressAccumulator({
@@ -48,6 +49,7 @@ class ScrapeJobProgressAccumulator {
   int supplementalEvidenceCompletedCount;
   int supplementalEvidenceTotalCount;
   final _outcomes = <String, ScrapeWorkOutcomeState>{};
+  final _outcomeCounts = <ScrapeWorkOutcomeState, int>{};
   int _excludedBaseline = 0;
   bool _hasOutcome = false;
 
@@ -85,7 +87,7 @@ class ScrapeJobProgressAccumulator {
         ScrapeJobItemState.failed => ScrapeWorkOutcomeState.failed,
         _ => null,
       };
-      if (outcome != null) _outcomes[item.canonicalCode] = outcome;
+      if (outcome != null) _setOutcome(item.canonicalCode, outcome);
     }
     _hasOutcome = _outcomes.isNotEmpty;
     if (_hasOutcome) {
@@ -102,7 +104,7 @@ class ScrapeJobProgressAccumulator {
     if (!_hasOutcome) {
       _excludedBaseline = math.max(_excludedBaseline, excludedCount);
     }
-    _outcomes[code] = outcome;
+    _setOutcome(code, outcome);
     _hasOutcome = true;
     _recountOutcomes();
   }
@@ -152,8 +154,15 @@ class ScrapeJobProgressAccumulator {
     );
   }
 
-  int _count(ScrapeWorkOutcomeState state) =>
-      _outcomes.values.where((outcome) => outcome == state).length;
+  int _count(ScrapeWorkOutcomeState state) => _outcomeCounts[state] ?? 0;
+
+  void _setOutcome(String code, ScrapeWorkOutcomeState outcome) {
+    final previous = _outcomes[code];
+    if (previous == outcome) return;
+    if (previous != null) _outcomeCounts[previous] = _count(previous) - 1;
+    _outcomes[code] = outcome;
+    _outcomeCounts[outcome] = _count(outcome) + 1;
+  }
 
   void _recountOutcomes() {
     savedCount =
@@ -611,6 +620,7 @@ class ScrapeJobCoordinator extends ChangeNotifier {
         repository,
         queued.id,
         ScrapeJobWriteFence(enqueue: _queueWrite, drain: _drainWrites),
+        onFirstSave: () => _emitChanged(workDataChanged: true),
       );
       final session = await sessionFactory.create(
         queued,
@@ -622,6 +632,7 @@ class ScrapeJobCoordinator extends ChangeNotifier {
           await _persistControlState(queued.id, token);
           return;
         }
+        final settledWorks = await observer.settledWorks();
         final result = await session.service.scrape(
           actressId: queued.actressId,
           actressName: queued.actressNameSnapshot,
@@ -632,9 +643,9 @@ class ScrapeJobCoordinator extends ChangeNotifier {
                 : queued.retryTargetCodes,
           ),
           sourceSettings: sourceSettings,
-          policySnapshot: session.policySnapshot,
           cancellationToken: token,
           observer: observer,
+          settledWorks: settledWorks,
         );
         workDataChanged = true;
         for (final failure in result.failedWorks) {
@@ -642,13 +653,6 @@ class ScrapeJobCoordinator extends ChangeNotifier {
             failure.code,
             state: ScrapeJobItemState.failed,
             error: failure.error ?? failure.reason.name,
-          );
-        }
-        for (final imageFailure in result.imageFailures) {
-          await observer.complete(
-            imageFailure.code,
-            state: ScrapeJobItemState.succeeded,
-            error: scrapeJobImageFailureMessage(imageFailure),
           );
         }
         final finalState = resolveScrapeJobFinalState(
@@ -738,8 +742,7 @@ class ScrapeJobCoordinator extends ChangeNotifier {
           error is JavBusVerificationCancelledException;
       final waiting =
           error is JavBusVerificationRequiredException ||
-          (!verificationCancelled &&
-              error.toString().toLowerCase().contains('verification'));
+          error is WebsiteVerificationRequiredException;
       final state = token.isPauseRequested
           ? ScrapeJobState.paused
           : token.isCancelRequested
@@ -749,9 +752,12 @@ class ScrapeJobCoordinator extends ChangeNotifier {
           : waiting
           ? ScrapeJobState.waitingForVerification
           : ScrapeJobState.failed;
-      workDataChanged = ScrapeJobRepository.terminalStates.contains(state);
+      workDataChanged = true;
       final safeError = ScrapeEventSanitizer.message(error);
       await _queueWrite(() async {
+        if (state == ScrapeJobState.waitingForVerification) {
+          await observer?.completeRemaining(ScrapeJobItemState.queued);
+        }
         await repository.updateJob(
           queued.id,
           state: state,
@@ -848,7 +854,14 @@ class ScrapeJobCoordinator extends ChangeNotifier {
 }
 
 class _JobObserver extends ScrapeRunObserver {
-  _JobObserver(this.repository, this.jobId, this.writeFence);
+  _JobObserver(
+    this.repository,
+    this.jobId,
+    this.writeFence, {
+    required this.onFirstSave,
+  });
+  final VoidCallback onFirstSave;
+  bool _publishedFirstSave = false;
 
   final ScrapeJobRepository repository;
   final String jobId;
@@ -882,6 +895,21 @@ class _JobObserver extends ScrapeRunObserver {
       _items[item.canonicalCode] = item;
     }
     _progressSeeded = true;
+  }
+
+  Future<Map<String, ScrapeWorkOutcomeState>> settledWorks() async {
+    await _ensureProgressState();
+    return {
+      for (final item in _items.values)
+        if (item.state == ScrapeJobItemState.excluded)
+          item.canonicalCode: ScrapeWorkOutcomeState.excluded
+        else if (item.state == ScrapeJobItemState.review &&
+            !(item.lastError?.contains('圖片下載失敗') ?? false))
+          item.canonicalCode: ScrapeWorkOutcomeState.review
+        else if (item.state == ScrapeJobItemState.succeeded &&
+            !(item.lastError?.contains('圖片下載失敗') ?? false))
+          item.canonicalCode: ScrapeWorkOutcomeState.saved,
+    };
   }
 
   @override
@@ -984,6 +1012,7 @@ class _JobObserver extends ScrapeRunObserver {
         code,
         state: ScrapeJobItemState.running,
         stage: ScrapeJobPhase.fetchingDetails,
+        countAttempt: true,
       ),
     );
   }
@@ -1025,9 +1054,15 @@ class _JobObserver extends ScrapeRunObserver {
     final checkedSources = outcome == ScrapeWorkOutcomeState.review
         ? _checkedSourceLabels(metadata['evidenceSources'])
         : const <String>[];
-    final diagnostic = baseDiagnostic == null || checkedSources.isEmpty
-        ? baseDiagnostic
-        : '$baseDiagnostic · 已檢查來源：${checkedSources.join('、')}';
+    final diagnosticParts = [
+      ?baseDiagnostic,
+      if (checkedSources.isNotEmpty) '已檢查來源：${checkedSources.join('、')}',
+      if (reason != null && imageVariants.isNotEmpty)
+        '圖片下載失敗（${imageVariants.join('、')}）',
+    ];
+    final diagnostic = diagnosticParts.isEmpty
+        ? null
+        : diagnosticParts.join(' · ');
     final itemState = switch (outcome) {
       ScrapeWorkOutcomeState.saved => ScrapeJobItemState.succeeded,
       ScrapeWorkOutcomeState.review => ScrapeJobItemState.review,
@@ -1044,6 +1079,12 @@ class _JobObserver extends ScrapeRunObserver {
         stage: ScrapeJobPhase.completed,
         lastError: diagnostic,
       );
+      if (!_publishedFirstSave &&
+          (itemState == ScrapeJobItemState.succeeded ||
+              itemState == ScrapeJobItemState.review)) {
+        _publishedFirstSave = true;
+        onFirstSave();
+      }
       await repository.updateJob(
         jobId,
         discoveredCount: _progress.discoveredCount,
@@ -1161,9 +1202,17 @@ class _JobObserver extends ScrapeRunObserver {
     required ScrapeJobItemState state,
     required ScrapeJobPhase stage,
     String? lastError,
+    bool countAttempt = false,
   }) async {
     await _ensureProgressState();
     final existing = _items[code];
+    if (!countAttempt &&
+        existing?.state == state &&
+        existing?.stage == stage &&
+        (rawCode == null || existing?.observedRawCode == rawCode) &&
+        existing?.lastError == lastError) {
+      return;
+    }
     final item = ScrapeJobItem(
       id: existing?.id,
       jobId: jobId,
@@ -1171,9 +1220,7 @@ class _JobObserver extends ScrapeRunObserver {
       observedRawCode: rawCode ?? existing?.observedRawCode,
       state: state,
       stage: stage,
-      attemptCount:
-          (existing?.attemptCount ?? 0) +
-          (state == ScrapeJobItemState.running ? 1 : 0),
+      attemptCount: (existing?.attemptCount ?? 0) + (countAttempt ? 1 : 0),
       lastError: lastError,
       createdAt: existing?.createdAt ?? DateTime.now().toUtc(),
       updatedAt: DateTime.now().toUtc(),

@@ -93,6 +93,7 @@ abstract class ConfirmedCatalogSource
             currentPage: page,
             totalPages: result.lastPage ?? next ?? page,
             discovered: works.length,
+            newWorks: result.works,
           ),
         );
         page = next;

@@ -1,209 +1,163 @@
-import 'dart:convert';
+import 'dart:async';
 import 'dart:io';
+
 import 'package:file_picker/file_picker.dart' as file_picker;
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as path;
-import 'package:avaca/l10n/app_localizations.dart';
+
 import '../components/app_snackbar.dart';
+import '../components/frame_image.dart';
 import '../components/image_cropper.dart';
 import '../core/database.dart';
-
-final class AddImageState {
-  const AddImageState({required this.previewSrc, required this.hasImage});
-
-  const AddImageState.empty() : previewSrc = '', hasImage = false;
-
-  final String previewSrc;
-  final bool hasImage;
-}
+import '../l10n/app_localizations.dart';
 
 class AddController extends ChangeNotifier {
-  AddController({required this.db}) {
-    tempImgPath = path.join(db.imgDir, 'temp_crop.jpg');
-  }
+  AddController({required this.db});
 
   final AppDatabase db;
-  String? selectedImagePath;
-  late final String tempImgPath;
+  Directory? _cropDirectory;
+  bool _picking = false;
+  bool _saving = false;
+  bool _disposed = false;
 
-  AddImageState _imageState = const AddImageState.empty();
+  String? get previewPath {
+    final directory = _cropDirectory;
+    return directory == null ? null : _avatarPath(directory);
+  }
 
-  AddImageState get imageState => _imageState;
-
-  // 選擇圖片，成功後開啟裁切流程。
   Future<void> pickImage(BuildContext context) async {
-    final result = await file_picker.FilePicker.pickFiles(
-      allowMultiple: false,
-      type: file_picker.FileType.custom,
-      allowedExtensions: const ['png', 'jpg', 'jpeg', 'webp'],
-    );
-
-    if (!context.mounted) {
-      return;
-    }
-
-    if (result == null || result.files.isEmpty) {
-      return;
-    }
-
-    final pickedPath = result.files.first.path;
-
-    if (pickedPath == null || pickedPath.isEmpty) {
-      AppSnackBar.showError(
-        context,
-        AppLocalizations.of(context).imageReadFailedUnsupportedFormat,
+    if (_picking || _saving) return;
+    _picking = true;
+    Directory? newCrop;
+    try {
+      final result = await file_picker.FilePicker.pickFiles(
+        allowMultiple: false,
+        type: file_picker.FileType.custom,
+        allowedExtensions: const ['png', 'jpg', 'jpeg', 'webp'],
       );
-      return;
-    }
+      if (!context.mounted || result == null || result.files.isEmpty) return;
 
-    final success = await ImageCropper.open(
-      context: context,
-      sourceImagePath: pickedPath,
-      outputImagePath: tempImgPath,
-      onCropDone: onCropSuccess,
-    );
+      final pickedPath = result.files.first.path;
+      if (pickedPath == null || pickedPath.isEmpty) {
+        _showImageError(context);
+        return;
+      }
 
-    if (!context.mounted) {
-      return;
-    }
-
-    if (success != true) {
-      AppSnackBar.showError(
-        context,
-        AppLocalizations.of(context).imageReadFailedUnsupportedFormat,
+      newCrop = await Directory.systemTemp.createTemp('avaca-crop-');
+      if (!context.mounted) return;
+      final cropped = await ImageCropper.open(
+        context: context,
+        sourceImagePath: pickedPath,
+        outputImagePath: _avatarPath(newCrop),
       );
+
+      if (!context.mounted || _disposed) return;
+      if (cropped == true) {
+        final previous = _cropDirectory;
+        _cropDirectory = newCrop;
+        newCrop = null;
+        if (previous != null) unawaited(_deleteCrop(previous));
+        notifyListeners();
+      } else if (cropped == false) {
+        _showImageError(context);
+      }
+    } on FileSystemException {
+      if (context.mounted) _showImageError(context);
+    } finally {
+      _picking = false;
+      if (newCrop != null) await _deleteCrop(newCrop);
     }
   }
 
-  // 裁切成功後，更新目前圖片路徑與預覽狀態。
-  AddImageState onCropSuccess(String croppedPath) {
-    selectedImagePath = croppedPath;
-
-    final previewSrc = _buildBase64ImageSrc(croppedPath);
-
-    _imageState = AddImageState(previewSrc: previewSrc, hasImage: true);
-
+  void removeImage() {
+    if (_saving) return;
+    _discardCrop();
     notifyListeners();
-
-    return imageState;
   }
 
-  // 移除目前選擇的圖片與暫存檔案。
-  AddImageState removeImage() {
-    selectedImagePath = null;
-    _removeTempImage();
-
-    _imageState = const AddImageState.empty();
-
-    notifyListeners();
-
-    return imageState;
-  }
-
-  // 儲存新增資料，成功後回到首頁。
   Future<void> saveActress(BuildContext context, String nameValue) async {
+    if (_saving || _picking) return;
     final name = nameValue.trim();
-
     if (name.isEmpty) {
       AppSnackBar.showError(context, AppLocalizations.of(context).enterName);
       return;
     }
 
-    final finalImgPath = _buildFinalImagePath(name);
+    _saving = true;
+    try {
+      final source = previewPath;
+      final success = await db.runManagedImageLifecycle(() async {
+        if (source == null) return db.addActress(name: name);
 
-    final success = await db.addActress(name: name, imgPath: finalImgPath);
+        final root = await Directory(db.imgDir).create(recursive: true);
+        final destination = await root.createTemp('avatar-');
+        var committed = false;
+        try {
+          final image = await File(source).copy(_avatarPath(destination));
+          committed = await db.addActress(name: name, imgPath: image.path);
+          return committed;
+        } finally {
+          if (!committed) await _deleteCrop(destination);
+        }
+      });
 
-    if (!context.mounted) {
-      return;
+      if (!context.mounted) return;
+      if (success) {
+        _discardCrop();
+        AppSnackBar.showSuccess(
+          context,
+          AppLocalizations.of(context).collectionAdded,
+        );
+        Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
+      } else {
+        AppSnackBar.showError(
+          context,
+          AppLocalizations.of(context).alreadyInCollection,
+        );
+      }
+    } on FileSystemException {
+      if (context.mounted) _showImageError(context);
+    } finally {
+      _saving = false;
+      if (_disposed) _discardCrop();
     }
+  }
 
-    if (success) {
-      _moveSelectedImageToFinalPath(finalImgPath);
-
-      AppSnackBar.showSuccess(
-        context,
-        AppLocalizations.of(context).collectionAdded,
-      );
-
+  Future<void> goBack(BuildContext context) async {
+    if (context.mounted) {
       Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
-      return;
     }
+  }
 
+  @override
+  void dispose() {
+    _disposed = true;
+    if (!_saving) _discardCrop();
+    super.dispose();
+  }
+
+  static String _avatarPath(Directory directory) =>
+      path.join(directory.path, 'portrait.jpg');
+
+  void _discardCrop() {
+    final directory = _cropDirectory;
+    _cropDirectory = null;
+    if (directory != null) unawaited(_deleteCrop(directory));
+  }
+
+  static Future<void> _deleteCrop(Directory directory) async {
+    evictFrameFileImage(_avatarPath(directory));
+    try {
+      await directory.delete(recursive: true);
+    } on FileSystemException {
+      // An unavailable temporary file does not affect the saved collection.
+    }
+  }
+
+  void _showImageError(BuildContext context) {
     AppSnackBar.showError(
       context,
-      AppLocalizations.of(context).alreadyInCollection,
+      AppLocalizations.of(context).imageReadFailedUnsupportedFormat,
     );
-  }
-
-  // 清除暫存圖片後返回首頁。
-  Future<void> goBack(BuildContext context) async {
-    _removeTempImage();
-
-    if (!context.mounted) {
-      return;
-    }
-
-    Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
-  }
-
-  String _buildSafeName(String name) {
-    const invalidChars = '<>:"/\\?*';
-
-    return name.split('').where((char) => !invalidChars.contains(char)).join();
-  }
-
-  String? _buildFinalImagePath(String name) {
-    if (selectedImagePath == null) {
-      return null;
-    }
-
-    final safeName = _buildSafeName(name);
-
-    return path.join(db.imgDir, '$safeName.jpg');
-  }
-
-  void _moveSelectedImageToFinalPath(String? finalImgPath) {
-    final currentSelectedPath = selectedImagePath;
-
-    if (currentSelectedPath == null || finalImgPath == null) {
-      return;
-    }
-
-    final selectedFile = File(currentSelectedPath);
-    final finalFile = File(finalImgPath);
-
-    if (!selectedFile.existsSync()) {
-      return;
-    }
-
-    if (finalFile.existsSync()) {
-      finalFile.deleteSync();
-    }
-
-    finalFile.parent.createSync(recursive: true);
-
-    try {
-      selectedFile.renameSync(finalImgPath);
-    } on FileSystemException {
-      selectedFile.copySync(finalImgPath);
-      selectedFile.deleteSync();
-    }
-
-    selectedImagePath = finalImgPath;
-  }
-
-  void _removeTempImage() {
-    final tempFile = File(tempImgPath);
-
-    if (tempFile.existsSync()) {
-      tempFile.deleteSync();
-    }
-  }
-
-  String _buildBase64ImageSrc(String imagePath) {
-    final imageBytes = File(imagePath).readAsBytesSync();
-    final encodedImg = base64Encode(imageBytes);
-
-    return 'data:image/jpeg;base64,$encodedImg';
   }
 }

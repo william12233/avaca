@@ -75,17 +75,27 @@ final class JavBusScrapeSource
           .toList(growable: false),
       pageCount: firstPage.pageCount,
     );
+    var pageWorks = const <ScrapeWorkSummary>[];
     final works = await client.fetchAllActressWorks(
       actress.uri,
       firstPage: firstJavBusPage,
       isCancelled: isCancelled,
-      onProgress: (currentPage, totalPages, discovered) => onProgress?.call(
-        ScrapeCollectionProgress(
-          currentPage: currentPage,
-          totalPages: totalPages,
-          discovered: discovered,
-        ),
-      ),
+      onPage: (works) {
+        if (onProgress != null) {
+          pageWorks = works.map(_summary).toList(growable: false);
+        }
+      },
+      onProgress: (currentPage, totalPages, discovered) {
+        onProgress?.call(
+          ScrapeCollectionProgress(
+            currentPage: currentPage,
+            totalPages: totalPages,
+            discovered: discovered,
+            newWorks: pageWorks,
+          ),
+        );
+        pageWorks = const [];
+      },
     );
     final issues = client.lastWorkCollectionIssues;
     if (issues.isNotEmpty) {

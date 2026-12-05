@@ -57,6 +57,8 @@ class HttpJavBusTransport implements JavBusTransport, JavBusBinarySession {
   final Duration retryDelay;
   final JavBusVerificationHandler? verificationHandler;
 
+  Future<void>? _pendingVerification;
+
   String get cookieHeader => _fetcher.cookieHeader;
 
   @override
@@ -90,6 +92,13 @@ class HttpJavBusTransport implements JavBusTransport, JavBusBinarySession {
     for (var attempt = 1; attempt <= maxAttempts; attempt++) {
       var attemptDelay = retryDelay;
       try {
+        final pending = _pendingVerification;
+        if (pending != null) {
+          if (!allowVerification) {
+            throw JavBusVerificationRequiredException(uri);
+          }
+          await pending;
+        }
         var response = await _fetcher.get(uri, referer: referer);
         for (
           var verificationRound = 0;
@@ -107,15 +116,17 @@ class HttpJavBusTransport implements JavBusTransport, JavBusBinarySession {
           if (challenge == null || handler == null) {
             throw JavBusVerificationRequiredException(uri);
           }
-          final answers = await handler(challenge);
-          if (answers == null) {
-            throw const JavBusVerificationCancelledException();
+          final pending = _pendingVerification ??= _submitVerification(
+            handler,
+            challenge,
+          );
+          try {
+            await pending;
+          } finally {
+            if (identical(_pendingVerification, pending)) {
+              _pendingVerification = null;
+            }
           }
-          await _fetcher.postForm(challenge.submitUri, {
-            ...challenge.hiddenFields,
-            ...challenge.submitFields,
-            ...answers,
-          });
           response = await _fetcher.get(uri, referer: referer);
         }
         if (_isVerificationPage(response.finalUri)) {
@@ -161,6 +172,19 @@ class HttpJavBusTransport implements JavBusTransport, JavBusBinarySession {
       }
     }
     throw StateError('Unreachable JavBus retry state.');
+  }
+
+  Future<void> _submitVerification(
+    JavBusVerificationHandler handler,
+    JavBusVerificationChallenge challenge,
+  ) async {
+    final answers = await handler(challenge);
+    if (answers == null) throw const JavBusVerificationCancelledException();
+    await _fetcher.postForm(challenge.submitUri, {
+      ...challenge.hiddenFields,
+      ...challenge.submitFields,
+      ...answers,
+    });
   }
 
   void close() {
@@ -320,12 +344,14 @@ class JavBusClient {
     bool Function()? isCancelled,
     JavBusActressPage? firstPage,
     void Function(int currentPage, int totalPages, int discovered)? onProgress,
+    void Function(List<JavBusWorkSummary>)? onPage,
   }) async {
     return (await fetchAllActressWorksResult(
       actressUri,
       isCancelled: isCancelled,
       firstPage: firstPage,
       onProgress: onProgress,
+      onPage: onPage,
     )).works;
   }
 
@@ -334,6 +360,7 @@ class JavBusClient {
     bool Function()? isCancelled,
     JavBusActressPage? firstPage,
     void Function(int currentPage, int totalPages, int discovered)? onProgress,
+    void Function(List<JavBusWorkSummary>)? onPage,
   }) async {
     _lastWorkCollectionIssues = const [];
     _validateNavigationUri(actressUri);
@@ -348,7 +375,8 @@ class JavBusClient {
     final issues = <JavBusPageIssue>[];
     final codeIndexes = <String, int>{};
 
-    void append(Iterable<JavBusWorkSummary> works) {
+    void append(List<JavBusWorkSummary> works) {
+      onPage?.call(works);
       for (final work in works) {
         final normalizedCode = work.code.trim().toUpperCase();
         final existingIndex = codeIndexes[normalizedCode];
@@ -379,9 +407,8 @@ class JavBusClient {
       try {
         append((await fetchActressPage(pageUri)).works);
       } catch (error) {
-        // A verification challenge is a session-level control flow event,
-        // not a missing page. Let the caller pause or cancel the job instead
-        // of silently continuing with later pagination pages.
+        // Let the scheduler stop the affected catalog at its verification
+        // checkpoint and continue processing independent work.
         if (error is JavBusVerificationRequiredException ||
             error is JavBusVerificationCancelledException) {
           rethrow;

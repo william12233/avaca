@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../components/frame_image.dart';
+
 import '../components/app_snackbar.dart';
 import '../components/perverzija_credit.dart';
 import '../l10n/app_localizations.dart';
@@ -104,7 +106,11 @@ class _CatalogPerformerLookupViewState
               Text('${person.name} · $_sourceLabel\n${widget.name}'),
               if (preview != null) ...[
                 const SizedBox(height: 8),
-                Image.memory(preview.bytes, height: 180, fit: BoxFit.contain),
+                FrameImage.memory(
+                  preview.bytes,
+                  height: 180,
+                  fit: BoxFit.contain,
+                ),
                 Text(
                   '${preview.dimensions.width} × ${preview.dimensions.height}',
                 ),

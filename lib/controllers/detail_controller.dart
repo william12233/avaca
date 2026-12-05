@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart' as file_picker;
 import 'package:flutter/material.dart';
+
+import '../components/frame_image.dart';
 import 'package:path/path.dart' as path;
 import 'package:avaca/l10n/app_localizations.dart';
 import '../components/app_snackbar.dart';
@@ -269,7 +271,7 @@ class DetailController extends ChangeNotifier {
 
     if (report.databaseCommitted) {
       for (final imagePath in report.cacheEvictionPaths) {
-        await FileImage(File(imagePath)).evict();
+        evictFrameFileImage(imagePath);
       }
       actressData = const DetailActressData.empty();
       currentAttrs = [];
@@ -343,18 +345,15 @@ class DetailController extends ChangeNotifier {
       context: context,
       sourceImagePath: pickedPath,
       outputImagePath: tempPath,
-      onCropDone: (newPath) {
-        if (_disposed || !isEditing) {
-          unawaited(_deleteCropFile(newPath));
-          return;
-        }
-        _discardPendingCrop();
-        _pendingCropPath = newPath;
-        onCropDone(newPath);
-      },
     );
 
-    if (success != true) unawaited(_deleteCropFile(tempPath));
+    if (success == true && !_disposed && isEditing) {
+      _discardPendingCrop();
+      _pendingCropPath = tempPath;
+      onCropDone(tempPath);
+    } else {
+      unawaited(_deleteCropFile(tempPath));
+    }
     if (!context.mounted) {
       return;
     }
@@ -377,6 +376,7 @@ class DetailController extends ChangeNotifier {
 
   Future<void> _deleteCropFile(String location) async {
     try {
+      evictFrameFileImage(location);
       final file = File(location);
       if (await file.exists()) await file.delete();
     } on FileSystemException {

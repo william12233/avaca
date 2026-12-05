@@ -1,11 +1,10 @@
-import 'dart:convert';
-import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:avaca/l10n/app_localizations.dart';
 import '../components/aligned_app_bar_back_button.dart';
 import '../components/adaptive_page_layout.dart';
 import '../components/app_glass_components.dart';
 import '../components/app_scaffold.dart';
+import '../components/frame_image.dart';
 import '../controllers/add_controller.dart';
 import '../core/app_appearance.dart';
 import '../core/database.dart';
@@ -35,7 +34,7 @@ class _AddViewState extends State<AddView> {
   // 移除監聽並釋放輸入框資源。
   @override
   void dispose() {
-    controller.removeListener(_handleControllerChanged);
+    controller.dispose();
     nameController.dispose();
     super.dispose();
   }
@@ -114,41 +113,19 @@ class _AddViewState extends State<AddView> {
 
   // 照片預覽區塊。
   Widget _buildImageArea(AppLayoutTokens tokens) {
-    final imageState = controller.imageState;
-    final hasPreview = imageState.hasImage;
-
-    return SizedBox(
-      width: 180,
-      height: 180,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          if (!hasPreview) _buildImagePlaceholder(tokens),
-          if (hasPreview) _buildImagePreview(tokens),
-        ],
-      ),
-    );
-  }
-
-  // 已選擇照片時顯示預覽。
-  Widget _buildImagePreview(AppLayoutTokens tokens) {
-    final imageState = controller.imageState;
-    final previewSrc = imageState.previewSrc;
-    final imageBytes = _decodeDataImage(previewSrc);
-
-    if (imageBytes == null) {
-      return _buildImagePlaceholder(tokens);
-    }
-
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(tokens.cardRadius),
-      child: Image.memory(
-        imageBytes,
-        width: 180,
-        height: 180,
-        fit: BoxFit.cover,
-        gaplessPlayback: true,
-      ),
+    final path = controller.previewPath;
+    return SizedBox.square(
+      dimension: 180,
+      child: path == null
+          ? _buildImagePlaceholder(tokens)
+          : ClipRRect(
+              borderRadius: BorderRadius.circular(tokens.cardRadius),
+              child: FrameImage.file(
+                path,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => _buildImagePlaceholder(tokens),
+              ),
+            ),
     );
   }
 
@@ -179,8 +156,7 @@ class _AddViewState extends State<AddView> {
 
   // 照片選擇與移除按鈕列。
   Widget _buildImageActionRow(AppLayoutTokens tokens) {
-    final imageState = controller.imageState;
-    final showDeleteButton = imageState.hasImage;
+    final showDeleteButton = controller.previewPath != null;
 
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
@@ -246,24 +222,5 @@ class _AddViewState extends State<AddView> {
         ),
       ),
     );
-  }
-
-  // 將 data image 字串轉成圖片 bytes。
-  Uint8List? _decodeDataImage(String src) {
-    if (src.isEmpty) {
-      return null;
-    }
-
-    final commaIndex = src.indexOf(',');
-
-    if (commaIndex == -1) {
-      return null;
-    }
-
-    try {
-      return base64Decode(src.substring(commaIndex + 1));
-    } catch (_) {
-      return null;
-    }
   }
 }

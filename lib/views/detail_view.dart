@@ -1,6 +1,7 @@
-import 'dart:io';
 import 'dart:math' as math;
 import 'package:flutter/cupertino.dart';
+
+import '../components/frame_image.dart';
 import 'package:flutter/material.dart';
 import '../components/perverzija_credit.dart';
 import 'package:avaca/l10n/app_localizations.dart';
@@ -849,11 +850,15 @@ class _DetailViewState extends State<DetailView> {
     final portrait = ClipRRect(
       key: const Key('detail-profile-image'),
       borderRadius: BorderRadius.circular(radius),
-      child: Image.file(
-        File(imgPath),
+      child: FrameImage.file(
+        imgPath,
         width: imageSize,
         height: imageSize,
         fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => SizedBox.square(
+          dimension: imageSize,
+          child: const Icon(Icons.person, size: 80),
+        ),
       ),
     );
     if (!PerverzijaCredit.isPortrait(imgPath)) return portrait;

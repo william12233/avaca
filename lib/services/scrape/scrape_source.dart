@@ -6,11 +6,13 @@ final class ScrapeCollectionProgress {
     required this.currentPage,
     required this.totalPages,
     required this.discovered,
+    this.newWorks = const [],
   });
 
   final int currentPage;
   final int totalPages;
   final int discovered;
+  final List<ScrapeWorkSummary> newWorks;
 }
 
 abstract interface class ScrapeSource {

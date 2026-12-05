@@ -201,9 +201,107 @@ void main() {
     },
   );
 
-  test('reports image work separately after all details are ready', () async {
+  test(
+    'downloads and commits a ready work while another detail waits',
+    () async {
+      final directory = await Directory.systemTemp.createTemp(
+        'avaca_javbus_image_overlap_test_',
+      );
+      final database = AppDatabase.forTesting(
+        baseDir: directory.path,
+        databaseFactory: databaseFactoryFfi,
+      );
+      addTearDown(() async {
+        await database.close();
+        await directory.delete(recursive: true);
+      });
+      await database.init();
+      await database.addActress(name: '涼森?��?');
+      final actressId =
+          (await (await database.database).query('actresses')).single['id']
+              as int;
+      final images = _OverlapWorkImageDownloader();
+      final client = _OverlapJavBusClient();
+      final progress = <WorksScrapeProgress>[];
+      final firstSaved = Completer<void>();
+      final token = WorksScrapeCancellationToken();
+      final service = WorksScrapeService(
+        db: database,
+        client: client,
+        workImageDownloader: images,
+        imageDirectory: directory.path,
+        javBusDetailDelay: Duration.zero,
+      );
+
+      final scrape = service.scrape(
+        actressId: actressId,
+        actressName: '涼森?��?',
+        options: const WorkScrapeOptions(syncDetails: false),
+        sourceSettings: const ScrapeSourceSettings(
+          actressDetailsSource: ScrapeSourceId.javbus,
+        ),
+        cancellationToken: token,
+        onProgress: (item) {
+          progress.add(item);
+          if (item.saved == 1 && !firstSaved.isCompleted) firstSaved.complete();
+        },
+      );
+
+      try {
+        await client.secondDetailStarted.future.timeout(
+          const Duration(seconds: 5),
+        );
+        await images.firstDownloadStarted.future.timeout(
+          const Duration(seconds: 5),
+        );
+        expect(await database.getWorkCountForActress(actressId), 0);
+        final firstImageProgress = progress.firstWhere(
+          (item) => item.phase == WorksScrapePhase.downloadingImages,
+        );
+        expect(firstImageProgress.workCode, 'OVR-001');
+        expect(firstImageProgress.detailCompleted, 1);
+        expect(firstImageProgress.total, 2);
+        expect(firstImageProgress.totalKnown, isTrue);
+
+        images.releaseFirstDownload();
+        await firstSaved.future.timeout(const Duration(seconds: 5));
+        final works = await database.getWorksForActress(actressId);
+        expect(works.map((work) => work['code']), ['OVR-001']);
+        token.pause();
+      } finally {
+        images.releaseFirstDownload();
+        client.releaseSecondDetail.complete();
+      }
+
+      final paused = await scrape;
+      expect(paused.cancelled, isTrue);
+      expect(paused.saved, 1);
+      final result = await service.scrape(
+        actressId: actressId,
+        actressName: '涼森?��?',
+        options: const WorkScrapeOptions(syncDetails: false),
+        sourceSettings: const ScrapeSourceSettings(
+          actressDetailsSource: ScrapeSourceId.javbus,
+        ),
+        settledWorks: const {'OVR-001': ScrapeWorkOutcomeState.saved},
+        onProgress: progress.add,
+      );
+      expect(client.detailRequests, ['OVR-001', 'OVR-002', 'OVR-002']);
+      expect(result.saved, 2);
+      expect(result.failed, 0);
+      expect(images.maxActive, 2);
+      expect(
+        progress
+            .where((item) => item.phase == WorksScrapePhase.downloadingImages)
+            .map((item) => item.current),
+        containsAll([0, 1]),
+      );
+    },
+  );
+
+  test('commits metadata when the cover directory cannot be created', () async {
     final directory = await Directory.systemTemp.createTemp(
-      'avaca_javbus_image_overlap_test_',
+      'avaca-cover-failure-',
     );
     final database = AppDatabase.forTesting(
       baseDir: directory.path,
@@ -214,56 +312,31 @@ void main() {
       await directory.delete(recursive: true);
     });
     await database.init();
-    await database.addActress(name: '涼森?��?');
+    await database.addActress(name: '涼森れむ');
     final actressId =
         (await (await database.database).query('actresses')).single['id']
             as int;
-    final images = _OverlapWorkImageDownloader();
-    final client = _OverlapJavBusClient();
-    final progress = <WorksScrapeProgress>[];
+    final blockedPath = File(path.join(directory.path, 'blocked'));
+    await blockedPath.create();
+    final images = _FakeWorkImageDownloader();
     final service = WorksScrapeService(
       db: database,
-      client: client,
+      client: _FakeJavBusClient(),
       workImageDownloader: images,
-      imageDirectory: directory.path,
+      imageDirectory: blockedPath.path,
       javBusDetailDelay: Duration.zero,
     );
-
-    final scrape = service.scrape(
+    addTearDown(service.close);
+    final result = await service.scrape(
       actressId: actressId,
-      actressName: '涼森?��?',
+      actressName: '涼森れむ',
       options: const WorkScrapeOptions(syncDetails: false),
-      sourceSettings: const ScrapeSourceSettings(
-        actressDetailsSource: ScrapeSourceId.javbus,
-      ),
-      onProgress: progress.add,
     );
-
-    await images.firstDownloadStarted.future;
-    expect(client.detailRequests, ['OVR-001', 'OVR-002']);
-    final firstImageProgress = progress.firstWhere(
-      (item) => item.phase == WorksScrapePhase.downloadingImages,
-    );
-    expect(firstImageProgress.current, 0);
-    expect(firstImageProgress.total, 2);
-    expect(firstImageProgress.totalKnown, isTrue);
-    expect(
-      firstImageProgress.sourceProgress[ScrapeSourceId.javbus]?.current,
-      0,
-    );
-    expect(firstImageProgress.sourceProgress[ScrapeSourceId.javbus]?.total, 2);
-
-    images.releaseFirstDownload();
-    final result = await scrape;
     expect(result.saved, 2);
     expect(result.failed, 0);
-    expect(images.maxActive, greaterThan(1));
-    final imageProgress = progress
-        .where((item) => item.phase == WorksScrapePhase.downloadingImages)
-        .map((item) => item.current)
-        .toList();
-    expect(imageProgress, containsAll(<int>[0, 1]));
-    expect(imageProgress, isNot(contains(2)));
+    expect(result.imageFailures, hasLength(2));
+    expect(images.downloads, isEmpty);
+    expect(await database.getWorkCountForActress(actressId), 2);
   });
 
   test('missing-only mode keeps existing downloaded image files', () async {
@@ -741,6 +814,7 @@ class _FakeJavBusClient extends JavBusClient {
     bool Function()? isCancelled,
     JavBusActressPage? firstPage,
     void Function(int currentPage, int totalPages, int discovered)? onProgress,
+    void Function(List<JavBusWorkSummary>)? onPage,
   }) async {
     return [
       JavBusWorkSummary(
@@ -789,6 +863,7 @@ class _CategoryJavBusClient extends _FakeJavBusClient {
     bool Function()? isCancelled,
     JavBusActressPage? firstPage,
     void Function(int currentPage, int totalPages, int discovered)? onProgress,
+    void Function(List<JavBusWorkSummary>)? onPage,
   }) async {
     return ['SINGLE-001', 'MULTI-001', 'UNKNOWN-001']
         .map(
@@ -819,6 +894,9 @@ class _CategoryJavBusClient extends _FakeJavBusClient {
 }
 
 class _OverlapJavBusClient extends _FakeJavBusClient {
+  final secondDetailStarted = Completer<void>();
+  final releaseSecondDetail = Completer<void>();
+
   @override
   Future<List<JavBusActressSearchResult>> searchActresses(String name) async {
     return [
@@ -835,6 +913,7 @@ class _OverlapJavBusClient extends _FakeJavBusClient {
     bool Function()? isCancelled,
     JavBusActressPage? firstPage,
     void Function(int currentPage, int totalPages, int discovered)? onProgress,
+    void Function(List<JavBusWorkSummary>)? onPage,
   }) async {
     return [
       JavBusWorkSummary(
@@ -854,6 +933,10 @@ class _OverlapJavBusClient extends _FakeJavBusClient {
   Future<JavBusWorkDetails> fetchWorkDetails(Uri uri) async {
     final code = uri.pathSegments.last.toUpperCase();
     detailRequests.add(code);
+    if (code == 'OVR-002') {
+      if (!secondDetailStarted.isCompleted) secondDetailStarted.complete();
+      await releaseSecondDetail.future;
+    }
     return JavBusWorkDetails(
       code: code,
       title: code,
@@ -976,6 +1059,7 @@ class _MergedJavBusClient extends JavBusClient {
     bool Function()? isCancelled,
     JavBusActressPage? firstPage,
     void Function(int currentPage, int totalPages, int discovered)? onProgress,
+    void Function(List<JavBusWorkSummary>)? onPage,
   }) async {
     final second = actressUri.pathSegments.last == 'zh5';
     return (second
@@ -1078,6 +1162,7 @@ class _AliasAwareJavBusClient extends JavBusClient {
     bool Function()? isCancelled,
     JavBusActressPage? firstPage,
     void Function(int currentPage, int totalPages, int discovered)? onProgress,
+    void Function(List<JavBusWorkSummary>)? onPage,
   }) async {
     final canonical = actressUri.pathSegments.last == 'canonical';
     return (canonical ? ['DUP-001', 'CAN-002'] : ['dup-001', 'ALIAS-003'])

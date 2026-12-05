@@ -150,6 +150,7 @@ final class AvWikiClient {
     required AvWikiActressPage firstPage,
     bool Function()? isCancelled,
     void Function(int currentPage, int totalPages, int discovered)? onProgress,
+    void Function(List<AvWikiWorkSummary>)? onPage,
   }) async {
     _lastWorkCollectionIssues = const [];
     _validateNavigationUri(actressUri);
@@ -163,7 +164,8 @@ final class AvWikiClient {
     final issues = <AvWikiPageIssue>[];
     final seenUris = <String>{};
 
-    void append(Iterable<AvWikiWorkSummary> works) {
+    void append(List<AvWikiWorkSummary> works) {
+      onPage?.call(works);
       for (final work in works) {
         if (seenUris.add(work.detailUri.toString())) result.add(work);
       }

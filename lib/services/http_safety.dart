@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
+import 'scrape/scrape_http_queue.dart';
 import 'website_verification.dart';
 
 class SafeHttpResponse {
@@ -88,6 +89,16 @@ class SafeHttpFetcher {
       return _request('GET', uri, referer: referer, headers: headers);
     }
     await (_websiteSessionLoad ??= _loadWebsiteSession(access));
+    final pending = _websiteVerification;
+    if (pending != null) {
+      if (ScrapeHttpQueue.optional) {
+        throw WebsiteVerificationRequiredException(access.site);
+      }
+      final session = await pending;
+      if (session == null || !session.usable) {
+        throw WebsiteVerificationRequiredException(access.site);
+      }
+    }
     final response = await _request(
       'GET',
       uri,
@@ -98,7 +109,7 @@ class SafeHttpFetcher {
       await _saveUpdatedWebsiteSession(access, response);
       return response;
     }
-    if (_websiteVerificationDeclined) {
+    if (_websiteVerificationDeclined || ScrapeHttpQueue.optional) {
       throw WebsiteVerificationRequiredException(access.site);
     }
 
@@ -144,7 +155,9 @@ class SafeHttpFetcher {
     bool finishWhenPageReady = false,
   }) async {
     final access = websiteAccess;
-    if (access == null || !access.site.allows(uri)) {
+    if (access == null ||
+        !access.site.allows(uri) ||
+        ScrapeHttpQueue.optional) {
       return (backgroundReadable: false, page: null);
     }
     WebsitePage? page;
@@ -295,43 +308,34 @@ class SafeHttpFetcher {
     Map<String, String> headers = const {},
     String? jsonBody,
   }) async {
-    final stopwatch = Stopwatch()..start();
+    final stopwatch = Stopwatch();
+    final queue = ScrapeHttpQueue.current;
     var current = uri;
     var method = initialMethod;
     var currentFields = fields;
     for (var redirects = 0; redirects <= maxRedirects; redirects++) {
       _validate(current);
-      final request = http.Request(method, current)..followRedirects = false;
-      if (_defaultHeaders.isNotEmpty) {
-        request.headers.addAll(_defaultHeaders);
+      Future<SafeHttpResponse> send() async {
+        stopwatch.start();
+        try {
+          return await _requestOnce(
+            method,
+            current,
+            stopwatch,
+            currentFields,
+            referer,
+            headers,
+            jsonBody,
+          );
+        } finally {
+          stopwatch.stop();
+        }
       }
-      request.headers.addAll(headers);
-      final agent = _websiteSession?.userAgent;
-      if (agent != null && agent.isNotEmpty) {
-        request.headers['user-agent'] = agent;
-      }
-      if (referer != null) {
-        _validate(referer);
-        request.headers['referer'] = referer.toString();
-      }
-      if (_cookies.isNotEmpty) {
-        request.headers['cookie'] = cookieHeader;
-      }
-      if (method == 'POST' && currentFields != null) {
-        request.bodyFields = currentFields;
-      }
-      if (method == 'POST' && jsonBody != null) {
-        request.headers['content-type'] = 'application/json';
-        request.body = jsonBody;
-      }
-      final response = await _client
-          .send(request)
-          .timeout(_remaining(stopwatch));
-      _captureCookies(response);
 
+      final response = queue == null
+          ? await send()
+          : await queue.run(current, send);
       if (_isRedirect(response.statusCode)) {
-        final subscription = response.stream.listen((_) {});
-        await subscription.cancel();
         final location = response.headers['location'];
         if (location == null || redirects == maxRedirects) {
           throw UnsafeHttpUriException(current);
@@ -347,34 +351,89 @@ class SafeHttpFetcher {
         continue;
       }
 
-      final declaredLength = response.contentLength;
-      if (declaredLength != null && declaredLength > maxBytes) {
-        throw HttpBodyTooLargeException(current, maxBytes);
-      }
+      return response;
+    }
+    throw UnsafeHttpUriException(current);
+  }
 
-      final builder = BytesBuilder(copy: false);
-      var received = 0;
-      final iterator = StreamIterator<List<int>>(response.stream);
-      try {
-        while (await iterator.moveNext().timeout(_remaining(stopwatch))) {
-          final chunk = iterator.current;
-          received += chunk.length;
-          if (received > maxBytes) {
-            throw HttpBodyTooLargeException(current, maxBytes);
-          }
-          builder.add(chunk);
-        }
-      } finally {
-        await iterator.cancel();
-      }
+  Future<SafeHttpResponse> _requestOnce(
+    String method,
+    Uri current,
+    Stopwatch stopwatch,
+    Map<String, String>? currentFields,
+    Uri? referer,
+    Map<String, String> headers,
+    String? jsonBody,
+  ) async {
+    final request = http.Request(method, current)..followRedirects = false;
+    if (_defaultHeaders.isNotEmpty) {
+      request.headers.addAll(_defaultHeaders);
+    }
+    request.headers.addAll(headers);
+    final agent = _websiteSession?.userAgent;
+    if (agent != null && agent.isNotEmpty) {
+      request.headers['user-agent'] = agent;
+    }
+    if (referer != null) {
+      _validate(referer);
+      request.headers['referer'] = referer.toString();
+    }
+    if (_cookies.isNotEmpty) {
+      request.headers['cookie'] = cookieHeader;
+    }
+    if (method == 'POST' && currentFields != null) {
+      request.bodyFields = currentFields;
+    }
+    if (method == 'POST' && jsonBody != null) {
+      request.headers['content-type'] = 'application/json';
+      request.body = jsonBody;
+    }
+    final response = await _client.send(request).timeout(_remaining(stopwatch));
+    _captureCookies(response);
+
+    if (response.statusCode == 429) {
+      ScrapeHttpQueue.current?.deferHost(
+        current,
+        response.headers['retry-after'],
+      );
+    }
+    if (_isRedirect(response.statusCode)) {
+      await response.stream.listen((_) {}).cancel();
       return SafeHttpResponse(
         statusCode: response.statusCode,
-        bodyBytes: builder.takeBytes(),
+        bodyBytes: Uint8List(0),
         finalUri: current,
         headers: Map.unmodifiable(response.headers),
       );
     }
-    throw UnsafeHttpUriException(current);
+
+    final declaredLength = response.contentLength;
+    if (declaredLength != null && declaredLength > maxBytes) {
+      await response.stream.listen((_) {}).cancel();
+      throw HttpBodyTooLargeException(current, maxBytes);
+    }
+
+    final builder = BytesBuilder(copy: false);
+    var received = 0;
+    final iterator = StreamIterator<List<int>>(response.stream);
+    try {
+      while (await iterator.moveNext().timeout(_remaining(stopwatch))) {
+        final chunk = iterator.current;
+        received += chunk.length;
+        if (received > maxBytes) {
+          throw HttpBodyTooLargeException(current, maxBytes);
+        }
+        builder.add(chunk);
+      }
+    } finally {
+      await iterator.cancel();
+    }
+    return SafeHttpResponse(
+      statusCode: response.statusCode,
+      bodyBytes: builder.takeBytes(),
+      finalUri: current,
+      headers: Map.unmodifiable(response.headers),
+    );
   }
 
   void _captureCookies(http.StreamedResponse response) {

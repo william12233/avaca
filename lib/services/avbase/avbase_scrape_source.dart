@@ -67,17 +67,27 @@ final class AvBaseScrapeSource
           .toList(growable: false),
       pageCount: firstPage.pageCount,
     );
+    var pageWorks = const <ScrapeWorkSummary>[];
     final collection = await client.fetchAllActressWorks(
       actress.uri,
       firstPage: firstAvBasePage,
       isCancelled: isCancelled,
-      onProgress: (currentPage, totalPages, discovered) => onProgress?.call(
-        ScrapeCollectionProgress(
-          currentPage: currentPage,
-          totalPages: totalPages,
-          discovered: discovered,
-        ),
-      ),
+      onPage: (works) {
+        if (onProgress != null) {
+          pageWorks = works.map(_summary).toList(growable: false);
+        }
+      },
+      onProgress: (currentPage, totalPages, discovered) {
+        onProgress?.call(
+          ScrapeCollectionProgress(
+            currentPage: currentPage,
+            totalPages: totalPages,
+            discovered: discovered,
+            newWorks: pageWorks,
+          ),
+        );
+        pageWorks = const [];
+      },
     );
     final issues = collection.issues;
     if (issues.isNotEmpty) {

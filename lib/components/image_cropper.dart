@@ -1,10 +1,10 @@
-import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import '../core/app_motion.dart';
-import 'package:image/image.dart' as img;
 import 'package:avaca/l10n/app_localizations.dart';
 import 'app_glass_components.dart';
+import 'crop_image_session.dart';
+import 'frame_image.dart';
 
 class ImageCropper {
   ImageCropper._();
@@ -13,14 +13,7 @@ class ImageCropper {
     required BuildContext context,
     required String sourceImagePath,
     required String outputImagePath,
-    required ValueChanged<String> onCropDone,
   }) {
-    final sourceFile = File(sourceImagePath);
-
-    if (!sourceFile.existsSync()) {
-      return Future<bool>.value(false);
-    }
-
     return showDialog<bool>(
       context: context,
       animationStyle: AppMotion.instantIfReduced(context),
@@ -29,27 +22,20 @@ class ImageCropper {
         return _ImageCropperDialog(
           sourceImagePath: sourceImagePath,
           outputImagePath: outputImagePath,
-          onCropDone: onCropDone,
         );
       },
     );
   }
 }
 
-class _ImageDecodeFailure implements Exception {
-  const _ImageDecodeFailure();
-}
-
 class _ImageCropperDialog extends StatefulWidget {
   const _ImageCropperDialog({
     required this.sourceImagePath,
     required this.outputImagePath,
-    required this.onCropDone,
   });
 
   final String sourceImagePath;
   final String outputImagePath;
-  final ValueChanged<String> onCropDone;
 
   @override
   State<_ImageCropperDialog> createState() => _ImageCropperDialogState();
@@ -61,8 +47,12 @@ class _ImageCropperDialogState extends State<_ImageCropperDialog> {
   static const double _dialogVerticalInset = 24;
   static const double _dialogPadding = 24;
 
-  img.Image? _originalImage;
-  Uint8List? _previewBytes;
+  late final CropImageSession _worker = CropImageSession(
+    widget.sourceImagePath,
+  );
+  CropImagePreview? _preview;
+  Future<void>? _loading;
+  int _requestedPixels = 0;
   Object? _loadError;
   bool _isSaving = false;
 
@@ -71,9 +61,22 @@ class _ImageCropperDialogState extends State<_ImageCropperDialog> {
   double _y = 0.5;
 
   @override
-  void initState() {
-    super.initState();
-    _loadImage();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final size = MediaQuery.sizeOf(context);
+    final pixels =
+        (_previewMax(size) * MediaQuery.devicePixelRatioOf(context) / 32)
+            .ceil() *
+        32;
+    if (pixels == _requestedPixels || _isSaving) return;
+    _requestedPixels = pixels;
+    _loading ??= _loadPreview().whenComplete(() => _loading = null);
+  }
+
+  @override
+  void dispose() {
+    _worker.close();
+    super.dispose();
   }
 
   @override
@@ -99,40 +102,21 @@ class _ImageCropperDialogState extends State<_ImageCropperDialog> {
     );
   }
 
-  // 讀取圖片並建立預覽資料。
-  Future<void> _loadImage() async {
+  Future<void> _loadPreview() async {
     try {
-      final bytes = await File(widget.sourceImagePath).readAsBytes();
-      final decoded = img.decodeImage(bytes);
-
-      if (decoded == null) {
-        throw const _ImageDecodeFailure();
-      }
-
-      final bakedImage = img.bakeOrientation(decoded);
-
-      if (!mounted) {
+      while (mounted) {
+        final pixels = _requestedPixels;
+        final preview = await _worker.preview(pixels);
+        if (!mounted) return;
+        if (_requestedPixels != pixels) continue;
+        setState(() {
+          _preview = preview;
+          _loadError = null;
+        });
         return;
       }
-
-      setState(() {
-        _originalImage = bakedImage;
-        _previewBytes = Uint8List.fromList(
-          img.encodeJpg(bakedImage, quality: 92),
-        );
-        _loadError = null;
-        _zoom = 1;
-        _x = 0.5;
-        _y = 0.5;
-      });
     } catch (error) {
-      if (!mounted) {
-        return;
-      }
-
-      setState(() {
-        _loadError = error;
-      });
+      if (mounted) setState(() => _loadError = error);
     }
   }
 
@@ -142,10 +126,8 @@ class _ImageCropperDialogState extends State<_ImageCropperDialog> {
       return _buildErrorContent(context);
     }
 
-    final originalImage = _originalImage;
-    final previewBytes = _previewBytes;
-
-    if (originalImage == null || previewBytes == null) {
+    final preview = _preview;
+    if (preview == null) {
       return _buildLoadingContent();
     }
 
@@ -155,8 +137,8 @@ class _ImageCropperDialogState extends State<_ImageCropperDialog> {
     final maxDialogWidth = mediaSize.width - (_dialogHorizontalInset * 2);
     final maxDialogHeight = mediaSize.height - (_dialogVerticalInset * 2);
 
-    final imageWidth = originalImage.width.toDouble();
-    final imageHeight = originalImage.height.toDouble();
+    final imageWidth = preview.width.toDouble();
+    final imageHeight = preview.height.toDouble();
 
     if (isLandscape) {
       return _buildLandscapeContent(
@@ -164,7 +146,8 @@ class _ImageCropperDialogState extends State<_ImageCropperDialog> {
         imageHeight: imageHeight,
         maxDialogWidth: maxDialogWidth,
         maxDialogHeight: maxDialogHeight,
-        previewBytes: previewBytes,
+        previewBytes: preview.bytes,
+        previewMax: _previewMax(mediaSize),
       );
     }
 
@@ -173,7 +156,8 @@ class _ImageCropperDialogState extends State<_ImageCropperDialog> {
       imageHeight: imageHeight,
       maxDialogWidth: maxDialogWidth,
       maxDialogHeight: maxDialogHeight,
-      previewBytes: previewBytes,
+      previewBytes: preview.bytes,
+      previewMax: _previewMax(mediaSize),
     );
   }
 
@@ -209,7 +193,7 @@ class _ImageCropperDialogState extends State<_ImageCropperDialog> {
   String _errorMessage(BuildContext context) {
     final error = _loadError;
 
-    if (error is _ImageDecodeFailure) {
+    if (error is CropImageDecodeFailure) {
       return AppLocalizations.of(context).imageDecodeFailed;
     }
 
@@ -232,21 +216,10 @@ class _ImageCropperDialogState extends State<_ImageCropperDialog> {
     required double maxDialogWidth,
     required double maxDialogHeight,
     required Uint8List previewBytes,
+    required double previewMax,
   }) {
     const double controlsWidth = 290;
     const double gap = 30;
-
-    final availablePreviewWidth =
-        maxDialogWidth - (_dialogPadding * 2) - controlsWidth - gap;
-    final availablePreviewHeight = maxDialogHeight - (_dialogPadding * 2);
-
-    final previewMax = _maxDouble(
-      100,
-      _minDouble(
-        _maxPreviewSize,
-        _minDouble(availablePreviewWidth, availablePreviewHeight),
-      ),
-    );
 
     final displaySize = _calculateDisplaySize(
       imageWidth: imageWidth,
@@ -292,21 +265,8 @@ class _ImageCropperDialogState extends State<_ImageCropperDialog> {
     required double maxDialogWidth,
     required double maxDialogHeight,
     required Uint8List previewBytes,
+    required double previewMax,
   }) {
-    const double estimatedControlsHeight = 245;
-
-    final availablePreviewWidth = maxDialogWidth - (_dialogPadding * 2);
-    final availablePreviewHeight =
-        maxDialogHeight - (_dialogPadding * 2) - estimatedControlsHeight;
-
-    final previewMax = _maxDouble(
-      120,
-      _minDouble(
-        _maxPreviewSize,
-        _minDouble(availablePreviewWidth, availablePreviewHeight),
-      ),
-    );
-
     final displaySize = _calculateDisplaySize(
       imageWidth: imageWidth,
       imageHeight: imageHeight,
@@ -341,6 +301,19 @@ class _ImageCropperDialogState extends State<_ImageCropperDialog> {
     );
   }
 
+  double _previewMax(Size screen) {
+    final width = screen.width - (_dialogHorizontalInset + _dialogPadding) * 2;
+    final height = screen.height - (_dialogVerticalInset + _dialogPadding) * 2;
+    final landscape = screen.width > screen.height;
+    final available = landscape
+        ? _minDouble(width - 320, height)
+        : _minDouble(width, height - 245);
+    return _maxDouble(
+      landscape ? 100 : 120,
+      _minDouble(_maxPreviewSize, available),
+    );
+  }
+
   // 依圖片比例計算預覽尺寸。
   Size _calculateDisplaySize({
     required double imageWidth,
@@ -371,11 +344,7 @@ class _ImageCropperDialogState extends State<_ImageCropperDialog> {
       child: Stack(
         children: [
           Positioned.fill(
-            child: Image.memory(
-              previewBytes,
-              fit: BoxFit.contain,
-              gaplessPlayback: true,
-            ),
+            child: FrameImage.memory(previewBytes, fit: BoxFit.contain),
           ),
           Positioned(
             left: left,
@@ -530,50 +499,23 @@ class _ImageCropperDialogState extends State<_ImageCropperDialog> {
 
   // 依照目前裁切參數輸出圖片。
   Future<void> _confirm() async {
-    final originalImage = _originalImage;
+    if (_preview == null || _isSaving) return;
 
-    if (originalImage == null) {
-      return;
-    }
-
-    setState(() {
-      _isSaving = true;
-    });
-
+    setState(() => _isSaving = true);
     try {
-      final imageWidth = originalImage.width;
-      final imageHeight = originalImage.height;
-      final minDim = imageWidth < imageHeight ? imageWidth : imageHeight;
-
-      final actualSize = (minDim / _zoom).round().clamp(1, minDim);
-
-      final maxLeft = imageWidth - actualSize;
-      final maxTop = imageHeight - actualSize;
-
-      final actualLeft = (_x * maxLeft).round().clamp(0, maxLeft);
-      final actualTop = (_y * maxTop).round().clamp(0, maxTop);
-
-      final cropped = img.copyCrop(
-        originalImage,
-        x: actualLeft,
-        y: actualTop,
-        width: actualSize,
-        height: actualSize,
-      );
-
-      final outputFile = File(widget.outputImagePath);
-
-      await outputFile.parent.create(recursive: true);
-      await outputFile.writeAsBytes(
-        img.encodeJpg(cropped, quality: 95),
-        flush: true,
+      await _loading;
+      if (!mounted) return;
+      await _worker.crop(
+        outputPath: widget.outputImagePath,
+        zoom: _zoom,
+        x: _x,
+        y: _y,
       );
 
       if (!mounted) {
         return;
       }
 
-      widget.onCropDone(widget.outputImagePath);
       Navigator.of(context).pop(true);
     } catch (error) {
       debugPrint('裁切過程發生錯誤: $error');

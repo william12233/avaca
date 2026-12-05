@@ -1,6 +1,6 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
+
+import '../components/frame_image.dart';
 
 import '../components/aligned_app_bar_back_button.dart';
 import '../components/app_glass_components.dart';
@@ -349,9 +349,9 @@ class _WorkDetailViewState extends State<WorkDetailView> {
   }
 
   Widget _detailImage(String path) {
-    if (path.isNotEmpty && File(path).existsSync()) {
-      return Image.file(
-        File(path),
+    if (path.isNotEmpty) {
+      return FrameImage.file(
+        path,
         fit: BoxFit.cover,
         errorBuilder: (context, error, stackTrace) => _placeholder(),
       );

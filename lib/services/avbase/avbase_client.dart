@@ -141,6 +141,7 @@ final class AvBaseClient {
     required AvBaseActressPage firstPage,
     bool Function()? isCancelled,
     void Function(int currentPage, int totalPages, int discovered)? onProgress,
+    void Function(List<AvBaseWorkSummary>)? onPage,
   }) async {
     _lastWorkCollectionIssues = const [];
     _validateNavigationUri(actressUri);
@@ -155,7 +156,8 @@ final class AvBaseClient {
     final issues = <AvBasePageIssue>[];
     final seenUris = <String>{};
 
-    void append(Iterable<AvBaseWorkSummary> works) {
+    void append(List<AvBaseWorkSummary> works) {
+      onPage?.call(works);
       for (final work in works) {
         if (seenUris.add(work.detailUri.toString())) {
           result.add(work);

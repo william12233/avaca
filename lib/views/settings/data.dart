@@ -1,0 +1,280 @@
+part of '../settings_view.dart';
+
+extension _DataManagementSettings on _SettingsViewState {
+  Widget _buildDataManagementSettings(
+    BuildContext context,
+    AppLayoutTokens tokens,
+  ) {
+    return ListenableBuilder(
+      listenable: dataTransferController,
+      builder: (context, _) {
+        final localizations = AppLocalizations.of(context);
+        final isBusy = dataTransferController.isBusy;
+        final progressText = switch (dataTransferController.phase) {
+          DataTransferPhase.preparing => localizations.dataTransferPreparing,
+          DataTransferPhase.reviewingDuplicates =>
+            localizations.dataTransferDuplicateProgress,
+          DataTransferPhase.writing => localizations.dataTransferWriting,
+          _ => null,
+        };
+        return ListView(
+          padding: EdgeInsets.zero,
+          children: [
+            _settingsActionCard(
+              tokens: tokens,
+              context: context,
+              feedbackId: 'data-transfer-export',
+              icon: Icons.file_upload_outlined,
+              title: localizations.dataTransferExportTitle,
+              helpText: localizations.dataTransferExportSubtitle,
+              statusText: isBusy ? progressText : null,
+              enabled: !isBusy,
+              trailing: isBusy ? const _TransferProgressIndicator() : null,
+              onTap: _exportData,
+            ),
+            const SizedBox(height: AppLayoutTokens.settingsOptionGap),
+            _settingsActionCard(
+              tokens: tokens,
+              context: context,
+              feedbackId: 'data-transfer-import',
+              icon: Icons.file_download_outlined,
+              title: localizations.dataTransferImportTitle,
+              helpText: localizations.dataTransferImportSubtitle,
+              statusText: isBusy ? progressText : null,
+              enabled: !isBusy,
+              trailing: isBusy ? const _TransferProgressIndicator() : null,
+              onTap: _importData,
+            ),
+            const SizedBox(height: AppLayoutTokens.settingsOptionGap),
+            _settingsActionCard(
+              tokens: tokens,
+              context: context,
+              feedbackId: 'data-health-entry',
+              icon: Icons.monitor_heart_outlined,
+              title: localizations.settingsDataHealthTitle,
+              helpText: localizations.settingsDataHealthSubtitle,
+              enabled: true,
+              onTap: () => Navigator.of(context).push<void>(
+                MaterialPageRoute(
+                  builder: (_) => DataHealthView(db: widget.db),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Future<void> _exportData() async {
+    final result = await dataTransferController.exportData();
+    if (!mounted || result.cancelled) return;
+    final localizations = AppLocalizations.of(context);
+    final skippedImages = result.summary?.skippedImages ?? 0;
+    final message = result.error != null
+        ? _dataTransferErrorMessage(localizations, result.error!.code)
+        : skippedImages > 0
+        ? localizations.dataTransferExportSuccessWithSkippedImages(
+            skippedImages,
+          )
+        : localizations.dataTransferExportSuccess;
+    _showDataTransferMessage(message, isError: result.error != null);
+  }
+
+  Future<void> _importData() async {
+    final result = await dataTransferController.importData(
+      resolveDuplicate: _showDuplicateChooser,
+    );
+    if (!mounted || result.cancelled) return;
+    final localizations = AppLocalizations.of(context);
+    final message = result.error != null
+        ? _dataTransferErrorMessage(localizations, result.error!.code)
+        : localizations.dataTransferImportSuccess;
+    _showDataTransferMessage(message, isError: result.error != null);
+  }
+
+  Future<DataTransferDuplicateResolution?> _showDuplicateChooser(
+    DataTransferDuplicateCandidate candidate,
+  ) async {
+    DataTransferDuplicateResolution? selected;
+    return showDialog<DataTransferDuplicateResolution>(
+      context: context,
+      animationStyle: AppMotion.instantIfReduced(context),
+      barrierDismissible: false,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          final localizations = AppLocalizations.of(context);
+          return appAlertDialog(
+            context,
+            shape: _outlinedCardShape(context),
+            title: Text(localizations.dataTransferDuplicateTitle),
+            content: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(localizations.dataTransferDuplicateExplanation),
+                    const SizedBox(height: 16),
+                    RadioGroup<DataTransferDuplicateResolution>(
+                      groupValue: selected,
+                      onChanged: (value) =>
+                          setDialogState(() => selected = value),
+                      child: Column(
+                        children: [
+                          _duplicateChoice(
+                            context: context,
+                            value: DataTransferDuplicateResolution.keepExisting,
+                            title: localizations.dataTransferKeepExisting,
+                            name: candidate.existingName,
+                            workCount: candidate.existingWorkCount,
+                            image: _existingAvatar(candidate.existingImagePath),
+                          ),
+                          _duplicateChoice(
+                            context: context,
+                            value: DataTransferDuplicateResolution.useImported,
+                            title: localizations.dataTransferUseImported,
+                            name: candidate.imported.name,
+                            workCount: candidate.importedWorkCount,
+                            image: _importedAvatar(
+                              candidate.importedAvatarBytes,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: Text(localizations.cancel),
+              ),
+              FilledButton(
+                onPressed: selected == null
+                    ? null
+                    : () => Navigator.pop(dialogContext, selected),
+                child: Text(localizations.dataTransferContinue),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _duplicateChoice({
+    required BuildContext context,
+    required DataTransferDuplicateResolution value,
+    required String title,
+    required String name,
+    required int workCount,
+    required Widget image,
+  }) {
+    final localizations = AppLocalizations.of(context);
+    return AppCard(
+      margin: const EdgeInsets.only(bottom: 8),
+      elevation: 0,
+      color: Theme.of(context).colorScheme.surfaceContainer,
+      shape: _outlinedCardShape(context),
+      child: RadioListTile<DataTransferDuplicateResolution>(
+        value: value,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        secondary: image,
+        title: Text(title),
+        subtitle: Text(
+          '$name\n${localizations.dataTransferWorkCount(workCount)}',
+        ),
+      ),
+    );
+  }
+
+  Widget _existingAvatar(String? imagePath) {
+    if (imagePath == null || imagePath.trim().isEmpty) {
+      return const _TransferAvatarPlaceholder();
+    }
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: FrameImage.file(
+        imagePath,
+        width: 64,
+        height: 64,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => const _TransferAvatarPlaceholder(),
+      ),
+    );
+  }
+
+  Widget _importedAvatar(Uint8List? bytes) {
+    if (bytes == null || bytes.isEmpty) {
+      return const _TransferAvatarPlaceholder();
+    }
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: FrameImage.memory(
+        bytes,
+        width: 64,
+        height: 64,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => const _TransferAvatarPlaceholder(),
+      ),
+    );
+  }
+
+  String _dataTransferErrorMessage(
+    AppLocalizations localizations,
+    String code,
+  ) {
+    return switch (code) {
+      'archive_too_large' => localizations.dataTransferArchiveTooLarge,
+      'unsafe_archive' => localizations.dataTransferUnsafeArchive,
+      'corrupt_archive' => localizations.dataTransferCorruptArchive,
+      'file_unreadable' => localizations.dataTransferFileUnreadable,
+      'actor_name_conflict' => localizations.dataTransferActorNameConflict,
+      'busy' => localizations.dataTransferBusy,
+      _ => localizations.dataTransferFailed,
+    };
+  }
+
+  void _showDataTransferMessage(String message, {required bool isError}) {
+    if (isError) {
+      AppSnackBar.showError(context, message);
+    } else {
+      AppSnackBar.showSuccess(context, message);
+    }
+  }
+}
+
+class _TransferProgressIndicator extends StatelessWidget {
+  const _TransferProgressIndicator();
+
+  @override
+  Widget build(BuildContext context) {
+    return const SizedBox.square(
+      dimension: 22,
+      child: CircularProgressIndicator(strokeWidth: 2),
+    );
+  }
+}
+
+class _TransferAvatarPlaceholder extends StatelessWidget {
+  const _TransferAvatarPlaceholder();
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: Theme.of(context).colorScheme.outline),
+      ),
+      child: const SizedBox(
+        width: 64,
+        height: 64,
+        child: Icon(Icons.person_outline),
+      ),
+    );
+  }
+}

@@ -3,9 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:avaca/core/database.dart';
-import 'package:avaca/models/scrape_exclusion_policy.dart';
 import 'package:avaca/models/scrape_job.dart';
-import 'package:avaca/models/scrape_rules.dart';
 import 'package:avaca/models/scrape_source_settings.dart';
 import 'package:avaca/models/scrape_work_category.dart';
 import 'package:avaca/models/scraped_actress_details.dart';
@@ -26,6 +24,7 @@ import 'package:avaca/services/avwiki/avwiki_models.dart';
 import 'package:avaca/services/scrape/scrape_models.dart';
 import 'package:avaca/services/scrape/scrape_source.dart';
 import 'package:avaca/services/scrape_job_coordinator.dart';
+import 'package:avaca/services/scrape_run_observer.dart';
 import 'package:avaca/services/works_scrape_service.dart';
 import 'package:avaca/services/works_scrape_session_factory.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -91,14 +90,28 @@ void main() {
         javBusDetailDelay: Duration.zero,
         imageDirectory: directory.path,
       );
-      final result = await service.scrape(
+      final ready = _SavedWorkObserver(taggedCode);
+      final scrape = service.scrape(
         actressId: actressId,
         actressName: '出演者1',
+        observer: ready,
         options: const WorkScrapeOptions(
           syncDetails: false,
           selectedCategories: [ScrapeWorkCategory.multi],
         ),
       );
+
+      try {
+        await transport.evidenceWaiting.future.timeout(
+          const Duration(seconds: 5),
+        );
+        await ready.saved.future.timeout(const Duration(seconds: 5));
+        final works = await db.getWorksForActress(actressId);
+        expect(works.any((work) => work['code'] == 'SONE-561'), isFalse);
+      } finally {
+        transport.releaseEvidence.complete();
+      }
+      final result = await scrape;
 
       expect(result.saved, 4);
       expect(result.review, 0);
@@ -541,6 +554,8 @@ final class _SoneDetailTransport implements AvBaseTransport, AvWikiTransport {
   final Map<String, int> counts;
   final requests = <Uri>[];
   final _bothSitesStarted = Completer<void>();
+  final evidenceWaiting = Completer<void>();
+  final releaseEvidence = Completer<void>();
 
   @override
   Future<String> get(Uri uri) async {
@@ -553,6 +568,10 @@ final class _SoneDetailTransport implements AvBaseTransport, AvWikiTransport {
         .where((segment) => segment.isNotEmpty)
         .last
         .toUpperCase();
+    if (code == 'SONE-561' && uri.host == 'www.avbase.net') {
+      evidenceWaiting.complete();
+      await releaseEvidence.future;
+    }
     final count = counts[code]!;
     const fields =
         '<dt>メーカー</dt><dd>エスワン ナンバーワンスタイル</dd>'
@@ -567,6 +586,27 @@ final class _SoneDetailTransport implements AvBaseTransport, AvWikiTransport {
         '<dt>メーカー品番</dt><dd>$code</dd><dt>AV女優名</dt><dd>'
         '${List.generate(count, (index) => '<a href="/talent/$index">出演者${index == count - 1 ? 99 : index + 1}</a>').join()}'
         '</dd></dl></article></main>';
+  }
+}
+
+final class _SavedWorkObserver extends ScrapeRunObserver {
+  _SavedWorkObserver(this.code);
+  final String code;
+  final saved = Completer<void>();
+
+  @override
+  void onWorkOutcome({
+    required String code,
+    required ScrapeSourceId source,
+    required ScrapeWorkOutcomeState outcome,
+    Object? error,
+    String? reason,
+    Iterable<String> imageFailureVariants = const [],
+    Map<String, Object?> metadata = const {},
+  }) {
+    if (code == this.code && outcome == ScrapeWorkOutcomeState.saved) {
+      saved.complete();
+    }
   }
 }
 
@@ -589,10 +629,6 @@ final class _RecheckSessionFactory extends WorksScrapeSessionFactory {
         javBusDetailDelay: Duration.zero,
       ),
       javBusTransport: null,
-      policySnapshot: ScrapePolicySnapshot.current(
-        rules: ScrapeRules.builtin,
-        exactAllows: const [],
-      ),
     );
   }
 }
