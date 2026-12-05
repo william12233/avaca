@@ -139,6 +139,66 @@ abstract class AppLocalizations {
   /// **'儲存卡片'**
   String get saveCard;
 
+  /// No description provided for @avatarImportAndCrop.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'匯入裁切'**
+  String get avatarImportAndCrop;
+
+  /// No description provided for @avatarCropFromWork.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'從作品圖裁切'**
+  String get avatarCropFromWork;
+
+  /// No description provided for @avatarChooseWork.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'選擇作品'**
+  String get avatarChooseWork;
+
+  /// No description provided for @avatarChooseWorkImage.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'選擇要裁切的作品圖'**
+  String get avatarChooseWorkImage;
+
+  /// No description provided for @avatarPortraitImage.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'直圖'**
+  String get avatarPortraitImage;
+
+  /// No description provided for @avatarLargeImage.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'大圖'**
+  String get avatarLargeImage;
+
+  /// No description provided for @avatarNoWorksWithImages.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'這張女優卡片沒有可用的作品圖片。'**
+  String get avatarNoWorksWithImages;
+
+  /// No description provided for @workActresses.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'女優'**
+  String get workActresses;
+
+  /// No description provided for @workRuntime.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'收錄時間'**
+  String get workRuntime;
+
+  /// No description provided for @fc2Seller.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'販賣者'**
+  String get fc2Seller;
+
   /// No description provided for @changePhoto.
   ///
   /// In zh_TW, this message translates to:
@@ -379,11 +439,11 @@ abstract class AppLocalizations {
   /// **'設定'**
   String get settings;
 
-  /// No description provided for @themeAndColors.
+  /// No description provided for @themeAndAppearance.
   ///
   /// In zh_TW, this message translates to:
-  /// **'主題與色彩'**
-  String get themeAndColors;
+  /// **'主題與外觀'**
+  String get themeAndAppearance;
 
   /// No description provided for @interfaceSettings.
   ///
@@ -415,11 +475,17 @@ abstract class AppLocalizations {
   /// **'套用設定'**
   String get applySettings;
 
-  /// No description provided for @themeMode.
+  /// No description provided for @appearance.
   ///
   /// In zh_TW, this message translates to:
-  /// **'主題模式'**
-  String get themeMode;
+  /// **'外觀'**
+  String get appearance;
+
+  /// No description provided for @appearanceLockedForGlass.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'霧面玻璃使用固定深色外觀。'**
+  String get appearanceLockedForGlass;
 
   /// No description provided for @followSystem.
   ///
@@ -442,8 +508,56 @@ abstract class AppLocalizations {
   /// No description provided for @customTheme.
   ///
   /// In zh_TW, this message translates to:
-  /// **'自訂主題'**
+  /// **'自訂配色'**
   String get customTheme;
+
+  /// No description provided for @visualTheme.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'主題'**
+  String get visualTheme;
+
+  /// No description provided for @visualThemeStandard.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'預設'**
+  String get visualThemeStandard;
+
+  /// No description provided for @visualThemeFrostedGlass.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'霧面玻璃'**
+  String get visualThemeFrostedGlass;
+
+  /// No description provided for @motionEffects.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'動態效果'**
+  String get motionEffects;
+
+  /// No description provided for @motionEffectsSystemReduced.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'系統已開啟減少動態效果'**
+  String get motionEffectsSystemReduced;
+
+  /// No description provided for @motionPreviewPlaying.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'動效示意：收藏列表平滑切換至詳情'**
+  String get motionPreviewPlaying;
+
+  /// No description provided for @motionPreviewStill.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'靜態示意：收藏列表和詳情的切換前後'**
+  String get motionPreviewStill;
+
+  /// No description provided for @appearanceSaveFailed.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'無法儲存外觀設定'**
+  String get appearanceSaveFailed;
 
   /// No description provided for @pureBlackAmoled.
   ///
@@ -454,7 +568,7 @@ abstract class AppLocalizations {
   /// No description provided for @pureBlackOnlyDark.
   ///
   /// In zh_TW, this message translates to:
-  /// **'僅深色主題有效'**
+  /// **'僅深色模式有效'**
   String get pureBlackOnlyDark;
 
   /// No description provided for @colorSurface.
@@ -562,7 +676,7 @@ abstract class AppLocalizations {
   /// No description provided for @detailSaved.
   ///
   /// In zh_TW, this message translates to:
-  /// **'詳細資料已儲存！'**
+  /// **'詳細資料已儲存'**
   String get detailSaved;
 
   /// No description provided for @saveFailedDuplicateName.
@@ -985,6 +1099,12 @@ abstract class AppLocalizations {
   /// **'更新已有資料'**
   String get scrapeUpdateAll;
 
+  /// No description provided for @scrapeWorkCategories.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'作品分類'**
+  String get scrapeWorkCategories;
+
   /// No description provided for @scrapeCategoryWhitelist.
   ///
   /// In zh_TW, this message translates to:
@@ -1074,6 +1194,12 @@ abstract class AppLocalizations {
   /// In zh_TW, this message translates to:
   /// **'尚無作品'**
   String get noWorks;
+
+  /// No description provided for @randomWork.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'隨機作品'**
+  String get randomWork;
 
   /// No description provided for @durationMinutes.
   ///
@@ -1462,7 +1588,7 @@ abstract class AppLocalizations {
   /// No description provided for @dataTransferImportSuccess.
   ///
   /// In zh_TW, this message translates to:
-  /// **'匯入完成，資料已可直接使用。'**
+  /// **'匯入完成'**
   String get dataTransferImportSuccess;
 
   /// No description provided for @dataTransferDuplicateTitle.
@@ -1570,7 +1696,7 @@ abstract class AppLocalizations {
   /// No description provided for @scrapeSources.
   ///
   /// In zh_TW, this message translates to:
-  /// **'刮削來源'**
+  /// **'刮削來源網站'**
   String get scrapeSources;
 
   /// No description provided for @scrapeSourceDetailsTitle.
@@ -1584,6 +1710,30 @@ abstract class AppLocalizations {
   /// In zh_TW, this message translates to:
   /// **'作品來源'**
   String get scrapeSourceWorksTitle;
+
+  /// No description provided for @scrapeCategoryFallbackLabel.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'分類備用'**
+  String get scrapeCategoryFallbackLabel;
+
+  /// No description provided for @scrapeCategoryFallbackDescription.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'啟用收藏分類篩選且分類證據不足時，也可能按番號向未勾選的來源補查。'**
+  String get scrapeCategoryFallbackDescription;
+
+  /// No description provided for @scrapeActressDetailsFallback.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'備用來源：{source}'**
+  String scrapeActressDetailsFallback(String source);
+
+  /// No description provided for @scrapePortraitSupplementLabel.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'頭像輔助'**
+  String get scrapePortraitSupplementLabel;
 
   /// No description provided for @scrapeSourcePriorityHint.
   ///
@@ -1747,10 +1897,16 @@ abstract class AppLocalizations {
   /// **'正在下載更新…'**
   String get downloadingUpdate;
 
+  /// No description provided for @updateProgressIndicator.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'下載進度'**
+  String get updateProgressIndicator;
+
   /// No description provided for @updateDownloadProgress.
   ///
   /// In zh_TW, this message translates to:
-  /// **'正在下載更新：{percent}%（{received} / {total}）'**
+  /// **'{percent}%（{received} / {total}）'**
   String updateDownloadProgress(Object percent, Object received, Object total);
 
   /// No description provided for @updateDownloadProgressUnknownTotal.
@@ -1806,6 +1962,12 @@ abstract class AppLocalizations {
   /// In zh_TW, this message translates to:
   /// **'檢查更新失敗，請稍後再試。'**
   String get updateCheckFailed;
+
+  /// No description provided for @updateFailed.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'更新失敗'**
+  String get updateFailed;
 
   /// No description provided for @updateDownloadFailed.
   ///
@@ -2320,8 +2482,14 @@ abstract class AppLocalizations {
   /// No description provided for @scrapeJobsDeleteFailed.
   ///
   /// In zh_TW, this message translates to:
-  /// **'刪除刮削紀錄失敗。'**
+  /// **'刪除刮削紀錄失敗'**
   String get scrapeJobsDeleteFailed;
+
+  /// No description provided for @scrapeJobActionFailed.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'刮削工作操作失敗，請再試一次'**
+  String get scrapeJobActionFailed;
 
   /// No description provided for @scrapeJobDetailTitle.
   ///
@@ -2605,6 +2773,300 @@ abstract class AppLocalizations {
   /// In zh_TW, this message translates to:
   /// **'查看佇列、恢復、暫停與失敗重試。'**
   String get settingsScrapeJobsSubtitle;
+
+  /// No description provided for @catalogFc2Lookup.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'FC2 番號查詢'**
+  String get catalogFc2Lookup;
+
+  /// No description provided for @catalogFc2Number.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'輸入 FC2 番號'**
+  String get catalogFc2Number;
+
+  /// No description provided for @catalogInvalidFc2Number.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'請輸入有效的 FC2 番號。'**
+  String get catalogInvalidFc2Number;
+
+  /// No description provided for @catalogCastSelection.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'請選擇一位出演者。可從兩站各選一個屬於同一人的資料。'**
+  String get catalogCastSelection;
+
+  /// No description provided for @catalogNoCast.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'來源沒有可確認的出演者。'**
+  String get catalogNoCast;
+
+  /// No description provided for @catalogSourceIncomplete.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'查詢未完成：{sources}'**
+  String catalogSourceIncomplete(String sources);
+
+  /// No description provided for @catalogImportWorks.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'匯入出演作品'**
+  String get catalogImportWorks;
+
+  /// No description provided for @catalogChooseCard.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'選擇女優卡片'**
+  String get catalogChooseCard;
+
+  /// No description provided for @catalogSuggestedCard.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'符合藝名、別名或已確認的來源'**
+  String get catalogSuggestedCard;
+
+  /// No description provided for @catalogNewCard.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'建立女優卡片'**
+  String get catalogNewCard;
+
+  /// No description provided for @catalogBindingFailed.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'無法儲存藝人對應。請確認卡片名稱，以及該來源是否已綁定。'**
+  String get catalogBindingFailed;
+
+  /// No description provided for @catalogAddProfile.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'加入另一站的藝人連結'**
+  String get catalogAddProfile;
+
+  /// No description provided for @catalogProfileUrl.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'FC2DB 或 FC2CMADB 女優頁連結'**
+  String get catalogProfileUrl;
+
+  /// No description provided for @catalogUnidentified.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'未辨識作品'**
+  String get catalogUnidentified;
+
+  /// No description provided for @catalogSaveUnidentified.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'存到未辨識'**
+  String get catalogSaveUnidentified;
+
+  /// No description provided for @catalogUnidentifiedSaved.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'作品已儲存。'**
+  String get catalogUnidentifiedSaved;
+
+  /// No description provided for @catalogAssignWork.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'歸到女優卡'**
+  String get catalogAssignWork;
+
+  /// No description provided for @catalogConfirmImport.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'確認匯入'**
+  String get catalogConfirmImport;
+
+  /// No description provided for @catalogRetrySources.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'重試來源'**
+  String get catalogRetrySources;
+
+  /// No description provided for @catalogSave.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'儲存'**
+  String get catalogSave;
+
+  /// No description provided for @catalogFc2AgeRequired.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'FC2DB 要求完成年齡確認。'**
+  String get catalogFc2AgeRequired;
+
+  /// No description provided for @catalogFc2ConnectionSample.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'單片：{work} · 封面：{cover}'**
+  String catalogFc2ConnectionSample(String work, String cover);
+
+  /// No description provided for @catalogFc2ListStatus.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'作品清單：{status}'**
+  String catalogFc2ListStatus(String status);
+
+  /// No description provided for @catalogPerverzijaCredit.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'資料來源 Perverzija DB'**
+  String get catalogPerverzijaCredit;
+
+  /// No description provided for @catalogFc2ListAvailable.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'作品清單可讀'**
+  String get catalogFc2ListAvailable;
+
+  /// No description provided for @catalogFc2SampleFailed.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'抽查的女優頁無法讀取'**
+  String get catalogFc2SampleFailed;
+
+  /// No description provided for @catalogFc2SamplePages.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'抽查的女優頁'**
+  String get catalogFc2SamplePages;
+
+  /// No description provided for @catalogRetiredSourceJob.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'StashDB 已移除，請從女優卡重新建立刮削工作。'**
+  String get catalogRetiredSourceJob;
+
+  /// No description provided for @catalogFc2WorksDenied.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'作品清單遭拒（{status}）'**
+  String catalogFc2WorksDenied(int status);
+
+  /// No description provided for @webAccessDeniedInstructions.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'網站拒絕存取這一頁。如果網站提供驗證，請先完成，再重新測試。'**
+  String get webAccessDeniedInstructions;
+
+  /// No description provided for @webAccessStillDenied.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'目前仍無法讀取作品清單，網站可能仍拒絕存取。'**
+  String get webAccessStillDenied;
+
+  /// No description provided for @webAccessRetest.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'重新測試'**
+  String get webAccessRetest;
+
+  /// No description provided for @webVerificationInstructions.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'請在下方完成網站驗證，再回到 AVACA 繼續。'**
+  String get webVerificationInstructions;
+
+  /// No description provided for @webVerificationContinue.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'驗證後繼續'**
+  String get webVerificationContinue;
+
+  /// No description provided for @webVerificationIncomplete.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'網站尚未接受這個工作階段。請完成驗證後重試。'**
+  String get webVerificationIncomplete;
+
+  /// No description provided for @catalogJapaneseSources.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'日系'**
+  String get catalogJapaneseSources;
+
+  /// No description provided for @catalogMissingPerformanceLabels.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'請先在女優卡片設定出演標籤。'**
+  String get catalogMissingPerformanceLabels;
+
+  /// No description provided for @catalogNoEnabledSources.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'這張女優卡沒有適用的已啟用作品來源。'**
+  String get catalogNoEnabledSources;
+
+  /// No description provided for @webVerificationUnavailable.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'此裝置無法開啟內建瀏覽器，請返回刮削流程。'**
+  String get webVerificationUnavailable;
+
+  /// No description provided for @catalogSkipSource.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'略過'**
+  String get catalogSkipSource;
+
+  /// No description provided for @catalogFc2CheckingPage.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'正在檢查女優頁…'**
+  String get catalogFc2CheckingPage;
+
+  /// No description provided for @catalogFc2BrowserInstructions.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'作品清單載入後，請重新測試，確認背景刮削能否使用此工作階段。'**
+  String get catalogFc2BrowserInstructions;
+
+  /// No description provided for @catalogFc2BrowserOnly.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'作品清單僅能在內建瀏覽器讀取'**
+  String get catalogFc2BrowserOnly;
+
+  /// No description provided for @catalogCoverCheck.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'封面：{result}'**
+  String catalogCoverCheck(String result);
+
+  /// No description provided for @catalogPortraitCheck.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'女優照：{result}'**
+  String catalogPortraitCheck(String result);
+
+  /// No description provided for @catalogImageDownloadFailed.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'圖片下載失敗'**
+  String get catalogImageDownloadFailed;
+
+  /// No description provided for @catalogCoverMissing.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'來源缺少封面'**
+  String get catalogCoverMissing;
+
+  /// No description provided for @catalogFc2SignIn.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'登入 FC2CMADB'**
+  String get catalogFc2SignIn;
+
+  /// No description provided for @catalogFc2ReturnToProfile.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'回到女優頁'**
+  String get catalogFc2ReturnToProfile;
 }
 
 class _AppLocalizationsDelegate

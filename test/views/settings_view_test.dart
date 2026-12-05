@@ -1,11 +1,14 @@
 import 'package:avaca/core/config.dart';
 import 'package:avaca/core/database.dart';
+import 'package:avaca/core/layout.dart';
 import 'package:avaca/core/shapes.dart';
 import 'package:avaca/l10n/app_localizations.dart';
 import 'package:avaca/models/scrape_job.dart';
 import 'package:avaca/models/scrape_source_settings.dart';
 import 'package:avaca/models/scrape_work_category.dart';
 import 'package:avaca/models/work_scrape_options.dart';
+import 'package:avaca/services/catalog/confirmed_catalog_source.dart';
+import 'package:avaca/services/catalog/fc2_source.dart';
 import 'package:avaca/services/javbus/prefix_route_repository.dart';
 import 'package:avaca/services/javbus/javbus_verification.dart';
 import 'package:avaca/services/javbus/work_image_route_resolver.dart';
@@ -22,6 +25,7 @@ void main() {
 
   setUp(() {
     SharedPreferences.setMockInitialValues({
+      'motion_enabled': false,
       'theme_mode': 'system',
       'pure_black': true,
       'app_locale': 'en',
@@ -33,7 +37,7 @@ void main() {
   ) async {
     await _pumpSettings(tester);
 
-    expect(find.text('Theme & Colors'), findsOneWidget);
+    expect(find.text('Theme & Appearance'), findsOneWidget);
     expect(find.text('Interface'), findsOneWidget);
     expect(find.text('Scrape settings'), findsOneWidget);
     expect(find.text('Data management'), findsOneWidget);
@@ -41,11 +45,11 @@ void main() {
     expect(find.byIcon(Icons.palette_outlined), findsOneWidget);
     expect(find.byIcon(Icons.language), findsOneWidget);
     expect(find.byIcon(Icons.chevron_right), findsNothing);
-    _expectBorderlessCategoryCard(tester, 'Theme & Colors');
+    _expectBorderlessCategoryCard(tester, 'Theme & Appearance');
     _expectBorderlessCategoryCard(tester, 'Interface');
     _expectBorderlessCategoryCard(tester, 'Data management');
     _expectBorderlessCategoryCard(tester, 'System & About');
-    expect(find.text('Theme Mode'), findsNothing);
+    expect(find.text('Appearance'), findsNothing);
     expect(find.text('Language'), findsNothing);
     expect(find.text('Pure Black AMOLED'), findsNothing);
   });
@@ -54,12 +58,12 @@ void main() {
     tester,
   ) async {
     await _pumpSettings(tester);
-    await tester.tap(find.text('Theme & Colors'));
+    await tester.tap(find.text('Theme & Appearance'));
     await tester.pumpAndSettle();
 
     final backRect = tester.getRect(find.byIcon(Icons.arrow_back));
     final titleRect = tester.getRect(
-      find.widgetWithText(AppBar, 'Theme & Colors'),
+      find.widgetWithText(AppBar, 'Theme & Appearance'),
     );
     expect(backRect.center.dy, closeTo(titleRect.center.dy, 0.5));
   });
@@ -100,13 +104,20 @@ void main() {
     await tester.tap(find.text('System & About'));
     await tester.pumpAndSettle();
 
+    final settingsTileHeight = AppLayoutPolicy.resolve(
+      BoxConstraints.tight(tester.view.physicalSize),
+    ).controlHeight;
     expect(find.text('About'), findsOneWidget);
     expect(find.byIcon(Icons.info_outline), findsOneWidget);
     expect(
       tester
           .getSize(find.byKey(const PageStorageKey('system-software-update')))
           .height,
+      settingsTileHeight,
+    );
+    expect(
       tester.getSize(find.byKey(const PageStorageKey('system-about'))).height,
+      settingsTileHeight,
     );
 
     await tester.tap(find.text('About'));
@@ -234,34 +245,30 @@ void main() {
 
     await tester.tap(find.text('Scrape settings'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Scrape sources'));
-    await tester.pumpAndSettle();
 
+    await _openScrapeSettingsPage(tester, 'Scrape source websites');
+    expect(find.byType(ExpansionTile), findsNWidgets(3));
+    expect(find.byType(CheckboxListTile), findsNothing);
+    expect(find.text('Actress details source'), findsNothing);
+    _expectBorderlessExpansionTile(tester, 'Japanese');
+    await _openScrapeSettingsPage(tester, 'Japanese');
     expect(find.text('Actress details source'), findsOneWidget);
-    expect(find.text('Works source'), findsOneWidget);
     expect(find.text('Actress aliases source'), findsOneWidget);
-    _expectBorderlessExpansionTile(
-      tester,
-      'Actress details source',
-      expectedShape: const Border(),
-      expectAnimationStyle: false,
-    );
-    _expectBorderlessExpansionTile(
-      tester,
-      'Works source',
-      expectedShape: const Border(),
-      expectAnimationStyle: false,
-    );
+    expect(find.text('Fallback: AvBase'), findsOneWidget);
 
-    await tester.tap(find.byKey(const PageStorageKey('scrape-actress-source')));
+    await tester.tap(find.byKey(const ValueKey('scrape-actress-source')));
     await tester.pumpAndSettle();
-    await tester.tap(
-      find.widgetWithText(RadioListTile<ScrapeSourceId>, 'AvBase'),
-    );
+    await tester.tap(find.text('AvBase').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Fallback: AV-Wiki'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('scrape-alias-source')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('AvBase').last);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const PageStorageKey('scrape-works-source')));
-    await tester.pumpAndSettle();
+    final categoryFallback = find.text('Category fallback');
+    expect(categoryFallback, findsNWidgets(3));
     expect(
       tester
           .widget<CheckboxListTile>(
@@ -273,6 +280,17 @@ void main() {
     final availableAvBase = find.byKey(
       const ValueKey('scrape-works-source-available-avbase'),
     );
+    expect(
+      find.descendant(of: availableAvBase, matching: categoryFallback),
+      findsOneWidget,
+    );
+    final javbus = find.byKey(
+      const ValueKey('scrape-works-source-selected-javbus'),
+    );
+    expect(
+      tester.getRect(availableAvBase).top - tester.getRect(javbus).bottom,
+      AppLayoutTokens.settingsOptionGap,
+    );
     await tester.ensureVisible(availableAvBase);
     await tester.pumpAndSettle();
     await tester.tap(availableAvBase);
@@ -281,10 +299,17 @@ void main() {
     final selectedAvBase = find.byKey(
       const ValueKey('scrape-works-source-selected-avbase'),
     );
+    expect(
+      find.descendant(of: selectedAvBase, matching: categoryFallback),
+      findsOneWidget,
+    );
     await tester.ensureVisible(selectedAvBase);
     await tester.pumpAndSettle();
     await tester.drag(
-      find.byIcon(Icons.drag_handle).last,
+      find.descendant(
+        of: selectedAvBase,
+        matching: find.byIcon(Icons.drag_handle),
+      ),
       const Offset(0, -180),
     );
     await tester.pumpAndSettle();
@@ -303,7 +328,7 @@ void main() {
     final database = tester
         .state<_SettingsHarnessState>(find.byType(_SettingsHarness))
         .database;
-    final settings = ScrapeSourceSettings.decode(
+    final settings = ScrapeSourceSettings.decodePreferences(
       await database.getSetting(scrapeSourceSettingsKey),
     );
     expect(settings.actressDetailsSource, ScrapeSourceId.avbase);
@@ -311,24 +336,30 @@ void main() {
       ScrapeSourceId.avbase,
       ScrapeSourceId.javbus,
       ScrapeSourceId.avwiki,
+      ScrapeSourceId.fc2db,
+      ScrapeSourceId.perverzija,
     ]);
-    expect(settings.aliasSource, ScrapeSourceId.avwiki);
+    expect(settings.aliasSource, ScrapeSourceId.avbase);
 
     // Reopening the category must read the latest persisted pair rather than
     // restoring either source's default.
     await tester.pageBack();
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Scrape settings'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Scrape sources'));
-    await tester.pumpAndSettle();
-    if (find.widgetWithText(CheckboxListTile, 'JavBus').evaluate().isEmpty) {
-      await tester.tap(find.byKey(const PageStorageKey('scrape-works-source')));
-      await tester.pumpAndSettle();
-    }
+    await _openScrapeSettingsPage(tester, 'Scrape source websites');
+    expect(find.byType(CheckboxListTile), findsNothing);
+    await _openScrapeSettingsPage(tester, 'Japanese');
+    expect(find.text('Fallback: AV-Wiki'), findsOneWidget);
+    final aliasDropdown = find.descendant(
+      of: find.byKey(const ValueKey('scrape-alias-source')),
+      matching: find.byType(DropdownButton<ScrapeSourceId>),
+    );
+    expect(
+      tester.widget<DropdownButton<ScrapeSourceId>>(aliasDropdown).value,
+      ScrapeSourceId.avbase,
+    );
     expect(find.widgetWithText(CheckboxListTile, 'JavBus'), findsOneWidget);
 
-    final reopenedSettings = ScrapeSourceSettings.decode(
+    final reopenedSettings = ScrapeSourceSettings.decodePreferences(
       await database.getSetting(scrapeSourceSettingsKey),
     );
     expect(reopenedSettings.actressDetailsSource, ScrapeSourceId.avbase);
@@ -336,8 +367,10 @@ void main() {
       ScrapeSourceId.avbase,
       ScrapeSourceId.javbus,
       ScrapeSourceId.avwiki,
+      ScrapeSourceId.fc2db,
+      ScrapeSourceId.perverzija,
     ]);
-    expect(reopenedSettings.aliasSource, ScrapeSourceId.avwiki);
+    expect(reopenedSettings.aliasSource, ScrapeSourceId.avbase);
   });
 
   testWidgets('scrape source connections can be retested and verified', (
@@ -349,26 +382,39 @@ void main() {
       tester,
       scrapeSourceConnectionTester: (source) async {
         testedSources.add(source);
-        if (source == ScrapeSourceId.javbus) {
-          throw const JavBusVerificationCancelledException();
+        switch (source) {
+          case ScrapeSourceId.javbus:
+            throw const JavBusVerificationCancelledException();
+          case ScrapeSourceId.fc2db:
+            throw const Fc2DbAgeConfirmationRequired();
+          case ScrapeSourceId.fc2cmadb:
+            throw const CatalogSourceException(
+              ScrapeSourceId.fc2cmadb,
+              'Profile blocked.',
+              status: 403,
+            );
+          case ScrapeSourceId.stashdb:
+            fail('Retired source must not be tested.');
+          case ScrapeSourceId.avbase:
+          case ScrapeSourceId.avwiki:
+          case ScrapeSourceId.perverzija:
+          case ScrapeSourceId.adultEmbed:
+            return;
         }
       },
     );
 
     await tester.tap(find.text('Scrape settings'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Scrape sources'));
-    await tester.pumpAndSettle();
-    await tester.tap(
-      find.byKey(const PageStorageKey('scrape-source-connection-status')),
+    final connections = find.byKey(
+      const PageStorageKey('scrape-source-connection-status'),
     );
+    expect(find.text('Not tested'), findsNothing);
+    await tester.ensureVisible(connections);
     await tester.pumpAndSettle();
-    _expectBorderlessExpansionTile(
-      tester,
-      'Scrape source connections',
-      expectedShape: const Border(),
-      expectAnimationStyle: false,
-    );
+    await tester.tap(connections);
+    await tester.pumpAndSettle();
+    _expectBorderlessExpansionTile(tester, 'Scrape source connections');
 
     expect(
       find.byKey(const ValueKey('scrape-source-status-javbus')),
@@ -382,18 +428,51 @@ void main() {
       find.byKey(const ValueKey('scrape-source-status-avwiki')),
       findsOneWidget,
     );
-    expect(find.text('Not tested'), findsNWidgets(3));
+    expect(find.text('Not tested'), findsNWidgets(7));
+    final javbusRow = find.byKey(const ValueKey('scrape-source-status-javbus'));
+    final avbaseRow = find.byKey(const ValueKey('scrape-source-status-avbase'));
+    final javbus = find.descendant(
+      of: javbusRow,
+      matching: find.text('JavBus'),
+    );
+    final javbusState = find.descendant(
+      of: javbusRow,
+      matching: find.text('Not tested'),
+    );
+    expect(
+      tester.getRect(javbus).right,
+      lessThan(tester.getRect(javbusState).right),
+    );
+    expect(
+      tester.getRect(javbusRow).top - tester.getRect(avbaseRow).bottom,
+      AppLayoutTokens.settingsOptionGap,
+    );
+    expect(find.text('Portrait supplement'), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('scrape-source-retest-button')));
+    final retest = find.byKey(const ValueKey('scrape-source-retest-button'));
+    await tester.ensureVisible(retest);
+    await tester.pumpAndSettle();
+    await tester.tap(retest);
     await tester.pumpAndSettle();
 
     expect(testedSources, [
       ScrapeSourceId.avwiki,
       ScrapeSourceId.avbase,
       ScrapeSourceId.javbus,
+      ScrapeSourceId.fc2db,
+      ScrapeSourceId.fc2cmadb,
+      ScrapeSourceId.perverzija,
+      ScrapeSourceId.adultEmbed,
     ]);
-    expect(find.text('Connected'), findsNWidgets(2));
-    expect(find.text('Verification required'), findsOneWidget);
+    expect(find.text('Connected'), findsNWidgets(4));
+    expect(find.text('Verification required'), findsNWidgets(2));
+    expect(find.text('Page blocked'), findsOneWidget);
+    final community = find.byKey(
+      const ValueKey('scrape-source-status-fc2cmadb'),
+    );
+    expect(tester.widget<ListTile>(community).onTap, isNull);
+    expect(find.text('Add a profile from another source'), findsNothing);
+    expect(find.text('StashDB'), findsNothing);
   });
 
   testWidgets(
@@ -403,6 +482,8 @@ void main() {
 
       await tester.tap(find.text('Scrape settings'));
       await tester.pumpAndSettle();
+      await _openScrapeSettingsPage(tester, 'Collection category filter');
+      await _openScrapeSettingsPage(tester, 'Japanese');
 
       final preferences = find.byKey(const Key('settings-scrape-preferences'));
       await tester.ensureVisible(preferences);
@@ -429,29 +510,134 @@ void main() {
         ScrapeWorkCategory.single,
         ScrapeWorkCategory.vr,
       ]);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await _openScrapeSettingsPage(tester, 'Collection category filter');
+      expect(find.byType(FilterChip), findsNothing);
+      await _openScrapeSettingsPage(tester, 'Japanese');
+
+      final single = find.byKey(const Key('scrape-category-single'));
+      final vr = find.byKey(const Key('scrape-category-vr'));
+      expect(tester.widget<FilterChip>(single).selected, isTrue);
+      expect(tester.widget<FilterChip>(vr).selected, isTrue);
+      await tester.tap(single);
+      await tester.tap(vr);
+      await tester.pumpAndSettle();
+      expect(tester.widget<FilterChip>(single).selected, isFalse);
+      expect(tester.widget<FilterChip>(vr).selected, isFalse);
+      expect(
+        WorkScrapeOptions.decode(
+          await database.getSetting('works_scrape_options'),
+        ).selectedCategories,
+        isEmpty,
+      );
     },
   );
+
+  testWidgets('portrait options migrate and save independently by group', (
+    tester,
+  ) async {
+    await _pumpSettings(tester);
+    final database = tester
+        .state<_SettingsHarnessState>(find.byType(_SettingsHarness))
+        .database;
+    await database.setSetting(
+      'works_scrape_options',
+      const WorkScrapeOptions(replaceActressImage: true).encode(),
+    );
+    await _openScrapeSettingsPage(tester, 'Scrape settings');
+    await _openScrapeSettingsPage(tester, 'Collection category filter');
+    expect(find.byType(ExpansionTile), findsNWidgets(3));
+    expect(find.byType(SwitchListTile), findsNothing);
+
+    final fc2 = find.byKey(const ValueKey('scrape-replace-actress-image-fc2'));
+    await _openScrapeSettingsPage(tester, 'FC2');
+    expect(tester.widget<SwitchListTile>(fc2).value, isTrue);
+    expect(find.byType(FilterChip), findsNothing);
+    await tester.tap(fc2);
+    await tester.pumpAndSettle();
+    expect(
+      WorkScrapeOptions.decode(
+        await database.getSetting('works_scrape_options'),
+      ).replaceActressImageByGroup,
+      {
+        ScrapeWorksGroup.japanese: true,
+        ScrapeWorksGroup.fc2: false,
+        ScrapeWorksGroup.western: true,
+      },
+    );
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await _openScrapeSettingsPage(tester, 'Collection category filter');
+    expect(fc2, findsNothing);
+    await _openScrapeSettingsPage(tester, 'FC2');
+    expect(tester.widget<SwitchListTile>(fc2).value, isFalse);
+  });
+
+  for (final brightness in Brightness.values) {
+    testWidgets(
+      'category chips invert the theme colors in ${brightness.name}',
+      (tester) async {
+        tester.binding.platformDispatcher.platformBrightnessTestValue =
+            brightness;
+        addTearDown(
+          tester.binding.platformDispatcher.clearPlatformBrightnessTestValue,
+        );
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(320, 720);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetPhysicalSize);
+        await _pumpSettings(tester, textScaler: const TextScaler.linear(1.25));
+
+        await tester.tap(find.text('Scrape settings'));
+        await tester.pumpAndSettle();
+        await _openScrapeSettingsPage(tester, 'Collection category filter');
+        await _openScrapeSettingsPage(tester, 'Japanese');
+        final single = find.byKey(const Key('scrape-category-single'));
+        final colors = Theme.of(tester.element(single)).colorScheme;
+        expect(colors.brightness, brightness);
+        expect(
+          tester.widget<FilterChip>(single).labelStyle?.color,
+          colors.onSurface,
+        );
+
+        await tester.tap(single);
+        await tester.pumpAndSettle();
+        final selected = tester.widget<FilterChip>(single);
+        expect(selected.selected, isTrue);
+        expect(selected.showCheckmark, isFalse);
+        expect(selected.side, BorderSide.none);
+        final vr = find.byKey(const Key('scrape-category-vr'));
+        expect(tester.getCenter(single).dy, tester.getCenter(vr).dy);
+        expect(selected.selectedColor, colors.onSurface);
+        expect(selected.labelStyle?.color, colors.surface);
+        await tester.ensureVisible(vr);
+        await tester.pumpAndSettle();
+        await tester.tap(vr);
+        await tester.pumpAndSettle();
+        expect(tester.widget<FilterChip>(vr).selected, isTrue);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
 
   testWidgets('category filter explains its source support', (tester) async {
     await _pumpSettings(tester);
 
     await tester.tap(find.text('Scrape settings'));
     await tester.pumpAndSettle();
+    await _openScrapeSettingsPage(tester, 'Collection category filter');
+    await _openScrapeSettingsPage(tester, 'Japanese');
 
     final category = find.byKey(const Key('scrape-category-single'));
     await tester.ensureVisible(category);
     await tester.pumpAndSettle();
 
     final categoryHelp = find.byTooltip(
-      'Save works matching any selected category. With no category selected, all works are included. Works that cannot be classified are kept and marked for review.',
+      'Save works matching any selected category. With no category selected, all works are included. Works that cannot be classified are kept and marked for review.\n'
+      'Source support: AVBase and AV-Wiki use catalog tags; JavBus reads work details.',
     );
     expect(categoryHelp, findsOneWidget);
-    expect(
-      find.text(
-        'Source support: AVBase and AV-Wiki use catalog tags; JavBus reads work details.',
-      ),
-      findsOneWidget,
-    );
   });
 
   testWidgets('scrape policy dropdown uses the app menu shape', (tester) async {
@@ -459,6 +645,7 @@ void main() {
 
     await tester.tap(find.text('Scrape settings'));
     await tester.pumpAndSettle();
+    await _openScrapeSettingsPage(tester, 'Collection category filter');
 
     final dropdown = tester.widget<DropdownButton<bool>>(
       find.byType(DropdownButton<bool>),
@@ -477,11 +664,8 @@ void main() {
 
       await tester.tap(find.text('Scrape settings'));
       await tester.pumpAndSettle();
-
-      final padding = tester.widget<Padding>(
-        find.byKey(const Key('scrape-preferences-padding')),
-      );
-      expect(padding.padding, const EdgeInsets.fromLTRB(8, 7, 8, 8));
+      await _openScrapeSettingsPage(tester, 'Collection category filter');
+      await _openScrapeSettingsPage(tester, 'Japanese');
 
       expect(find.byKey(const Key('scrape-category-single')), findsOneWidget);
       expect(find.byKey(const Key('scrape-category-multi')), findsOneWidget);
@@ -527,24 +711,24 @@ void main() {
       addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
 
       await _pumpSettings(tester);
-      await tester.tap(find.text('Theme & Colors'));
+      await tester.tap(find.text('Theme & Appearance'));
       await tester.pumpAndSettle();
 
-      expect(find.widgetWithText(AppBar, 'Theme & Colors'), findsOneWidget);
+      expect(find.widgetWithText(AppBar, 'Theme & Appearance'), findsOneWidget);
       expect(find.byIcon(Icons.arrow_back), findsOneWidget);
-      expect(find.text('Theme Mode'), findsOneWidget);
-      _expectBorderlessExpansionTile(tester, 'Theme Mode');
+      expect(find.text('Appearance'), findsOneWidget);
+      _expectBorderlessExpansionTile(tester, 'Appearance');
       expect(find.text('Follow System'), findsNothing);
       expect(find.text('Dark'), findsNothing);
       expect(find.text('Pure Black AMOLED'), findsNothing);
 
-      await tester.tap(find.text('Theme Mode'));
+      await tester.tap(find.text('Appearance'));
       await tester.pumpAndSettle();
 
       expect(find.text('Follow System'), findsOneWidget);
       expect(find.text('Light'), findsOneWidget);
       expect(find.text('Dark'), findsOneWidget);
-      expect(find.text('Custom Theme'), findsOneWidget);
+      expect(find.text('Custom Palette'), findsOneWidget);
       final darkOption = find.byKey(const PageStorageKey('theme-option-dark'));
       expect(darkOption, findsOneWidget);
       _expectSecondaryExpansionTile(tester, darkOption);
@@ -590,9 +774,9 @@ void main() {
       addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
 
       await _pumpSettings(tester);
-      await tester.tap(find.text('Theme & Colors'));
+      await tester.tap(find.text('Theme & Appearance'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Theme Mode'));
+      await tester.tap(find.text('Appearance'));
       await tester.pumpAndSettle();
 
       expect(
@@ -618,6 +802,7 @@ void main() {
     'custom mode in platform dark keeps Dark a radio and hides AMOLED',
     (tester) async {
       SharedPreferences.setMockInitialValues({
+        'motion_enabled': false,
         'theme_mode': 'custom',
         'pure_black': true,
         'app_locale': 'en',
@@ -626,9 +811,9 @@ void main() {
       addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
 
       await _pumpSettings(tester);
-      await tester.tap(find.text('Theme & Colors'));
+      await tester.tap(find.text('Theme & Appearance'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Theme Mode'));
+      await tester.tap(find.text('Appearance'));
       await tester.pumpAndSettle();
 
       expect(
@@ -649,24 +834,25 @@ void main() {
 
   testWidgets('fixed dark AMOLED copy excludes custom theme', (tester) async {
     SharedPreferences.setMockInitialValues({
+      'motion_enabled': false,
       'theme_mode': 'dark',
       'pure_black': true,
       'app_locale': 'en',
     });
 
     await _pumpSettings(tester);
-    await tester.tap(find.text('Theme & Colors'));
+    await tester.tap(find.text('Theme & Appearance'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Theme Mode'));
+    await tester.tap(find.text('Appearance'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const PageStorageKey('theme-option-dark')));
     await tester.pumpAndSettle();
 
-    final pureBlackHelp = find.byTooltip('Only works with dark theme');
+    final pureBlackHelp = find.byTooltip('Only works in dark mode');
     expect(pureBlackHelp, findsOneWidget);
     await tester.tap(pureBlackHelp);
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.text('Only works with dark theme'), findsOneWidget);
+    expect(find.text('Only works in dark mode'), findsOneWidget);
     expect(find.textContaining('/ custom theme'), findsNothing);
   });
 
@@ -677,9 +863,9 @@ void main() {
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
 
     await _pumpSettings(tester);
-    await tester.tap(find.text('Theme & Colors'));
+    await tester.tap(find.text('Theme & Appearance'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Theme Mode'));
+    await tester.tap(find.text('Appearance'));
     await tester.pumpAndSettle();
 
     expect(
@@ -688,7 +874,7 @@ void main() {
     );
     final customRadio = find.widgetWithText(
       RadioListTile<String>,
-      'Custom Theme',
+      'Custom Palette',
     );
     expect(customRadio, findsOneWidget);
 
@@ -787,9 +973,9 @@ void main() {
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
 
     await _pumpSettings(tester);
-    await tester.tap(find.text('Theme & Colors'));
+    await tester.tap(find.text('Theme & Appearance'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Theme Mode'));
+    await tester.tap(find.text('Appearance'));
     await tester.pumpAndSettle();
 
     expect(find.text('Pure Black AMOLED'), findsNothing);
@@ -803,7 +989,7 @@ void main() {
       addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
 
       await _pumpSettings(tester);
-      await tester.tap(find.text('Theme & Colors'));
+      await tester.tap(find.text('Theme & Appearance'));
       await tester.pumpAndSettle();
 
       expect(find.text('Pure Black AMOLED'), findsNothing);
@@ -811,7 +997,7 @@ void main() {
       tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Theme Mode'));
+      await tester.tap(find.text('Appearance'));
       await tester.pumpAndSettle();
 
       final darkOption = find.byKey(const PageStorageKey('theme-option-dark'));
@@ -833,19 +1019,20 @@ void main() {
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({
+      'motion_enabled': false,
       'theme_mode': 'custom',
       'pure_black': false,
       'app_locale': 'en',
     });
 
     await _pumpSettings(tester);
-    await tester.tap(find.text('Theme & Colors'));
+    await tester.tap(find.text('Theme & Appearance'));
     await tester.pumpAndSettle();
 
     expect(find.text('Background'), findsNothing);
     expect(find.text('Primary Accent'), findsNothing);
 
-    await tester.tap(find.text('Theme Mode'));
+    await tester.tap(find.text('Appearance'));
     await tester.pumpAndSettle();
 
     final customOption = find.byKey(
@@ -876,15 +1063,16 @@ void main() {
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({
+      'motion_enabled': false,
       'theme_mode': 'custom',
       'pure_black': false,
       'app_locale': 'en',
     });
 
     await _pumpSettings(tester);
-    await tester.tap(find.text('Theme & Colors'));
+    await tester.tap(find.text('Theme & Appearance'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Theme Mode'));
+    await tester.tap(find.text('Appearance'));
     await tester.pumpAndSettle();
     final customOption = find.byKey(
       const PageStorageKey('theme-option-custom'),
@@ -914,7 +1102,7 @@ void main() {
       await _pumpSettings(tester);
 
       final category = find.ancestor(
-        of: find.text('Theme & Colors'),
+        of: find.text('Theme & Appearance'),
         matching: find.byType(Card),
       );
       final pressPosition = tester.getCenter(category) + const Offset(80, 0);
@@ -939,15 +1127,16 @@ void main() {
     'nested setting press shares the transparent local feedback behavior',
     (tester) async {
       SharedPreferences.setMockInitialValues({
+        'motion_enabled': false,
         'theme_mode': 'dark',
         'pure_black': false,
         'app_locale': 'en',
       });
 
       await _pumpSettings(tester);
-      await tester.tap(find.text('Theme & Colors'));
+      await tester.tap(find.text('Theme & Appearance'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Theme Mode'));
+      await tester.tap(find.text('Appearance'));
       await tester.pumpAndSettle();
 
       final darkOption = find.byKey(const PageStorageKey('theme-option-dark'));
@@ -974,6 +1163,7 @@ void main() {
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({
+      'motion_enabled': false,
       'theme_mode': 'custom',
       'pure_black': true,
       'app_locale': 'en',
@@ -984,9 +1174,9 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
 
     await _pumpSettings(tester, textScaler: const TextScaler.linear(1.25));
-    await tester.tap(find.text('Theme & Colors'));
+    await tester.tap(find.text('Theme & Appearance'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Theme Mode'));
+    await tester.tap(find.text('Appearance'));
     await tester.pumpAndSettle();
 
     final customOption = find.byKey(
@@ -1128,6 +1318,14 @@ void _expectLocalFeedbackDot(
   final decoration = dot.decoration;
   expect(decoration, isA<BoxDecoration>());
   expect((decoration as BoxDecoration).shape, BoxShape.circle);
+}
+
+Future<void> _openScrapeSettingsPage(WidgetTester tester, String label) async {
+  final entry = find.text(label);
+  await tester.ensureVisible(entry);
+  await tester.pumpAndSettle();
+  await tester.tap(entry);
+  await tester.pumpAndSettle();
 }
 
 Future<void> _pumpSettings(

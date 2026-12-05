@@ -3,8 +3,12 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
+import '../components/app_glass_components.dart';
+import '../components/app_glass_menus.dart';
 import '../components/app_help_tooltip.dart';
+import '../components/app_snackbar.dart';
 import '../controllers/prefix_route_file_transfer.dart';
+import '../core/app_motion.dart';
 import '../core/database.dart';
 import '../core/layout.dart';
 import '../core/shapes.dart';
@@ -117,7 +121,7 @@ class _PrefixRouteRulesBodyState extends State<PrefixRouteRulesBody> {
       physics: widget.shrinkWrap ? const NeverScrollableScrollPhysics() : null,
       children: [
         _summaryCard(context),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppLayoutTokens.settingsOptionGap),
         SizedBox(
           height: tokens.controlHeight,
           child: TextField(
@@ -145,10 +149,10 @@ class _PrefixRouteRulesBodyState extends State<PrefixRouteRulesBody> {
             ),
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppLayoutTokens.settingsOptionGap),
         Wrap(
-          spacing: 8,
-          runSpacing: 8,
+          spacing: AppLayoutTokens.settingsOptionGap,
+          runSpacing: AppLayoutTokens.settingsOptionGap,
           children: [
             OutlinedButton.icon(
               key: const ValueKey('prefix-route-export'),
@@ -180,14 +184,14 @@ class _PrefixRouteRulesBodyState extends State<PrefixRouteRulesBody> {
           ],
         ),
         if (_loadError != null) ...[
-          const SizedBox(height: 12),
+          const SizedBox(height: AppLayoutTokens.settingsOptionGap),
           _messageCard(
             context,
             icon: Icons.warning_amber_outlined,
             message: _loadError!,
           ),
         ],
-        const SizedBox(height: 12),
+        const SizedBox(height: AppLayoutTokens.settingsOptionGap),
         if (filteredRules.isEmpty)
           _messageCard(
             context,
@@ -221,7 +225,8 @@ class _PrefixRouteRulesBodyState extends State<PrefixRouteRulesBody> {
           primary: false,
           shrinkWrap: true,
           itemCount: rules.length,
-          separatorBuilder: (_, _) => const SizedBox(height: 8),
+          separatorBuilder: (_, _) =>
+              const SizedBox(height: AppLayoutTokens.settingsOptionGap),
           itemBuilder: (context, index) => _ruleCard(context, rules[index]),
         ),
       ),
@@ -231,7 +236,7 @@ class _PrefixRouteRulesBodyState extends State<PrefixRouteRulesBody> {
   Widget _summaryCard(BuildContext context) {
     final localizations = AppLocalizations.of(context);
     final colorScheme = Theme.of(context).colorScheme;
-    return Card(
+    return AppCard(
       margin: EdgeInsets.zero,
       elevation: 0,
       color: colorScheme.surfaceContainerHighest,
@@ -270,7 +275,7 @@ class _PrefixRouteRulesBodyState extends State<PrefixRouteRulesBody> {
     required String message,
   }) {
     final colorScheme = Theme.of(context).colorScheme;
-    return Card(
+    return AppCard(
       margin: EdgeInsets.zero,
       elevation: 0,
       color: colorScheme.surfaceContainer,
@@ -292,7 +297,7 @@ class _PrefixRouteRulesBodyState extends State<PrefixRouteRulesBody> {
     final localizations = AppLocalizations.of(context);
     final family = rule.manualOverride ?? rule.preferredFamily;
     final status = _statusPresentation(context, rule.status);
-    return Card(
+    return AppCard(
       margin: EdgeInsets.zero,
       elevation: 0,
       clipBehavior: Clip.antiAlias,
@@ -315,7 +320,7 @@ class _PrefixRouteRulesBodyState extends State<PrefixRouteRulesBody> {
   }
 
   Future<void> _openDetail(WorkImagePrefixRouteRule rule) async {
-    await showModalBottomSheet<void>(
+    await showAppModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
@@ -342,9 +347,14 @@ class _PrefixRouteRulesBodyState extends State<PrefixRouteRulesBody> {
         dialogTitle: localizations.prefixRouteExportDialogTitle,
       );
       if (!mounted || savedPath == null) return;
-      _showMessage(localizations.prefixRouteExportSuccess);
+      AppSnackBar.showSuccess(context, localizations.prefixRouteExportSuccess);
     } on Object {
-      if (mounted) _showMessage(localizations.prefixRouteOperationFailed);
+      if (mounted) {
+        AppSnackBar.showError(
+          context,
+          localizations.prefixRouteOperationFailed,
+        );
+      }
     }
   }
 
@@ -356,8 +366,10 @@ class _PrefixRouteRulesBodyState extends State<PrefixRouteRulesBody> {
     var includeStatistics = false;
     return showDialog<bool>(
       context: context,
+      animationStyle: AppMotion.instantIfReduced(context),
       builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
+        builder: (context, setDialogState) => appAlertDialog(
+          context,
           title: Text(localizations.prefixRouteExportDialogTitle),
           content: RadioGroup<bool>(
             groupValue: includeStatistics,
@@ -422,11 +434,17 @@ class _PrefixRouteRulesBodyState extends State<PrefixRouteRulesBody> {
       );
       await _refresh();
       if (!mounted) return;
-      _showMessage(
+      AppSnackBar.showSuccess(
+        context,
         localizations.prefixRouteImportSuccess(result.importedRuleCount),
       );
     } on Object {
-      if (mounted) _showMessage(localizations.prefixRouteOperationFailed);
+      if (mounted) {
+        AppSnackBar.showError(
+          context,
+          localizations.prefixRouteOperationFailed,
+        );
+      }
     }
   }
 
@@ -436,7 +454,9 @@ class _PrefixRouteRulesBodyState extends State<PrefixRouteRulesBody> {
     final localizations = AppLocalizations.of(context);
     return showDialog<PrefixRouteImportMode>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
+      animationStyle: AppMotion.instantIfReduced(context),
+      builder: (dialogContext) => appAlertDialog(
+        dialogContext,
         title: Text(localizations.prefixRouteImportDialogTitle),
         content: Text(
           localizations.prefixRouteImportPreview(
@@ -468,7 +488,9 @@ class _PrefixRouteRulesBodyState extends State<PrefixRouteRulesBody> {
     final localizations = AppLocalizations.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
+      animationStyle: AppMotion.instantIfReduced(context),
+      builder: (dialogContext) => appAlertDialog(
+        dialogContext,
         title: Text(localizations.prefixRouteClearAutomaticTitle),
         content: Text(localizations.prefixRouteClearAutomaticMessage),
         actions: [
@@ -487,16 +509,19 @@ class _PrefixRouteRulesBodyState extends State<PrefixRouteRulesBody> {
     try {
       await _repository.clearAutomaticLearning();
       await _refresh();
-      if (mounted) _showMessage(localizations.prefixRouteClearAutomaticSuccess);
+      if (!mounted) return;
+      AppSnackBar.showSuccess(
+        context,
+        localizations.prefixRouteClearAutomaticSuccess,
+      );
     } on Object {
-      if (mounted) _showMessage(localizations.prefixRouteOperationFailed);
+      if (mounted) {
+        AppSnackBar.showError(
+          context,
+          localizations.prefixRouteOperationFailed,
+        );
+      }
     }
-  }
-
-  void _showMessage(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   (IconData, Color, String) _statusPresentation(
@@ -607,7 +632,9 @@ class _PrefixRouteRuleDetailSheetState
     final localizations = AppLocalizations.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
+      animationStyle: AppMotion.instantIfReduced(context),
+      builder: (dialogContext) => appAlertDialog(
+        dialogContext,
         title: Text(localizations.prefixRouteResetTitle),
         content: Text(localizations.prefixRouteResetMessage),
         actions: [
@@ -636,7 +663,9 @@ class _PrefixRouteRuleDetailSheetState
     final localizations = AppLocalizations.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
+      animationStyle: AppMotion.instantIfReduced(context),
+      builder: (dialogContext) => appAlertDialog(
+        dialogContext,
         title: Text(localizations.prefixRouteForgetTitle),
         content: Text(localizations.prefixRouteForgetMessage),
         actions: [
@@ -721,7 +750,7 @@ class _PrefixRouteRuleDetailSheetState
               const SizedBox(height: 4),
               SizedBox(
                 height: tokens.controlHeight,
-                child: DropdownButtonFormField<WorkImageNormalizationFamily?>(
+                child: AppDropdownField<WorkImageNormalizationFamily?>(
                   initialValue: manual,
                   elevation: 3,
                   dropdownColor: colorScheme.surfaceContainer,
@@ -784,7 +813,7 @@ class _PrefixRouteRuleDetailSheetState
   ) {
     final localizations = AppLocalizations.of(context);
     final status = _candidateStatus(context, candidate.status);
-    return Card(
+    return AppCard(
       margin: const EdgeInsets.only(bottom: 8),
       elevation: 0,
       color: Theme.of(context).colorScheme.surfaceContainer,

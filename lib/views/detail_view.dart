@@ -2,14 +2,21 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import '../components/perverzija_credit.dart';
 import 'package:avaca/l10n/app_localizations.dart';
 import '../components/aligned_app_bar_back_button.dart';
 import '../components/adaptive_page_layout.dart';
+import '../components/app_glass_components.dart';
+import '../components/app_glass_menus.dart';
+import '../components/app_scaffold.dart';
 import '../components/app_snackbar.dart';
 import '../controllers/detail_controller.dart';
+import '../core/app_appearance.dart';
+import '../core/app_motion.dart';
 import '../core/database.dart';
 import '../core/layout.dart';
 import '../core/shapes.dart';
+import 'avatar_work_picker.dart';
 
 const double _detailPickerOverlayRadius = 6.0;
 const double _detailActionHeight = 52.0;
@@ -18,6 +25,8 @@ const double _detailReadOnlyRowHeight = 28.0;
 const double _detailEditableFieldGap = 8.0;
 
 enum _DetailMenuAction { edit, delete }
+
+enum _AvatarPhotoSource { importFile, workImage }
 
 enum _DetailLayoutMode { compact, intermediate, wide }
 
@@ -32,10 +41,16 @@ ButtonStyle _detailOutlinedButtonStyle({
 }
 
 class DetailView extends StatefulWidget {
-  const DetailView({super.key, required this.db, required this.actressId});
+  const DetailView({
+    super.key,
+    required this.db,
+    required this.actressId,
+    this.now = DateTime.now,
+  });
 
   final AppDatabase db;
   final int actressId;
+  final DateTime Function() now;
 
   @override
   State<DetailView> createState() => _DetailViewState();
@@ -366,6 +381,7 @@ class _DetailViewState extends State<DetailView> {
   }
 
   void _cancelEditMode() {
+    if (_saving) return;
     _dismissKeyboard();
     controller.cancelEditMode();
     _syncFieldsFromController();
@@ -394,13 +410,13 @@ class _DetailViewState extends State<DetailView> {
       future: initFuture,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
-          return const Scaffold(
+          return const AppScaffold(
             body: Center(child: CircularProgressIndicator()),
           );
         }
 
         if (snapshot.hasError || _initError != null) {
-          return Scaffold(
+          return AppScaffold(
             appBar: AppBar(leading: const AlignedAppBarBackButton()),
             body: Center(
               child: Column(
@@ -429,11 +445,13 @@ class _DetailViewState extends State<DetailView> {
               _cancelEditMode();
             }
           },
-          child: Scaffold(
+          child: AppScaffold(
             backgroundColor: colorScheme.surface,
             appBar: AppBar(
               centerTitle: true,
-              backgroundColor: colorScheme.surfaceContainerHighest,
+              backgroundColor: AppSurfaces.of(
+                context,
+              ).clearForGlass(colorScheme.surfaceContainerHighest),
               leading: controller.isEditing || Navigator.canPop(context)
                   ? AlignedAppBarBackButton(
                       onPressed: controller.isEditing ? _cancelEditMode : null,
@@ -540,7 +558,7 @@ class _DetailViewState extends State<DetailView> {
     final name = controller.actressData.name;
     final isEditing = controller.isEditing;
 
-    return Container(
+    return AppPanel(
       key: const Key('detail-profile-panel'),
       padding: EdgeInsets.all(isEditing ? 0 : 12),
       decoration: isEditing
@@ -573,7 +591,7 @@ class _DetailViewState extends State<DetailView> {
     final colorScheme = Theme.of(context).colorScheme;
     final isEditing = controller.isEditing;
 
-    return Container(
+    return AppPanel(
       key: const Key('detail-metadata-panel'),
       padding: EdgeInsets.all(tokens.cardRadius),
       decoration: BoxDecoration(
@@ -666,7 +684,8 @@ class _DetailViewState extends State<DetailView> {
     final l10n = AppLocalizations.of(context);
     final colorScheme = Theme.of(context).colorScheme;
 
-    return PopupMenuButton<_DetailMenuAction>(
+    return AppPopupMenuButton<_DetailMenuAction>(
+      popUpAnimationStyle: AppMotion.instantIfReduced(context),
       key: const Key('detail-overflow-menu'),
       icon: const Icon(Icons.more_vert),
       onSelected: (action) {
@@ -738,9 +757,17 @@ class _DetailViewState extends State<DetailView> {
   // 顯示個人照片、照片操作與屬性內容。
   Widget _buildProfilePanel(AppLayoutTokens tokens) {
     final isEditing = controller.isEditing;
+    final glass = AppSurfaces.of(context).glass > 0;
 
-    return Container(
+    return AppPanel(
       key: const Key('detail-profile-panel'),
+      padding: glass ? const EdgeInsets.all(10) : null,
+      decoration: glass
+          ? BoxDecoration(
+              color: Theme.of(context).colorScheme.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(tokens.cardRadius),
+            )
+          : null,
       child: LayoutBuilder(
         builder: (context, constraints) {
           final horizontalGap = isEditing && tokens.isCompact
@@ -819,7 +846,7 @@ class _DetailViewState extends State<DetailView> {
       );
     }
 
-    return ClipRRect(
+    final portrait = ClipRRect(
       key: const Key('detail-profile-image'),
       borderRadius: BorderRadius.circular(radius),
       child: Image.file(
@@ -828,6 +855,11 @@ class _DetailViewState extends State<DetailView> {
         height: imageSize,
         fit: BoxFit.cover,
       ),
+    );
+    if (!PerverzijaCredit.isPortrait(imgPath)) return portrait;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [portrait, const PerverzijaCredit()],
     );
   }
 
@@ -866,10 +898,7 @@ class _DetailViewState extends State<DetailView> {
             height: 32,
             child: OutlinedButton(
               key: const Key('detail-change-photo-button'),
-              onPressed: () {
-                _dismissKeyboard();
-                controller.changePhoto(context);
-              },
+              onPressed: _saving ? null : _changePhoto,
               style: changeStyle,
               child: Text(AppLocalizations.of(context).changePhoto),
             ),
@@ -881,13 +910,56 @@ class _DetailViewState extends State<DetailView> {
             height: 32,
             child: OutlinedButton(
               key: const Key('detail-delete-photo-button'),
-              onPressed: controller.deletePhoto,
+              onPressed: _saving ? null : controller.deletePhoto,
               style: deleteStyle,
               child: Text(AppLocalizations.of(context).deletePhoto),
             ),
           ),
         ),
       ],
+    );
+  }
+
+  Future<void> _changePhoto() async {
+    _dismissKeyboard();
+    final l10n = AppLocalizations.of(context);
+    final source = await showAppModalBottomSheet<_AvatarPhotoSource>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              title: Text(l10n.avatarImportAndCrop),
+              leading: const Icon(Icons.file_open_outlined),
+              onTap: () =>
+                  Navigator.pop(context, _AvatarPhotoSource.importFile),
+            ),
+            ListTile(
+              title: Text(l10n.avatarCropFromWork),
+              leading: const Icon(Icons.movie_outlined),
+              onTap: () => Navigator.pop(context, _AvatarPhotoSource.workImage),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || source == null) return;
+    if (source == _AvatarPhotoSource.importFile) {
+      await controller.changePhoto(context);
+      return;
+    }
+    final pickedPath = await Navigator.of(context).push<String>(
+      MaterialPageRoute(
+        builder: (_) =>
+            AvatarWorkPicker(db: widget.db, actressId: widget.actressId),
+      ),
+    );
+    if (!mounted || pickedPath == null || !controller.isEditing) return;
+    await controller.processPickedImage(
+      context: context,
+      pickedPath: pickedPath,
     );
   }
 
@@ -979,6 +1051,7 @@ class _DetailViewState extends State<DetailView> {
     _dismissKeyboard();
     await showDialog<void>(
       context: context,
+      animationStyle: AppMotion.instantIfReduced(context),
       builder: (dialogContext) => _AliasesDialog(
         initialAliases: controller.getCurrentAliases(),
         onSave: (aliases) => controller.saveAliases(aliases),
@@ -995,6 +1068,7 @@ class _DetailViewState extends State<DetailView> {
     final ratings = controller.actressData;
     await showDialog<void>(
       context: context,
+      animationStyle: AppMotion.instantIfReduced(context),
       builder: (dialogContext) => _RatingsDialog(
         initialFace: ratings.faceRating,
         initialChest: ratings.chestRating,
@@ -1277,7 +1351,7 @@ class _DetailViewState extends State<DetailView> {
             if (selectedDate != null)
               Text(
                 AppLocalizations.of(context).ageWithBirthDate(
-                  _ageOn(selectedDate, DateTime.now()),
+                  _ageOn(selectedDate, widget.now()),
                   _displayDate(selectedDate),
                 ),
                 style: TextStyle(
@@ -1326,7 +1400,7 @@ class _DetailViewState extends State<DetailView> {
 
   Future<void> _openBirthDatePicker() async {
     _dismissKeyboard();
-    final result = await showModalBottomSheet<_BirthDatePickerResult>(
+    final result = await showAppModalBottomSheet<_BirthDatePickerResult>(
       context: context,
       isScrollControlled: true,
       builder: (context) => _BirthDatePickerSheet(initialDate: birthDate),
@@ -1524,11 +1598,10 @@ class _DetailViewState extends State<DetailView> {
     if (onTap != null) {
       return SizedBox(
         width: double.infinity,
-        child: Material(
+        child: AppSurfaceMaterial(
           key: key,
           color: colorScheme.surfaceContainerLow,
           borderRadius: BorderRadius.circular(radius),
-          clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onTap,
             borderRadius: BorderRadius.circular(radius),
@@ -1538,7 +1611,7 @@ class _DetailViewState extends State<DetailView> {
       );
     }
 
-    return Container(
+    return AppPanel(
       key: key,
       width: double.infinity,
       decoration: BoxDecoration(
@@ -1554,9 +1627,11 @@ class _DetailViewState extends State<DetailView> {
     _dismissKeyboard();
     await showDialog<void>(
       context: context,
+      animationStyle: AppMotion.instantIfReduced(context),
       barrierDismissible: false,
       builder: (dialogContext) {
-        return AlertDialog(
+        return appAlertDialog(
+          dialogContext,
           title: Text(AppLocalizations.of(context).confirmDeleteTitle),
           content: Text(AppLocalizations.of(context).deleteWarningWithPhoto),
           actions: [
@@ -1674,7 +1749,8 @@ class _AliasesDialogState extends State<_AliasesDialog> {
     final l10n = AppLocalizations.of(context);
     final colorScheme = Theme.of(context).colorScheme;
     final inputRadius = BorderRadius.circular(AppShapeTokens.dialogRadius);
-    return AlertDialog(
+    return appAlertDialog(
+      context,
       key: const Key('detail-aliases-dialog'),
       shape: RoundedRectangleBorder(borderRadius: inputRadius),
       title: Text(l10n.manageAliases),
@@ -1857,7 +1933,8 @@ class _RatingsDialogState extends State<_RatingsDialog> {
     final l10n = AppLocalizations.of(context);
     final colorScheme = Theme.of(context).colorScheme;
     final dialogRadius = BorderRadius.circular(AppShapeTokens.dialogRadius);
-    return AlertDialog(
+    return appAlertDialog(
+      context,
       key: const Key('detail-ratings-dialog'),
       shape: RoundedRectangleBorder(borderRadius: dialogRadius),
       title: Text(l10n.ratingDialogTitle),

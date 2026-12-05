@@ -10,6 +10,7 @@ import 'package:sqflite/sqflite.dart';
 import '../core/database.dart';
 import '../models/data_transfer_manifest.dart';
 import '../models/data_transfer_models.dart';
+import '../models/scrape_source_settings.dart';
 import '../models/work_storage.dart';
 import 'javbus/work_image_policy.dart';
 
@@ -137,6 +138,15 @@ class DataTransferService {
       'actress_works',
       columns: const ['actress_id', 'work_id'],
       orderBy: 'actress_id ASC, work_id ASC',
+    );
+    final profileRows = await database.query(
+      'actress_catalog_profiles',
+      orderBy: 'actress_id ASC, source ASC',
+    );
+    final linkedWorkIds = relationRows.map((row) => row['work_id']).toSet();
+    final unidentifiedRows = await database.query(
+      'unidentified_works',
+      orderBy: 'work_id ASC',
     );
 
     final imageBySource = <String, _ExportImage>{};
@@ -415,6 +425,23 @@ class DataTransferService {
           .whereType<DataTransferRelation>()
           .toList(growable: false),
       assets: exportedAssets,
+      catalogProfiles: [
+        for (final row in profileRows)
+          if (actressIds[_asInt(row['actress_id'])] case final String actressId)
+            if (ScrapeSourceId.fromStorage(row['source'] as String)
+                case final ScrapeSourceId source)
+              DataTransferCatalogProfile(
+                actressId: actressId,
+                source: source,
+                externalId: row['external_id'] as String,
+                name: row['name'] as String,
+              ),
+      ],
+      unidentifiedWorkIds: [
+        for (final row in unidentifiedRows)
+          if (!linkedWorkIds.contains(row['work_id']))
+            if (workIds[_asInt(row['work_id'])] case final String id) id,
+      ],
     );
 
     final manifestBytes = Uint8List.fromList(utf8.encode(manifest.encode()));
@@ -1256,6 +1283,31 @@ class DataTransferService {
       await transaction.insert('actress_works', {
         'actress_id': actressId,
         'work_id': workId,
+      }, conflictAlgorithm: ConflictAlgorithm.ignore);
+      await transaction.delete(
+        'unidentified_works',
+        where: 'work_id = ?',
+        whereArgs: [workId],
+      );
+    }
+    for (final id in prepared.manifest.unidentifiedWorkIds) {
+      final workId = workIds[id]!;
+      await transaction.rawInsert(
+        '''
+        INSERT OR IGNORE INTO unidentified_works (work_id)
+        SELECT ? WHERE NOT EXISTS (
+          SELECT 1 FROM actress_works WHERE work_id = ?
+        )
+        ''',
+        [workId, workId],
+      );
+    }
+    for (final profile in prepared.manifest.catalogProfiles) {
+      await transaction.insert('actress_catalog_profiles', {
+        'source': profile.source.storageValue,
+        'external_id': profile.externalId,
+        'actress_id': actressIds[profile.actressId]!,
+        'name': profile.name,
       }, conflictAlgorithm: ConflictAlgorithm.ignore);
     }
   }

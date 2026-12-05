@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart' as file_picker;
@@ -339,25 +340,51 @@ class DetailController extends ChangeNotifier {
     required String pickedPath,
   }) async {
     final tempFileName =
-        'actress_${actressId}_${DateTime.now().millisecondsSinceEpoch}.jpg';
+        'actress_${actressId}_${DateTime.now().microsecondsSinceEpoch}.jpg';
     final tempPath = path.join(db.imgDir, tempFileName);
 
     final success = await ImageCropper.open(
       context: context,
       sourceImagePath: pickedPath,
       outputImagePath: tempPath,
-      onCropDone: onCropDone,
+      onCropDone: (newPath) {
+        if (_disposed || !isEditing) {
+          unawaited(_deleteCropFile(newPath));
+          return;
+        }
+        _discardPendingCrop();
+        _pendingCropPath = newPath;
+        onCropDone(newPath);
+      },
     );
 
+    if (success != true) unawaited(_deleteCropFile(tempPath));
     if (!context.mounted) {
       return;
     }
 
-    if (!success) {
+    if (success == false) {
       AppSnackBar.showError(
         context,
         AppLocalizations.of(context).imageReadFailedUnsupportedFormat,
       );
+    }
+  }
+
+  String? _pendingCropPath;
+
+  void _discardPendingCrop() {
+    final pending = _pendingCropPath;
+    _pendingCropPath = null;
+    if (pending != null) unawaited(_deleteCropFile(pending));
+  }
+
+  Future<void> _deleteCropFile(String location) async {
+    try {
+      final file = File(location);
+      if (await file.exists()) await file.delete();
+    } on FileSystemException {
+      // A failed cleanup does not affect the saved avatar.
     }
   }
 
@@ -369,6 +396,7 @@ class DetailController extends ChangeNotifier {
 
   // 移除目前照片路徑。
   void deletePhoto() {
+    _discardPendingCrop();
     actressData = actressData.copyWith(imgPath: '');
     _notifyIfActive();
   }
@@ -382,11 +410,19 @@ class DetailController extends ChangeNotifier {
       _editActressSnapshot = actressData;
       _editAttrsSnapshot = List<String>.from(currentAttrs);
       isEditing = true;
-    } else if (await saveToDb(context, formData)) {
-      currentAttrs = List<String>.from(formData.selectedAttrs);
-      _syncActressData(formData);
-      isEditing = false;
-      _clearEditSnapshot();
+    } else {
+      final pending = _pendingCropPath;
+      _pendingCropPath = null;
+      if (await saveToDb(context, formData)) {
+        currentAttrs = List<String>.from(formData.selectedAttrs);
+        _syncActressData(formData);
+        isEditing = false;
+        _clearEditSnapshot();
+      } else if (_disposed && pending != null) {
+        unawaited(_deleteCropFile(pending));
+      } else {
+        _pendingCropPath = pending;
+      }
     }
 
     _notifyIfActive();
@@ -402,6 +438,7 @@ class DetailController extends ChangeNotifier {
   void cancelEditMode() {
     if (!isEditing) return;
 
+    _discardPendingCrop();
     final actressSnapshot = _editActressSnapshot;
     final attrsSnapshot = _editAttrsSnapshot;
     if (actressSnapshot != null) {
@@ -427,6 +464,7 @@ class DetailController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _discardPendingCrop();
     super.dispose();
   }
 

@@ -27,6 +27,36 @@ class AppLocalizationsJa extends AppLocalizations {
   String get saveCard => 'カードを保存';
 
   @override
+  String get avatarImportAndCrop => '画像を読み込んで切り抜く';
+
+  @override
+  String get avatarCropFromWork => '作品画像から切り抜く';
+
+  @override
+  String get avatarChooseWork => '作品を選択';
+
+  @override
+  String get avatarChooseWorkImage => '切り抜く作品画像を選択';
+
+  @override
+  String get avatarPortraitImage => '縦長画像';
+
+  @override
+  String get avatarLargeImage => '大きい画像';
+
+  @override
+  String get avatarNoWorksWithImages => 'この女優カードに使用できる作品画像はありません。';
+
+  @override
+  String get workActresses => '女優';
+
+  @override
+  String get workRuntime => '収録時間';
+
+  @override
+  String get fc2Seller => '販売者';
+
+  @override
   String get changePhoto => '写真を変更';
 
   @override
@@ -149,7 +179,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settings => '設定';
 
   @override
-  String get themeAndColors => 'テーマと色';
+  String get themeAndAppearance => 'テーマと外観';
 
   @override
   String get interfaceSettings => 'インターフェース';
@@ -169,7 +199,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get applySettings => '設定を適用';
 
   @override
-  String get themeMode => 'テーマモード';
+  String get appearance => '外観';
+
+  @override
+  String get appearanceLockedForGlass => 'すりガラスは固定のダーク表示を使います。';
 
   @override
   String get followSystem => 'システム設定に従う';
@@ -181,13 +214,37 @@ class AppLocalizationsJa extends AppLocalizations {
   String get darkTheme => 'ダーク';
 
   @override
-  String get customTheme => 'カスタムテーマ';
+  String get customTheme => 'カスタム配色';
+
+  @override
+  String get visualTheme => 'テーマ';
+
+  @override
+  String get visualThemeStandard => '標準';
+
+  @override
+  String get visualThemeFrostedGlass => 'すりガラス';
+
+  @override
+  String get motionEffects => 'モーション効果';
+
+  @override
+  String get motionEffectsSystemReduced => 'システムで視差効果を減らす設定が有効です';
+
+  @override
+  String get motionPreviewPlaying => '動きのプレビュー：コレクションから詳細へ滑らかに切り替わる';
+
+  @override
+  String get motionPreviewStill => '静止プレビュー：コレクションと詳細を並べて表示';
+
+  @override
+  String get appearanceSaveFailed => '外観設定を保存できませんでした';
 
   @override
   String get pureBlackAmoled => 'ピュアブラック AMOLED';
 
   @override
-  String get pureBlackOnlyDark => 'ダークテーマでのみ有効です';
+  String get pureBlackOnlyDark => 'ダークモードでのみ有効';
 
   @override
   String get colorSurface => '背景';
@@ -461,6 +518,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get scrapeUpdateAll => '既存データも更新';
 
   @override
+  String get scrapeWorkCategories => '作品分類';
+
+  @override
   String get scrapeCategoryWhitelist => 'コレクション分類フィルター';
 
   @override
@@ -506,6 +566,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get noWorks => '作品はまだありません';
+
+  @override
+  String get randomWork => 'ランダムな作品';
 
   @override
   String durationMinutes(int minutes) {
@@ -718,7 +781,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get dataTransferImportSuccess => 'インポートが完了しました。データをすぐに使用できます。';
+  String get dataTransferImportSuccess => 'インポートが完了しました';
 
   @override
   String get dataTransferDuplicateTitle => '重複する女優が見つかりました';
@@ -775,13 +838,28 @@ class AppLocalizationsJa extends AppLocalizations {
   String get feedbackSuggestions => 'フィードバック';
 
   @override
-  String get scrapeSources => '取得元';
+  String get scrapeSources => '取得元サイト';
 
   @override
   String get scrapeSourceDetailsTitle => '女優詳細情報の取得元';
 
   @override
   String get scrapeSourceWorksTitle => '作品の取得元';
+
+  @override
+  String get scrapeCategoryFallbackLabel => '分類の補完';
+
+  @override
+  String get scrapeCategoryFallbackDescription =>
+      'コレクション分類で絞り込み、分類情報が不足している場合は、未選択の取得元でも品番から補足確認することがあります。';
+
+  @override
+  String scrapeActressDetailsFallback(String source) {
+    return '予備の取得元：$source';
+  }
+
+  @override
+  String get scrapePortraitSupplementLabel => 'プロフィール画像の補完';
 
   @override
   String get scrapeSourcePriorityHint => '取得元を選択し、ドラッグして優先順位を変更';
@@ -866,8 +944,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get downloadingUpdate => '更新をダウンロード中…';
 
   @override
+  String get updateProgressIndicator => 'ダウンロードの進捗';
+
+  @override
   String updateDownloadProgress(Object percent, Object received, Object total) {
-    return '更新をダウンロード中: $percent% ($received / $total)';
+    return '$percent% ($received / $total)';
   }
 
   @override
@@ -898,6 +979,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get updateCheckFailed => '更新を確認できませんでした。後でもう一度お試しください。';
+
+  @override
+  String get updateFailed => '更新できませんでした';
 
   @override
   String get updateDownloadFailed => '更新のダウンロードに失敗しました。既存データは変更されていません。';
@@ -1186,7 +1270,10 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get scrapeJobsDeleteFailed => 'スクレイプジョブの記録を削除できませんでした。';
+  String get scrapeJobsDeleteFailed => 'スクレイプジョブの記録を削除できませんでした';
+
+  @override
+  String get scrapeJobActionFailed => 'スクレイプジョブを操作できませんでした。もう一度お試しください。';
 
   @override
   String get scrapeJobDetailTitle => 'スクレイプジョブ詳細';
@@ -1349,6 +1436,169 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsScrapeJobsSubtitle => 'キュー、復旧、一時停止、失敗再試行を確認します。';
+
+  @override
+  String get catalogFc2Lookup => 'FC2 品番検索';
+
+  @override
+  String get catalogFc2Number => 'FC2 品番を入力';
+
+  @override
+  String get catalogInvalidFc2Number => '有効な FC2 品番を入力してください。';
+
+  @override
+  String get catalogCastSelection => '出演者を選択してください。両サイトで同一人物のプロフィールを選べます。';
+
+  @override
+  String get catalogNoCast => '確認できる出演者の情報がありません。';
+
+  @override
+  String catalogSourceIncomplete(String sources) {
+    return '検索が未完了：$sources';
+  }
+
+  @override
+  String get catalogImportWorks => '出演作品をインポート';
+
+  @override
+  String get catalogChooseCard => '女優カードを選択';
+
+  @override
+  String get catalogSuggestedCard => '芸名、別名、または確認済みプロフィールに一致';
+
+  @override
+  String get catalogNewCard => '女優カードを作成';
+
+  @override
+  String get catalogBindingFailed => 'プロフィールを保存できません。カード名と既存の関連付けを確認してください。';
+
+  @override
+  String get catalogAddProfile => '別サイトの出演者リンクを追加';
+
+  @override
+  String get catalogProfileUrl => 'FC2DB または FC2CMADB の女優ページ URL';
+
+  @override
+  String get catalogUnidentified => '出演者未確認の作品';
+
+  @override
+  String get catalogSaveUnidentified => '未確認の作品として保存';
+
+  @override
+  String get catalogUnidentifiedSaved => '作品を保存しました。';
+
+  @override
+  String get catalogAssignWork => '女優カードに追加';
+
+  @override
+  String get catalogConfirmImport => 'インポートを確認';
+
+  @override
+  String get catalogRetrySources => '取得元を再試行';
+
+  @override
+  String get catalogSave => '保存';
+
+  @override
+  String get catalogFc2AgeRequired => 'FC2DB で年齢確認が必要です。';
+
+  @override
+  String catalogFc2ConnectionSample(String work, String cover) {
+    return '作品：$work · カバー：$cover';
+  }
+
+  @override
+  String catalogFc2ListStatus(String status) {
+    return '作品一覧：$status';
+  }
+
+  @override
+  String get catalogPerverzijaCredit => 'データ提供元 Perverzija DB';
+
+  @override
+  String get catalogFc2ListAvailable => '作品一覧を取得できました';
+
+  @override
+  String get catalogFc2SampleFailed => '確認した出演者ページを取得できませんでした';
+
+  @override
+  String get catalogFc2SamplePages => '確認した出演者ページ';
+
+  @override
+  String get catalogRetiredSourceJob =>
+      'StashDB は廃止されました。出演者カードから取得をやり直してください。';
+
+  @override
+  String catalogFc2WorksDenied(int status) {
+    return '作品一覧にアクセスできません（$status）';
+  }
+
+  @override
+  String get webAccessDeniedInstructions =>
+      'サイトがこのページへのアクセスを拒否しました。認証が表示された場合は完了してから再テストしてください。';
+
+  @override
+  String get webAccessStillDenied =>
+      '作品一覧を取得できませんでした。サイトが引き続きアクセスを拒否している可能性があります。';
+
+  @override
+  String get webAccessRetest => 'アクセスを再テスト';
+
+  @override
+  String get webVerificationInstructions => 'サイトの認証を完了してから、AVACA で続行してください。';
+
+  @override
+  String get webVerificationContinue => '認証後に続行';
+
+  @override
+  String get webVerificationIncomplete => 'サイトでセッションが確認できません。認証を完了して再試行してください。';
+
+  @override
+  String get catalogJapaneseSources => '日本';
+
+  @override
+  String get catalogMissingPerformanceLabels => '取得する前に、女優カードで出演ラベルを設定してください。';
+
+  @override
+  String get catalogNoEnabledSources => 'この女優カードに利用できる取得元が有効になっていません。';
+
+  @override
+  String get webVerificationUnavailable => '内蔵ブラウザーを開けません。取得画面に戻ってください。';
+
+  @override
+  String get catalogSkipSource => 'スキップ';
+
+  @override
+  String get catalogFc2CheckingPage => '出演者ページを確認しています…';
+
+  @override
+  String get catalogFc2BrowserInstructions =>
+      '作品一覧が表示されたら再テストし、バックグラウンドでこのセッションを利用できるか確認します。';
+
+  @override
+  String get catalogFc2BrowserOnly => '作品一覧は内蔵ブラウザでのみ閲覧できます';
+
+  @override
+  String catalogCoverCheck(String result) {
+    return 'カバー：$result';
+  }
+
+  @override
+  String catalogPortraitCheck(String result) {
+    return '出演者の写真：$result';
+  }
+
+  @override
+  String get catalogImageDownloadFailed => '画像のダウンロードに失敗しました';
+
+  @override
+  String get catalogCoverMissing => '提供元にカバーがありません';
+
+  @override
+  String get catalogFc2SignIn => 'FC2CMADB にログイン';
+
+  @override
+  String get catalogFc2ReturnToProfile => '出演者ページに戻る';
 }
 
 /// The translations for Japanese, as used in Japan (`ja_JP`).
@@ -1372,6 +1622,36 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get saveCard => 'カードを保存';
+
+  @override
+  String get avatarImportAndCrop => '画像を読み込んで切り抜く';
+
+  @override
+  String get avatarCropFromWork => '作品画像から切り抜く';
+
+  @override
+  String get avatarChooseWork => '作品を選択';
+
+  @override
+  String get avatarChooseWorkImage => '切り抜く作品画像を選択';
+
+  @override
+  String get avatarPortraitImage => '縦長画像';
+
+  @override
+  String get avatarLargeImage => '大きい画像';
+
+  @override
+  String get avatarNoWorksWithImages => 'この女優カードに使用できる作品画像はありません。';
+
+  @override
+  String get workActresses => '女優';
+
+  @override
+  String get workRuntime => '収録時間';
+
+  @override
+  String get fc2Seller => '販売者';
 
   @override
   String get changePhoto => '写真を変更';
@@ -1496,7 +1776,7 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get settings => '設定';
 
   @override
-  String get themeAndColors => 'テーマと色';
+  String get themeAndAppearance => 'テーマと外観';
 
   @override
   String get interfaceSettings => 'インターフェース';
@@ -1516,7 +1796,10 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get applySettings => '設定を適用';
 
   @override
-  String get themeMode => 'テーマモード';
+  String get appearance => '外観';
+
+  @override
+  String get appearanceLockedForGlass => 'すりガラスは固定のダーク表示を使います。';
 
   @override
   String get followSystem => 'システム設定に従う';
@@ -1528,13 +1811,37 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get darkTheme => 'ダーク';
 
   @override
-  String get customTheme => 'カスタムテーマ';
+  String get customTheme => 'カスタム配色';
+
+  @override
+  String get visualTheme => 'テーマ';
+
+  @override
+  String get visualThemeStandard => '標準';
+
+  @override
+  String get visualThemeFrostedGlass => 'すりガラス';
+
+  @override
+  String get motionEffects => 'モーション効果';
+
+  @override
+  String get motionEffectsSystemReduced => 'システムで視差効果を減らす設定が有効です';
+
+  @override
+  String get motionPreviewPlaying => '動きのプレビュー：コレクションから詳細へ滑らかに切り替わる';
+
+  @override
+  String get motionPreviewStill => '静止プレビュー：コレクションと詳細を並べて表示';
+
+  @override
+  String get appearanceSaveFailed => '外観設定を保存できませんでした';
 
   @override
   String get pureBlackAmoled => 'ピュアブラック AMOLED';
 
   @override
-  String get pureBlackOnlyDark => 'ダークテーマでのみ有効です';
+  String get pureBlackOnlyDark => 'ダークモードでのみ有効';
 
   @override
   String get colorSurface => '背景';
@@ -1808,6 +2115,9 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get scrapeUpdateAll => '既存データも更新';
 
   @override
+  String get scrapeWorkCategories => '作品分類';
+
+  @override
   String get scrapeCategoryWhitelist => 'コレクション分類フィルター';
 
   @override
@@ -1853,6 +2163,9 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get noWorks => '作品はまだありません';
+
+  @override
+  String get randomWork => 'ランダムな作品';
 
   @override
   String durationMinutes(int minutes) {
@@ -2065,7 +2378,7 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   }
 
   @override
-  String get dataTransferImportSuccess => 'インポートが完了しました。データをすぐに使用できます。';
+  String get dataTransferImportSuccess => 'インポートが完了しました';
 
   @override
   String get dataTransferDuplicateTitle => '重複する女優が見つかりました';
@@ -2122,13 +2435,28 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get feedbackSuggestions => 'フィードバック';
 
   @override
-  String get scrapeSources => '取得元';
+  String get scrapeSources => '取得元サイト';
 
   @override
   String get scrapeSourceDetailsTitle => '女優詳細情報の取得元';
 
   @override
   String get scrapeSourceWorksTitle => '作品の取得元';
+
+  @override
+  String get scrapeCategoryFallbackLabel => '分類の補完';
+
+  @override
+  String get scrapeCategoryFallbackDescription =>
+      'コレクション分類で絞り込み、分類情報が不足している場合は、未選択の取得元でも品番から補足確認することがあります。';
+
+  @override
+  String scrapeActressDetailsFallback(String source) {
+    return '予備の取得元：$source';
+  }
+
+  @override
+  String get scrapePortraitSupplementLabel => 'プロフィール画像の補完';
 
   @override
   String get scrapeSourcePriorityHint => '取得元を選択し、ドラッグして優先順位を変更';
@@ -2213,8 +2541,11 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get downloadingUpdate => '更新をダウンロード中…';
 
   @override
+  String get updateProgressIndicator => 'ダウンロードの進捗';
+
+  @override
   String updateDownloadProgress(Object percent, Object received, Object total) {
-    return '更新をダウンロード中: $percent% ($received / $total)';
+    return '$percent% ($received / $total)';
   }
 
   @override
@@ -2245,6 +2576,9 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get updateCheckFailed => '更新を確認できませんでした。後でもう一度お試しください。';
+
+  @override
+  String get updateFailed => '更新できませんでした';
 
   @override
   String get updateDownloadFailed => '更新のダウンロードに失敗しました。既存データは変更されていません。';
@@ -2533,7 +2867,10 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   }
 
   @override
-  String get scrapeJobsDeleteFailed => 'スクレイプジョブの記録を削除できませんでした。';
+  String get scrapeJobsDeleteFailed => 'スクレイプジョブの記録を削除できませんでした';
+
+  @override
+  String get scrapeJobActionFailed => 'スクレイプジョブを操作できませんでした。もう一度お試しください。';
 
   @override
   String get scrapeJobDetailTitle => 'スクレイプジョブ詳細';
@@ -2696,4 +3033,167 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get settingsScrapeJobsSubtitle => 'キュー、復旧、一時停止、失敗再試行を確認します。';
+
+  @override
+  String get catalogFc2Lookup => 'FC2 品番検索';
+
+  @override
+  String get catalogFc2Number => 'FC2 品番を入力';
+
+  @override
+  String get catalogInvalidFc2Number => '有効な FC2 品番を入力してください。';
+
+  @override
+  String get catalogCastSelection => '出演者を選択してください。両サイトで同一人物のプロフィールを選べます。';
+
+  @override
+  String get catalogNoCast => '確認できる出演者の情報がありません。';
+
+  @override
+  String catalogSourceIncomplete(String sources) {
+    return '検索が未完了：$sources';
+  }
+
+  @override
+  String get catalogImportWorks => '出演作品をインポート';
+
+  @override
+  String get catalogChooseCard => '女優カードを選択';
+
+  @override
+  String get catalogSuggestedCard => '芸名、別名、または確認済みプロフィールに一致';
+
+  @override
+  String get catalogNewCard => '女優カードを作成';
+
+  @override
+  String get catalogBindingFailed => 'プロフィールを保存できません。カード名と既存の関連付けを確認してください。';
+
+  @override
+  String get catalogAddProfile => '別サイトの出演者リンクを追加';
+
+  @override
+  String get catalogProfileUrl => 'FC2DB または FC2CMADB の女優ページ URL';
+
+  @override
+  String get catalogUnidentified => '出演者未確認の作品';
+
+  @override
+  String get catalogSaveUnidentified => '未確認の作品として保存';
+
+  @override
+  String get catalogUnidentifiedSaved => '作品を保存しました。';
+
+  @override
+  String get catalogAssignWork => '女優カードに追加';
+
+  @override
+  String get catalogConfirmImport => 'インポートを確認';
+
+  @override
+  String get catalogRetrySources => '取得元を再試行';
+
+  @override
+  String get catalogSave => '保存';
+
+  @override
+  String get catalogFc2AgeRequired => 'FC2DB で年齢確認が必要です。';
+
+  @override
+  String catalogFc2ConnectionSample(String work, String cover) {
+    return '作品：$work · カバー：$cover';
+  }
+
+  @override
+  String catalogFc2ListStatus(String status) {
+    return '作品一覧：$status';
+  }
+
+  @override
+  String get catalogPerverzijaCredit => 'データ提供元 Perverzija DB';
+
+  @override
+  String get catalogFc2ListAvailable => '作品一覧を取得できました';
+
+  @override
+  String get catalogFc2SampleFailed => '確認した出演者ページを取得できませんでした';
+
+  @override
+  String get catalogFc2SamplePages => '確認した出演者ページ';
+
+  @override
+  String get catalogRetiredSourceJob =>
+      'StashDB は廃止されました。出演者カードから取得をやり直してください。';
+
+  @override
+  String catalogFc2WorksDenied(int status) {
+    return '作品一覧にアクセスできません（$status）';
+  }
+
+  @override
+  String get webAccessDeniedInstructions =>
+      'サイトがこのページへのアクセスを拒否しました。認証が表示された場合は完了してから再テストしてください。';
+
+  @override
+  String get webAccessStillDenied =>
+      '作品一覧を取得できませんでした。サイトが引き続きアクセスを拒否している可能性があります。';
+
+  @override
+  String get webAccessRetest => 'アクセスを再テスト';
+
+  @override
+  String get webVerificationInstructions => 'サイトの認証を完了してから、AVACA で続行してください。';
+
+  @override
+  String get webVerificationContinue => '認証後に続行';
+
+  @override
+  String get webVerificationIncomplete => 'サイトでセッションが確認できません。認証を完了して再試行してください。';
+
+  @override
+  String get catalogJapaneseSources => '日本';
+
+  @override
+  String get catalogMissingPerformanceLabels => '取得する前に、女優カードで出演ラベルを設定してください。';
+
+  @override
+  String get catalogNoEnabledSources => 'この女優カードに利用できる取得元が有効になっていません。';
+
+  @override
+  String get webVerificationUnavailable => '内蔵ブラウザーを開けません。取得画面に戻ってください。';
+
+  @override
+  String get catalogSkipSource => 'スキップ';
+
+  @override
+  String get catalogFc2CheckingPage => '出演者ページを確認しています…';
+
+  @override
+  String get catalogFc2BrowserInstructions =>
+      '作品一覧が表示されたら再テストし、バックグラウンドでこのセッションを利用できるか確認します。';
+
+  @override
+  String get catalogFc2BrowserOnly => '作品一覧は内蔵ブラウザでのみ閲覧できます';
+
+  @override
+  String catalogCoverCheck(String result) {
+    return 'カバー：$result';
+  }
+
+  @override
+  String catalogPortraitCheck(String result) {
+    return '出演者の写真：$result';
+  }
+
+  @override
+  String get catalogImageDownloadFailed => '画像のダウンロードに失敗しました';
+
+  @override
+  String get catalogCoverMissing => '提供元にカバーがありません';
+
+  @override
+  String get catalogFc2SignIn => 'FC2CMADB にログイン';
+
+  @override
+  String get catalogFc2ReturnToProfile => '出演者ページに戻る';
 }

@@ -62,6 +62,11 @@ void main() {
 
     await tester.tap(find.byTooltip('新增'));
     await tester.pumpAndSettle();
+    expect(find.text('FC2 番號查詢'), findsOneWidget);
+    expect(find.text('未辨識作品'), findsOneWidget);
+    await tester.tap(find.text('新增收藏'));
+    await tester.pumpAndSettle();
+    expect(find.text('add route'), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
 

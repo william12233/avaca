@@ -27,6 +27,37 @@ class AppLocalizationsEn extends AppLocalizations {
   String get saveCard => 'Save Card';
 
   @override
+  String get avatarImportAndCrop => 'Import and crop';
+
+  @override
+  String get avatarCropFromWork => 'Crop from a work image';
+
+  @override
+  String get avatarChooseWork => 'Choose a work';
+
+  @override
+  String get avatarChooseWorkImage => 'Choose an image to crop';
+
+  @override
+  String get avatarPortraitImage => 'Portrait cover';
+
+  @override
+  String get avatarLargeImage => 'Large image';
+
+  @override
+  String get avatarNoWorksWithImages =>
+      'This performer has no works with available images.';
+
+  @override
+  String get workActresses => 'Performers';
+
+  @override
+  String get workRuntime => 'Runtime';
+
+  @override
+  String get fc2Seller => 'Seller';
+
+  @override
   String get changePhoto => 'Change Photo';
 
   @override
@@ -150,7 +181,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settings => 'Settings';
 
   @override
-  String get themeAndColors => 'Theme & Colors';
+  String get themeAndAppearance => 'Theme & Appearance';
 
   @override
   String get interfaceSettings => 'Interface';
@@ -170,7 +201,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get applySettings => 'Apply Settings';
 
   @override
-  String get themeMode => 'Theme Mode';
+  String get appearance => 'Appearance';
+
+  @override
+  String get appearanceLockedForGlass =>
+      'Frosted Glass uses a fixed dark appearance.';
 
   @override
   String get followSystem => 'Follow System';
@@ -182,13 +217,40 @@ class AppLocalizationsEn extends AppLocalizations {
   String get darkTheme => 'Dark';
 
   @override
-  String get customTheme => 'Custom Theme';
+  String get customTheme => 'Custom Palette';
+
+  @override
+  String get visualTheme => 'Theme';
+
+  @override
+  String get visualThemeStandard => 'Default';
+
+  @override
+  String get visualThemeFrostedGlass => 'Frosted Glass';
+
+  @override
+  String get motionEffects => 'Motion Effects';
+
+  @override
+  String get motionEffectsSystemReduced =>
+      'Your system is set to reduce motion';
+
+  @override
+  String get motionPreviewPlaying =>
+      'Motion preview: smooth transition from collection to details';
+
+  @override
+  String get motionPreviewStill =>
+      'Still preview: collection and details side by side';
+
+  @override
+  String get appearanceSaveFailed => 'Could not save appearance settings';
 
   @override
   String get pureBlackAmoled => 'Pure Black AMOLED';
 
   @override
-  String get pureBlackOnlyDark => 'Only works with dark theme';
+  String get pureBlackOnlyDark => 'Only works in dark mode';
 
   @override
   String get colorSurface => 'Background';
@@ -464,6 +526,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get scrapeUpdateAll => 'Update existing data';
 
   @override
+  String get scrapeWorkCategories => 'Work categories';
+
+  @override
   String get scrapeCategoryWhitelist => 'Collection category filter';
 
   @override
@@ -510,6 +575,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get noWorks => 'No works yet';
+
+  @override
+  String get randomWork => 'Random Work';
 
   @override
   String durationMinutes(int minutes) {
@@ -729,8 +797,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get dataTransferImportSuccess =>
-      'Import complete. The data is ready to use.';
+  String get dataTransferImportSuccess => 'Import complete';
 
   @override
   String get dataTransferDuplicateTitle => 'Duplicate actor found';
@@ -794,13 +861,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get feedbackSuggestions => 'Feedback';
 
   @override
-  String get scrapeSources => 'Scrape sources';
+  String get scrapeSources => 'Scrape source websites';
 
   @override
   String get scrapeSourceDetailsTitle => 'Actress details source';
 
   @override
   String get scrapeSourceWorksTitle => 'Works source';
+
+  @override
+  String get scrapeCategoryFallbackLabel => 'Category fallback';
+
+  @override
+  String get scrapeCategoryFallbackDescription =>
+      'When the category filter is on and the category is unclear, unselected sources may be checked by work code.';
+
+  @override
+  String scrapeActressDetailsFallback(String source) {
+    return 'Fallback: $source';
+  }
+
+  @override
+  String get scrapePortraitSupplementLabel => 'Portrait supplement';
 
   @override
   String get scrapeSourcePriorityHint =>
@@ -887,8 +969,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get downloadingUpdate => 'Downloading update…';
 
   @override
+  String get updateProgressIndicator => 'Download progress';
+
+  @override
   String updateDownloadProgress(Object percent, Object received, Object total) {
-    return 'Downloading update: $percent% ($received / $total)';
+    return '$percent% ($received / $total)';
   }
 
   @override
@@ -921,6 +1006,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get updateCheckFailed =>
       'Could not check for updates. Try again later.';
+
+  @override
+  String get updateFailed => 'Update failed';
 
   @override
   String get updateDownloadFailed =>
@@ -1219,7 +1307,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get scrapeJobsDeleteFailed => 'Could not delete scrape-job records.';
+  String get scrapeJobsDeleteFailed => 'Could not delete scrape-job records';
+
+  @override
+  String get scrapeJobActionFailed =>
+      'Could not update the scrape job. Try again.';
 
   @override
   String get scrapeJobDetailTitle => 'Scrape job details';
@@ -1387,4 +1479,176 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsScrapeJobsSubtitle =>
       'Inspect queue, recovery, pause, and failed-work retry.';
+
+  @override
+  String get catalogFc2Lookup => 'Look up FC2 number';
+
+  @override
+  String get catalogFc2Number => 'FC2 product number';
+
+  @override
+  String get catalogInvalidFc2Number => 'Enter a valid FC2 product number.';
+
+  @override
+  String get catalogCastSelection =>
+      'Choose a performer. Select one profile per site for the same person.';
+
+  @override
+  String get catalogNoCast => 'No confirmed performer was found.';
+
+  @override
+  String catalogSourceIncomplete(String sources) {
+    return 'Lookup incomplete: $sources';
+  }
+
+  @override
+  String get catalogImportWorks => 'Import credited works';
+
+  @override
+  String get catalogChooseCard => 'Choose a performer card';
+
+  @override
+  String get catalogSuggestedCard =>
+      'Matches a name, alias, or confirmed profile';
+
+  @override
+  String get catalogNewCard => 'Create performer card';
+
+  @override
+  String get catalogBindingFailed =>
+      'Could not save the profile. Check the card name and any existing source link.';
+
+  @override
+  String get catalogAddProfile => 'Add a profile from another source';
+
+  @override
+  String get catalogProfileUrl => 'FC2DB or FC2CMADB performer page URL';
+
+  @override
+  String get catalogUnidentified => 'Unidentified works';
+
+  @override
+  String get catalogSaveUnidentified => 'Save as unidentified';
+
+  @override
+  String get catalogUnidentifiedSaved => 'Work saved.';
+
+  @override
+  String get catalogAssignWork => 'Assign to performer card';
+
+  @override
+  String get catalogConfirmImport => 'Confirm import';
+
+  @override
+  String get catalogRetrySources => 'Retry sources';
+
+  @override
+  String get catalogSave => 'Save';
+
+  @override
+  String get catalogFc2AgeRequired => 'FC2DB requires age confirmation.';
+
+  @override
+  String catalogFc2ConnectionSample(String work, String cover) {
+    return 'Single work: $work · Cover: $cover';
+  }
+
+  @override
+  String catalogFc2ListStatus(String status) {
+    return 'Works list: $status';
+  }
+
+  @override
+  String get catalogPerverzijaCredit => 'Data from Perverzija DB';
+
+  @override
+  String get catalogFc2ListAvailable => 'Works list readable';
+
+  @override
+  String get catalogFc2SampleFailed =>
+      'Sampled performer pages could not be read';
+
+  @override
+  String get catalogFc2SamplePages => 'Sampled performer pages';
+
+  @override
+  String get catalogRetiredSourceJob =>
+      'StashDB was removed. Start a new scrape from the performer card.';
+
+  @override
+  String catalogFc2WorksDenied(int status) {
+    return 'Works list denied ($status)';
+  }
+
+  @override
+  String get webAccessDeniedInstructions =>
+      'The website denied access to this page. Complete any verification it offers, then retest access.';
+
+  @override
+  String get webAccessStillDenied =>
+      'The works list is still unavailable. The website may still be denying access.';
+
+  @override
+  String get webAccessRetest => 'Retest access';
+
+  @override
+  String get webVerificationInstructions =>
+      'Complete the website’s verification, then continue in AVACA.';
+
+  @override
+  String get webVerificationContinue => 'Continue after verification';
+
+  @override
+  String get webVerificationIncomplete =>
+      'The website hasn’t accepted this session yet. Finish verification and try again.';
+
+  @override
+  String get catalogJapaneseSources => 'Japanese';
+
+  @override
+  String get catalogMissingPerformanceLabels =>
+      'Set a performance label on the performer card before scraping.';
+
+  @override
+  String get catalogNoEnabledSources =>
+      'No enabled work source matches this performer card.';
+
+  @override
+  String get webVerificationUnavailable =>
+      'This device could not open the in-app browser. Return to scraping.';
+
+  @override
+  String get catalogSkipSource => 'Skip';
+
+  @override
+  String get catalogFc2CheckingPage => 'Checking performer page…';
+
+  @override
+  String get catalogFc2BrowserInstructions =>
+      'When the works list loads, retest to check whether background scraping can use this session.';
+
+  @override
+  String get catalogFc2BrowserOnly => 'Works list readable in the browser only';
+
+  @override
+  String catalogCoverCheck(String result) {
+    return 'Cover: $result';
+  }
+
+  @override
+  String catalogPortraitCheck(String result) {
+    return 'Portrait: $result';
+  }
+
+  @override
+  String get catalogImageDownloadFailed => 'Image download failed';
+
+  @override
+  String get catalogCoverMissing => 'Source has no cover';
+
+  @override
+  String get catalogFc2SignIn => 'Sign in to FC2CMADB';
+
+  @override
+  String get catalogFc2ReturnToProfile => 'Return to performer page';
 }

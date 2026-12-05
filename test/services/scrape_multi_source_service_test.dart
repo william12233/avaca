@@ -8,6 +8,8 @@ import 'package:avaca/models/scrape_work_category.dart';
 import 'package:avaca/models/scraped_actress_details.dart';
 import 'package:avaca/models/work.dart';
 import 'package:avaca/models/work_scrape_options.dart';
+import 'package:avaca/services/catalog/fc2_source.dart';
+import 'package:avaca/services/catalog/public_western_catalog.dart';
 import 'package:avaca/services/javbus/work_image_downloader.dart';
 import 'package:avaca/services/javbus/work_image_policy.dart';
 import 'package:avaca/services/javbus/work_image_route_resolver.dart';
@@ -19,9 +21,241 @@ import 'package:avaca/services/scrape_run_observer.dart';
 import 'package:avaca/services/scrape/work_code_canonicalizer.dart';
 import 'package:avaca/services/works_scrape_service.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:image/image.dart' as image;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
+  test(
+    'fills a missing portrait and uses a secondary profile for missing data',
+    () async {
+      sqfliteFfiInit();
+      final directory = await Directory.systemTemp.createTemp(
+        'avaca_profile_fallback_',
+      );
+      final db = AppDatabase.forTesting(
+        baseDir: directory.path,
+        databaseFactory: databaseFactoryFfi,
+      );
+      await db.init();
+      addTearDown(() async {
+        await db.close();
+        await directory.delete(recursive: true);
+      });
+      await db.addActress(
+        name: '河北彩花',
+        mainType: '有碼',
+        imgPath: '${directory.path}/missing.jpg',
+      );
+      final actress = (await db.getAllActresses()).single['id'] as int;
+      final avatar = Uri.parse('https://av-wiki.net/profile.jpg');
+      final primary = _FakeScrapeSource(
+        id: ScrapeSourceId.avwiki,
+        detailBirthDate: '1999-04-24',
+        detailAvatarUrl: avatar,
+        works: [],
+        detailsByCode: {},
+      );
+      var searches = 0;
+      final secondary = _FakeScrapeSource(
+        id: ScrapeSourceId.avbase,
+        detailBirthDate: '1999-01-01',
+        detailCup: 'E',
+        beforeSearch: () async {
+          searches++;
+        },
+        works: [],
+        detailsByCode: {},
+      );
+      final downloader = _RecordingPortraitDownloader();
+      final service = WorksScrapeService(
+        db: db,
+        sources: {primary.id: primary, secondary.id: secondary},
+        actressImageDownloader: downloader,
+      );
+      addTearDown(service.close);
+      Future<WorksScrapeResult> scrape() => service.scrape(
+        actressId: actress,
+        actressName: '河北彩花',
+        options: const WorkScrapeOptions(),
+        sourceSettings: const ScrapeSourceSettings(
+          worksSources: [ScrapeSourceId.avwiki],
+        ),
+      );
+      final result = await scrape();
+      final saved = (await db.getActressById(actress))!;
+      expect(saved['birth_date'], '1999-04-24');
+      expect(saved['cup'], 'E');
+      expect(File(saved['img_path'] as String).existsSync(), isTrue);
+      expect(result.actressImageStatus, ActressImageSyncStatus.replaced);
+      expect(downloader.requested, [avatar]);
+      expect(searches, 1);
+      await scrape();
+      expect(downloader.requested, [avatar]);
+      expect(
+        (await db.getActressById(actress))?['img_path'],
+        saved['img_path'],
+      );
+    },
+  );
+
+  test('mixed scrape jobs only replace portraits from enabled groups', () async {
+    sqfliteFfiInit();
+    final directory = await Directory.systemTemp.createTemp(
+      'avaca_group_portraits_',
+    );
+    final db = AppDatabase.forTesting(
+      baseDir: directory.path,
+      databaseFactory: databaseFactoryFfi,
+    );
+    await db.init();
+    addTearDown(() async {
+      await db.close();
+      await directory.delete(recursive: true);
+    });
+    const japanese = ScrapeWorksGroup.japanese;
+    const fc2 = ScrapeWorksGroup.fc2;
+    const western = ScrapeWorksGroup.western;
+    const japaneseSource = ScrapeSourceId.avwiki;
+    const fc2Source = ScrapeSourceId.fc2db;
+    final japanesePortrait = Uri.parse('https://av-wiki.net/profile.jpg');
+    final seedImage = image.encodePng(image.Image(width: 16, height: 16));
+    const settings = ScrapeSourceSettings(
+      worksSources: [japaneseSource, fc2Source, perverzijaSource],
+      confirmedPerformers: {fc2Source: '3', perverzijaSource: 'example'},
+    );
+    final scenarios = [
+      (name: 'legacy', rules: null, japaneseImage: false, expected: 'original'),
+      (
+        name: 'all off',
+        rules: {japanese: false, fc2: false, western: false},
+        japaneseImage: true,
+        expected: 'original',
+      ),
+      (
+        name: 'fc2 only',
+        rules: {japanese: false, fc2: true, western: false},
+        japaneseImage: true,
+        expected: 'fc2',
+      ),
+      (
+        name: 'western fallback',
+        rules: {japanese: true, fc2: false, western: true},
+        japaneseImage: false,
+        expected: 'western',
+      ),
+      (
+        name: 'japanese first',
+        rules: {japanese: true, fc2: true, western: true},
+        japaneseImage: true,
+        expected: 'japanese',
+      ),
+    ];
+    for (final scenario in scenarios) {
+      final name = 'Performer ${scenario.name}';
+      final seed = File('${directory.path}/${scenario.name}.png');
+      await seed.writeAsBytes(seedImage);
+      await db.addActress(
+        name: name,
+        mainType: '有碼,FC2,Western',
+        imgPath: seed.path,
+      );
+      final actress = (await db.getAllActresses()).singleWhere(
+        (row) => row['name'] == name,
+      );
+      final originalPath = actress['img_path'];
+      final downloaded = <String>[];
+      final portraitDownloader = _RecordingPortraitDownloader();
+      await http.runWithClient(
+        () async {
+          final service = WorksScrapeService(
+            db: db,
+            actressImageDownloader: portraitDownloader,
+            sources: {
+              japaneseSource: _FakeScrapeSource(
+                id: japaneseSource,
+                detailBirthDate: '1999-01-01',
+                detailAvatarUrl: scenario.japaneseImage
+                    ? japanesePortrait
+                    : null,
+                works: [],
+                detailsByCode: {},
+              ),
+              fc2Source: Fc2Source(Fc2CatalogClient(), fc2Source, '3'),
+              perverzijaSource: PerverzijaSource(
+                PublicWesternCatalogClient(perverzijaSource),
+                'example',
+              ),
+            },
+          );
+          try {
+            final result = await service.scrape(
+              actressId: actress['id'] as int,
+              actressName: name,
+              sourceSettings: settings,
+              options: WorkScrapeOptions(
+                syncDetails: false,
+                replaceActressImage: scenario.rules == null,
+                replaceActressImageByGroup: scenario.rules,
+              ),
+            );
+            final updated = await db.getActressById(actress['id'] as int);
+            if (scenario.expected == 'original') {
+              expect(updated?['img_path'], originalPath, reason: scenario.name);
+            } else {
+              expect(
+                result.actressImageStatus,
+                ActressImageSyncStatus.replaced,
+                reason: scenario.name,
+              );
+              expect(updated?['img_path'], isNot(originalPath));
+            }
+          } finally {
+            service.close();
+          }
+        },
+        () => MockClient((request) async {
+          switch (request.url.path) {
+            case '/actress/3/':
+              return http.Response(
+                '<main><h1>$name</h1><img class="w-24 h-24 rounded-full object-cover" src="https://img.fc2db.net/fc2.png"></main>',
+                200,
+              );
+            case '/v1/performers/example':
+              return http.Response(
+                '{"data":{"slug":"example","image":"https://db.perverzija.com/western.png"}}',
+                200,
+              );
+            case '/v1/performers/example/scenes':
+              return http.Response(
+                '{"meta":{"page":1,"pages":1},"data":[]}',
+                200,
+              );
+            case '/fc2.png':
+            case '/western.png':
+              downloaded.add(request.url.path);
+              return http.Response.bytes(
+                image.encodePng(image.Image(width: 80, height: 96)),
+                200,
+              );
+            default:
+              return http.Response('', 404);
+          }
+        }),
+      );
+      expect(downloaded, switch (scenario.expected) {
+        'fc2' => ['/fc2.png'],
+        'western' => ['/western.png'],
+        _ => isEmpty,
+      }, reason: scenario.name);
+      expect(
+        portraitDownloader.requested,
+        scenario.expected == 'japanese' ? [japanesePortrait] : isEmpty,
+      );
+    }
+  });
+
   group(
     'superseded streaming multi-source scraper behavior',
     () {
@@ -2290,6 +2524,7 @@ final class _FakeScrapeSource implements ScrapeSource {
     this.beforeSearch,
     this.beforeDetail,
     this.detailAvatarUrl,
+    this.detailCup,
   });
 
   @override
@@ -2304,6 +2539,7 @@ final class _FakeScrapeSource implements ScrapeSource {
   final Future<void> Function()? beforeSearch;
   final Future<void> Function(String code)? beforeDetail;
   final Uri? detailAvatarUrl;
+  final String? detailCup;
   final detailRequests = <String>[];
   final detailUris = <String>[];
 
@@ -2333,6 +2569,7 @@ final class _FakeScrapeSource implements ScrapeSource {
         name: '小湊よつ葉',
         birthDate: detailBirthDate,
         avatarUrl: detailAvatarUrl,
+        cup: detailCup,
       ),
       works: works,
     );
@@ -2552,4 +2789,16 @@ final class _NoBinaryTransport implements BinaryTransport {
   @override
   Future<BinaryResponse> get(Uri uri) =>
       throw StateError('unexpected binary request: $uri');
+}
+
+final class _RecordingPortraitDownloader implements ActressImageDownloader {
+  final requested = <Uri>[];
+
+  @override
+  Future<String> download(Uri uri, String targetPath) async {
+    requested.add(uri);
+    final file = File(targetPath);
+    await file.create(recursive: true);
+    return file.path;
+  }
 }

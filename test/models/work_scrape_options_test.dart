@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:avaca/models/scrape_source_settings.dart';
 import 'package:avaca/models/scrape_work_category.dart';
 import 'package:avaca/models/work_scrape_options.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -51,6 +52,36 @@ void main() {
     expect(options.encode(), isNot(contains('managedFamilyModes')));
     expect(options.encode(), isNot(contains('maxActressCount')));
     expect(options.encode(), isNot(contains('exactAllows')));
+  });
+
+  test('distinguishes legacy portrait choices from grouped job snapshots', () {
+    final legacy = WorkScrapeOptions.decode('{"replaceActressImage":true}');
+    expect(legacy.replaceActressImageByGroup, isNull);
+    expect(legacy.portraitPreferences, {
+      for (final group in ScrapeWorksGroup.values) group: true,
+    });
+    expect(
+      WorkScrapeOptions.decode(legacy.encode()).replaceActressImageByGroup,
+      isNull,
+    );
+
+    final grouped = legacy.copyWith(
+      replaceActressImageByGroup: {
+        ...legacy.portraitPreferences,
+        ScrapeWorksGroup.japanese: false,
+        ScrapeWorksGroup.western: false,
+      },
+    );
+    final snapshot = WorkScrapeOptions.decode(grouped.encode());
+    expect(snapshot.portraitPreferences, {
+      ScrapeWorksGroup.japanese: false,
+      ScrapeWorksGroup.fc2: true,
+      ScrapeWorksGroup.western: false,
+    });
+    expect(
+      snapshot.copyWith(retryWorkCodes: ['FC2-PPV-1']).portraitPreferences,
+      snapshot.portraitPreferences,
+    );
   });
 
   test('uses safe defaults for malformed settings', () {

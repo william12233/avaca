@@ -3,6 +3,77 @@ import 'package:avaca/services/scrape/scrape_source_registry.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('retires StashDB without reinterpreting its historical jobs', () {
+    const raw =
+        '{"groupedWorksSources":true,"worksSources":["stashdb"],'
+        '"confirmedPerformers":{"stashdb":"11111111-0000-0000-0000-000000000001"}}';
+    final job = ScrapeSourceSettings.decode(raw);
+    expect(job.onlyRetiredWorksSource, isTrue);
+    expect(job.confirmedPerformers.keys.single, ScrapeSourceId.stashdb);
+    expect(ScrapeSourceRegistry.resolveWorksSources(job.worksSources), isEmpty);
+    expect(ScrapeSourceSettings.decodePreferences(raw).worksSources, [
+      ScrapeSourceId.perverzija,
+    ]);
+  });
+  test(
+    'upgrades source preferences without changing historical job snapshots',
+    () {
+      const raw = '{"worksSources":["avbase","javbus"]}';
+      expect(ScrapeSourceSettings.decode(raw).worksSources, [
+        ScrapeSourceId.avbase,
+        ScrapeSourceId.javbus,
+      ]);
+      final preferences = ScrapeSourceSettings.decodePreferences(raw);
+      expect(preferences.worksSources, [
+        ScrapeSourceId.avbase,
+        ScrapeSourceId.javbus,
+        ScrapeSourceId.fc2db,
+        ScrapeSourceId.perverzija,
+      ]);
+      final disabled = preferences.copyWith(worksSources: []);
+      expect(
+        ScrapeSourceSettings.decodePreferences(
+          disabled.encode(asPreferences: true),
+        ).worksSources,
+        isEmpty,
+      );
+    },
+  );
+
+  test('applies only enabled sources for each existing localized card tag', () {
+    final preferences = ScrapeSourceSettings.decodePreferences(null).copyWith(
+      worksSources: [
+        ScrapeSourceId.avbase,
+        ScrapeSourceId.javbus,
+        ScrapeSourceId.fc2cmadb,
+        ScrapeSourceId.fc2db,
+        ScrapeSourceId.perverzija,
+      ],
+    );
+    expect(
+      preferences.worksForLabels(' 無修正,FC2, 欧美 '),
+      preferences.worksSources,
+    );
+    expect(preferences.worksForLabels('Western'), [ScrapeSourceId.perverzija]);
+    expect(preferences.worksForLabels(' , '), isEmpty);
+    expect(preferences.worksForLabels('國產'), isEmpty);
+    expect(
+      preferences
+          .copyWith(worksSources: [ScrapeSourceId.javbus])
+          .worksForLabels('FC2'),
+      isEmpty,
+    );
+  });
+
+  test('a new FC2 job keeps both catalogs without a saved profile', () {
+    const config = ScrapeSourceSettings(
+      worksSources: [ScrapeSourceId.fc2db, ScrapeSourceId.fc2cmadb],
+    );
+    final decoded = ScrapeSourceSettings.decode(config.encode());
+    expect(decoded.worksSources, config.worksSources);
+    expect(decoded.confirmedPerformers, isEmpty);
+  });
+
   test('defaults to AV-Wiki details and JavBus works source', () {
     const settings = ScrapeSourceSettings();
 

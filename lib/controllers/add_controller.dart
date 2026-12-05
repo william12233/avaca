@@ -67,7 +67,7 @@ class AddController extends ChangeNotifier {
       return;
     }
 
-    if (!success) {
+    if (success != true) {
       AppSnackBar.showError(
         context,
         AppLocalizations.of(context).imageReadFailedUnsupportedFormat,

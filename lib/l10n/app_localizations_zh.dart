@@ -27,6 +27,36 @@ class AppLocalizationsZh extends AppLocalizations {
   String get saveCard => '儲存卡片';
 
   @override
+  String get avatarImportAndCrop => '匯入裁切';
+
+  @override
+  String get avatarCropFromWork => '從作品圖裁切';
+
+  @override
+  String get avatarChooseWork => '選擇作品';
+
+  @override
+  String get avatarChooseWorkImage => '選擇要裁切的作品圖';
+
+  @override
+  String get avatarPortraitImage => '直圖';
+
+  @override
+  String get avatarLargeImage => '大圖';
+
+  @override
+  String get avatarNoWorksWithImages => '這張女優卡片沒有可用的作品圖片。';
+
+  @override
+  String get workActresses => '女優';
+
+  @override
+  String get workRuntime => '收錄時間';
+
+  @override
+  String get fc2Seller => '販賣者';
+
+  @override
   String get changePhoto => '更換照片';
 
   @override
@@ -149,7 +179,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settings => '設定';
 
   @override
-  String get themeAndColors => '主題與色彩';
+  String get themeAndAppearance => '主題與外觀';
 
   @override
   String get interfaceSettings => '介面';
@@ -169,7 +199,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get applySettings => '套用設定';
 
   @override
-  String get themeMode => '主題模式';
+  String get appearance => '外觀';
+
+  @override
+  String get appearanceLockedForGlass => '霧面玻璃使用固定深色外觀。';
 
   @override
   String get followSystem => '跟隨系統';
@@ -181,13 +214,37 @@ class AppLocalizationsZh extends AppLocalizations {
   String get darkTheme => '深色';
 
   @override
-  String get customTheme => '自訂主題';
+  String get customTheme => '自訂配色';
+
+  @override
+  String get visualTheme => '主題';
+
+  @override
+  String get visualThemeStandard => '預設';
+
+  @override
+  String get visualThemeFrostedGlass => '霧面玻璃';
+
+  @override
+  String get motionEffects => '動態效果';
+
+  @override
+  String get motionEffectsSystemReduced => '系統已開啟減少動態效果';
+
+  @override
+  String get motionPreviewPlaying => '動效示意：收藏列表平滑切換至詳情';
+
+  @override
+  String get motionPreviewStill => '靜態示意：收藏列表和詳情的切換前後';
+
+  @override
+  String get appearanceSaveFailed => '無法儲存外觀設定';
 
   @override
   String get pureBlackAmoled => '純黑 AMOLED';
 
   @override
-  String get pureBlackOnlyDark => '僅深色主題有效';
+  String get pureBlackOnlyDark => '僅深色模式有效';
 
   @override
   String get colorSurface => '背景';
@@ -243,7 +300,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get photoCroppedRememberSave => '照片裁切完成，請記得按下儲存！';
 
   @override
-  String get detailSaved => '詳細資料已儲存！';
+  String get detailSaved => '詳細資料已儲存';
 
   @override
   String get saveFailedDuplicateName => '儲存失敗，可能是姓名與他人重複';
@@ -460,6 +517,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get scrapeUpdateAll => '更新已有資料';
 
   @override
+  String get scrapeWorkCategories => '作品分類';
+
+  @override
   String get scrapeCategoryWhitelist => '收藏分類篩選';
 
   @override
@@ -505,6 +565,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get noWorks => '尚無作品';
+
+  @override
+  String get randomWork => '隨機作品';
 
   @override
   String durationMinutes(int minutes) {
@@ -716,7 +779,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get dataTransferImportSuccess => '匯入完成，資料已可直接使用。';
+  String get dataTransferImportSuccess => '匯入完成';
 
   @override
   String get dataTransferDuplicateTitle => '發現重複演員';
@@ -773,13 +836,28 @@ class AppLocalizationsZh extends AppLocalizations {
   String get feedbackSuggestions => '回饋建議';
 
   @override
-  String get scrapeSources => '刮削來源';
+  String get scrapeSources => '刮削來源網站';
 
   @override
   String get scrapeSourceDetailsTitle => '女優詳細資料來源';
 
   @override
   String get scrapeSourceWorksTitle => '作品來源';
+
+  @override
+  String get scrapeCategoryFallbackLabel => '分類備用';
+
+  @override
+  String get scrapeCategoryFallbackDescription =>
+      '啟用收藏分類篩選且分類證據不足時，也可能按番號向未勾選的來源補查。';
+
+  @override
+  String scrapeActressDetailsFallback(String source) {
+    return '備用來源：$source';
+  }
+
+  @override
+  String get scrapePortraitSupplementLabel => '頭像輔助';
 
   @override
   String get scrapeSourcePriorityHint => '勾選來源並拖曳調整優先順序';
@@ -863,8 +941,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get downloadingUpdate => '正在下載更新…';
 
   @override
+  String get updateProgressIndicator => '下載進度';
+
+  @override
   String updateDownloadProgress(Object percent, Object received, Object total) {
-    return '正在下載更新：$percent%（$received / $total）';
+    return '$percent%（$received / $total）';
   }
 
   @override
@@ -895,6 +976,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get updateCheckFailed => '檢查更新失敗，請稍後再試。';
+
+  @override
+  String get updateFailed => '更新失敗';
 
   @override
   String get updateDownloadFailed => '更新下載失敗，原有資料未變更。';
@@ -1175,7 +1259,10 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get scrapeJobsDeleteFailed => '删除刮削记录失败。';
+  String get scrapeJobsDeleteFailed => '刪除刮削紀錄失敗';
+
+  @override
+  String get scrapeJobActionFailed => '刮削工作操作失敗，請再試一次';
 
   @override
   String get scrapeJobDetailTitle => '刮削工作詳情';
@@ -1338,6 +1425,165 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsScrapeJobsSubtitle => '查看佇列、恢復、暫停與失敗重試。';
+
+  @override
+  String get catalogFc2Lookup => 'FC2 番号查询';
+
+  @override
+  String get catalogFc2Number => '输入 FC2 番号';
+
+  @override
+  String get catalogInvalidFc2Number => '请输入有效的 FC2 番号。';
+
+  @override
+  String get catalogCastSelection => '请选择一位出演者。可从两站各选一条属于同一人的资料。';
+
+  @override
+  String get catalogNoCast => '来源没有可确认的出演者。';
+
+  @override
+  String catalogSourceIncomplete(String sources) {
+    return '查询未完成：$sources';
+  }
+
+  @override
+  String get catalogImportWorks => '导入出演作品';
+
+  @override
+  String get catalogChooseCard => '选择女优卡片';
+
+  @override
+  String get catalogSuggestedCard => '符合艺名、别名或已确认的来源';
+
+  @override
+  String get catalogNewCard => '创建女优卡片';
+
+  @override
+  String get catalogBindingFailed => '无法保存艺人对应。请确认卡片名称，以及该来源是否已绑定。';
+
+  @override
+  String get catalogAddProfile => '添加另一站的艺人链接';
+
+  @override
+  String get catalogProfileUrl => 'FC2DB 或 FC2CMADB 女优页链接';
+
+  @override
+  String get catalogUnidentified => '未识别作品';
+
+  @override
+  String get catalogSaveUnidentified => '保存到未识别';
+
+  @override
+  String get catalogUnidentifiedSaved => '作品已保存。';
+
+  @override
+  String get catalogAssignWork => '归到女优卡';
+
+  @override
+  String get catalogConfirmImport => '确认导入';
+
+  @override
+  String get catalogRetrySources => '重试来源';
+
+  @override
+  String get catalogSave => '保存';
+
+  @override
+  String get catalogFc2AgeRequired => 'FC2DB 要求完成年龄确认。';
+
+  @override
+  String catalogFc2ConnectionSample(String work, String cover) {
+    return '单片：$work · 封面：$cover';
+  }
+
+  @override
+  String catalogFc2ListStatus(String status) {
+    return '作品列表：$status';
+  }
+
+  @override
+  String get catalogPerverzijaCredit => '数据来源 Perverzija DB';
+
+  @override
+  String get catalogFc2ListAvailable => '作品列表可读';
+
+  @override
+  String get catalogFc2SampleFailed => '抽查的女优页无法读取';
+
+  @override
+  String get catalogFc2SamplePages => '抽查的女优页';
+
+  @override
+  String get catalogRetiredSourceJob => 'StashDB 已移除，请从女优卡重新建立刮削任务。';
+
+  @override
+  String catalogFc2WorksDenied(int status) {
+    return '作品列表被拒绝（$status）';
+  }
+
+  @override
+  String get webAccessDeniedInstructions => '网站拒绝访问此页面。如果网站提供验证，请先完成，再重新测试。';
+
+  @override
+  String get webAccessStillDenied => '目前仍无法读取作品列表，网站可能仍拒绝访问。';
+
+  @override
+  String get webAccessRetest => '重新测试';
+
+  @override
+  String get webVerificationInstructions => '请在下方完成网站验证，再回到 AVACA 继续。';
+
+  @override
+  String get webVerificationContinue => '验证后继续';
+
+  @override
+  String get webVerificationIncomplete => '网站尚未接受此会话。请完成验证后重试。';
+
+  @override
+  String get catalogJapaneseSources => '日系';
+
+  @override
+  String get catalogMissingPerformanceLabels => '请先在女优卡片设置出演标签。';
+
+  @override
+  String get catalogNoEnabledSources => '这张女优卡没有适用的已启用作品来源。';
+
+  @override
+  String get webVerificationUnavailable => '此设备无法打开内置浏览器，请返回刮削流程。';
+
+  @override
+  String get catalogSkipSource => '略過';
+
+  @override
+  String get catalogFc2CheckingPage => '正在檢查女優頁…';
+
+  @override
+  String get catalogFc2BrowserInstructions => '作品清單載入後，請重新測試，確認背景刮削能否使用此工作階段。';
+
+  @override
+  String get catalogFc2BrowserOnly => '作品清單僅能在內建瀏覽器讀取';
+
+  @override
+  String catalogCoverCheck(String result) {
+    return '封面：$result';
+  }
+
+  @override
+  String catalogPortraitCheck(String result) {
+    return '女優照：$result';
+  }
+
+  @override
+  String get catalogImageDownloadFailed => '圖片下載失敗';
+
+  @override
+  String get catalogCoverMissing => '來源缺少封面';
+
+  @override
+  String get catalogFc2SignIn => '登入 FC2CMADB';
+
+  @override
+  String get catalogFc2ReturnToProfile => '回到女優頁';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -1361,6 +1607,36 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get saveCard => '保存卡片';
+
+  @override
+  String get avatarImportAndCrop => '导入裁切';
+
+  @override
+  String get avatarCropFromWork => '从作品图裁切';
+
+  @override
+  String get avatarChooseWork => '选择作品';
+
+  @override
+  String get avatarChooseWorkImage => '选择要裁切的作品图';
+
+  @override
+  String get avatarPortraitImage => '竖图';
+
+  @override
+  String get avatarLargeImage => '大图';
+
+  @override
+  String get avatarNoWorksWithImages => '这张女优卡片没有可用的作品图片。';
+
+  @override
+  String get workActresses => '女优';
+
+  @override
+  String get workRuntime => '收录时间';
+
+  @override
+  String get fc2Seller => '销售者';
 
   @override
   String get changePhoto => '更换照片';
@@ -1485,7 +1761,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get settings => '设置';
 
   @override
-  String get themeAndColors => '主题与色彩';
+  String get themeAndAppearance => '主题与外观';
 
   @override
   String get interfaceSettings => '界面';
@@ -1505,7 +1781,10 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get applySettings => '应用设置';
 
   @override
-  String get themeMode => '主题模式';
+  String get appearance => '外观';
+
+  @override
+  String get appearanceLockedForGlass => '磨砂玻璃使用固定深色外观。';
 
   @override
   String get followSystem => '跟随系统';
@@ -1517,13 +1796,37 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get darkTheme => '深色';
 
   @override
-  String get customTheme => '自定义主题';
+  String get customTheme => '自定义配色';
+
+  @override
+  String get visualTheme => '主题';
+
+  @override
+  String get visualThemeStandard => '默认';
+
+  @override
+  String get visualThemeFrostedGlass => '磨砂玻璃';
+
+  @override
+  String get motionEffects => '动态效果';
+
+  @override
+  String get motionEffectsSystemReduced => '系统已开启减少动态效果';
+
+  @override
+  String get motionPreviewPlaying => '动效示意：收藏列表平滑切换至详情';
+
+  @override
+  String get motionPreviewStill => '静态示意：收藏列表和详情的切换前后';
+
+  @override
+  String get appearanceSaveFailed => '无法保存外观设置';
 
   @override
   String get pureBlackAmoled => '纯黑 AMOLED';
 
   @override
-  String get pureBlackOnlyDark => '仅深色主题有效';
+  String get pureBlackOnlyDark => '仅深色模式有效';
 
   @override
   String get colorSurface => '背景';
@@ -1579,7 +1882,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get photoCroppedRememberSave => '照片裁切完成，请记得按下保存！';
 
   @override
-  String get detailSaved => '详细资料已保存！';
+  String get detailSaved => '详细资料已保存';
 
   @override
   String get saveFailedDuplicateName => '保存失败，可能是姓名与他人重复';
@@ -1796,6 +2099,9 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get scrapeUpdateAll => '更新已有资料';
 
   @override
+  String get scrapeWorkCategories => '作品分类';
+
+  @override
   String get scrapeCategoryWhitelist => '收藏分类筛选';
 
   @override
@@ -1841,6 +2147,9 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get noWorks => '暂无作品';
+
+  @override
+  String get randomWork => '随机作品';
 
   @override
   String durationMinutes(int minutes) {
@@ -2052,7 +2361,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   }
 
   @override
-  String get dataTransferImportSuccess => '导入完成，数据已可直接使用。';
+  String get dataTransferImportSuccess => '导入完成';
 
   @override
   String get dataTransferDuplicateTitle => '发现重复女优';
@@ -2109,13 +2418,28 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get feedbackSuggestions => '反馈建议';
 
   @override
-  String get scrapeSources => '刮削来源';
+  String get scrapeSources => '刮削来源网站';
 
   @override
   String get scrapeSourceDetailsTitle => '女优详细资料来源';
 
   @override
   String get scrapeSourceWorksTitle => '作品来源';
+
+  @override
+  String get scrapeCategoryFallbackLabel => '分类备用';
+
+  @override
+  String get scrapeCategoryFallbackDescription =>
+      '启用收藏分类筛选且分类证据不足时，也可能按番号向未勾选的来源补查。';
+
+  @override
+  String scrapeActressDetailsFallback(String source) {
+    return '备用来源：$source';
+  }
+
+  @override
+  String get scrapePortraitSupplementLabel => '头像辅助';
 
   @override
   String get scrapeSourcePriorityHint => '勾选来源并拖动调整优先顺序';
@@ -2199,8 +2523,11 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get downloadingUpdate => '正在下载更新…';
 
   @override
+  String get updateProgressIndicator => '下载进度';
+
+  @override
   String updateDownloadProgress(Object percent, Object received, Object total) {
-    return '正在下载更新：$percent%（$received / $total）';
+    return '$percent%（$received / $total）';
   }
 
   @override
@@ -2231,6 +2558,9 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get updateCheckFailed => '检查更新失败，请稍后再试。';
+
+  @override
+  String get updateFailed => '更新失败';
 
   @override
   String get updateDownloadFailed => '更新下载失败，现有资料未变更。';
@@ -2511,7 +2841,10 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   }
 
   @override
-  String get scrapeJobsDeleteFailed => '删除刮削记录失败。';
+  String get scrapeJobsDeleteFailed => '删除刮削记录失败';
+
+  @override
+  String get scrapeJobActionFailed => '刮削任务操作失败，请重试';
 
   @override
   String get scrapeJobDetailTitle => '刮削任务详情';
@@ -2674,6 +3007,165 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get settingsScrapeJobsSubtitle => '查看队列、恢复、暂停与失败重试。';
+
+  @override
+  String get catalogFc2Lookup => 'FC2 番号查询';
+
+  @override
+  String get catalogFc2Number => '输入 FC2 番号';
+
+  @override
+  String get catalogInvalidFc2Number => '请输入有效的 FC2 番号。';
+
+  @override
+  String get catalogCastSelection => '请选择一位出演者。可从两站各选一条属于同一人的资料。';
+
+  @override
+  String get catalogNoCast => '来源没有可确认的出演者。';
+
+  @override
+  String catalogSourceIncomplete(String sources) {
+    return '查询未完成：$sources';
+  }
+
+  @override
+  String get catalogImportWorks => '导入出演作品';
+
+  @override
+  String get catalogChooseCard => '选择女优卡片';
+
+  @override
+  String get catalogSuggestedCard => '符合艺名、别名或已确认的来源';
+
+  @override
+  String get catalogNewCard => '创建女优卡片';
+
+  @override
+  String get catalogBindingFailed => '无法保存艺人对应。请确认卡片名称，以及该来源是否已绑定。';
+
+  @override
+  String get catalogAddProfile => '添加另一站的艺人链接';
+
+  @override
+  String get catalogProfileUrl => 'FC2DB 或 FC2CMADB 女优页链接';
+
+  @override
+  String get catalogUnidentified => '未识别作品';
+
+  @override
+  String get catalogSaveUnidentified => '保存到未识别';
+
+  @override
+  String get catalogUnidentifiedSaved => '作品已保存。';
+
+  @override
+  String get catalogAssignWork => '归到女优卡';
+
+  @override
+  String get catalogConfirmImport => '确认导入';
+
+  @override
+  String get catalogRetrySources => '重试来源';
+
+  @override
+  String get catalogSave => '保存';
+
+  @override
+  String get catalogFc2AgeRequired => 'FC2DB 要求完成年龄确认。';
+
+  @override
+  String catalogFc2ConnectionSample(String work, String cover) {
+    return '单片：$work · 封面：$cover';
+  }
+
+  @override
+  String catalogFc2ListStatus(String status) {
+    return '作品列表：$status';
+  }
+
+  @override
+  String get catalogPerverzijaCredit => '数据来源 Perverzija DB';
+
+  @override
+  String get catalogFc2ListAvailable => '作品列表可读';
+
+  @override
+  String get catalogFc2SampleFailed => '抽查的女优页无法读取';
+
+  @override
+  String get catalogFc2SamplePages => '抽查的女优页';
+
+  @override
+  String get catalogRetiredSourceJob => 'StashDB 已移除，请从女优卡重新建立刮削任务。';
+
+  @override
+  String catalogFc2WorksDenied(int status) {
+    return '作品列表被拒绝（$status）';
+  }
+
+  @override
+  String get webAccessDeniedInstructions => '网站拒绝访问此页面。如果网站提供验证，请先完成，再重新测试。';
+
+  @override
+  String get webAccessStillDenied => '目前仍无法读取作品列表，网站可能仍拒绝访问。';
+
+  @override
+  String get webAccessRetest => '重新测试';
+
+  @override
+  String get webVerificationInstructions => '请在下方完成网站验证，再回到 AVACA 继续。';
+
+  @override
+  String get webVerificationContinue => '验证后继续';
+
+  @override
+  String get webVerificationIncomplete => '网站尚未接受此会话。请完成验证后重试。';
+
+  @override
+  String get catalogJapaneseSources => '日系';
+
+  @override
+  String get catalogMissingPerformanceLabels => '请先在女优卡片设置出演标签。';
+
+  @override
+  String get catalogNoEnabledSources => '这张女优卡没有适用的已启用作品来源。';
+
+  @override
+  String get webVerificationUnavailable => '此设备无法打开内置浏览器，请返回刮削流程。';
+
+  @override
+  String get catalogSkipSource => '跳过';
+
+  @override
+  String get catalogFc2CheckingPage => '正在检查女优页面…';
+
+  @override
+  String get catalogFc2BrowserInstructions => '作品列表加载后，请重新测试，确认后台刮削能否使用此会话。';
+
+  @override
+  String get catalogFc2BrowserOnly => '作品列表仅能在内置浏览器读取';
+
+  @override
+  String catalogCoverCheck(String result) {
+    return '封面：$result';
+  }
+
+  @override
+  String catalogPortraitCheck(String result) {
+    return '女优照片：$result';
+  }
+
+  @override
+  String get catalogImageDownloadFailed => '图片下载失败';
+
+  @override
+  String get catalogCoverMissing => '来源缺少封面';
+
+  @override
+  String get catalogFc2SignIn => '登录 FC2CMADB';
+
+  @override
+  String get catalogFc2ReturnToProfile => '返回女优页面';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -2697,6 +3189,36 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get saveCard => '儲存卡片';
+
+  @override
+  String get avatarImportAndCrop => '匯入裁切';
+
+  @override
+  String get avatarCropFromWork => '從作品圖裁切';
+
+  @override
+  String get avatarChooseWork => '選擇作品';
+
+  @override
+  String get avatarChooseWorkImage => '選擇要裁切的作品圖';
+
+  @override
+  String get avatarPortraitImage => '直圖';
+
+  @override
+  String get avatarLargeImage => '大圖';
+
+  @override
+  String get avatarNoWorksWithImages => '這張女優卡片沒有可用的作品圖片。';
+
+  @override
+  String get workActresses => '女優';
+
+  @override
+  String get workRuntime => '收錄時間';
+
+  @override
+  String get fc2Seller => '販賣者';
 
   @override
   String get changePhoto => '更換照片';
@@ -2821,7 +3343,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get settings => '設定';
 
   @override
-  String get themeAndColors => '主題與色彩';
+  String get themeAndAppearance => '主題與外觀';
 
   @override
   String get interfaceSettings => '介面';
@@ -2841,7 +3363,10 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get applySettings => '套用設定';
 
   @override
-  String get themeMode => '主題模式';
+  String get appearance => '外觀';
+
+  @override
+  String get appearanceLockedForGlass => '霧面玻璃使用固定深色外觀。';
 
   @override
   String get followSystem => '跟隨系統';
@@ -2853,13 +3378,37 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get darkTheme => '深色';
 
   @override
-  String get customTheme => '自訂主題';
+  String get customTheme => '自訂配色';
+
+  @override
+  String get visualTheme => '主題';
+
+  @override
+  String get visualThemeStandard => '預設';
+
+  @override
+  String get visualThemeFrostedGlass => '霧面玻璃';
+
+  @override
+  String get motionEffects => '動態效果';
+
+  @override
+  String get motionEffectsSystemReduced => '系統已開啟減少動態效果';
+
+  @override
+  String get motionPreviewPlaying => '動效示意：收藏列表平滑切換至詳情';
+
+  @override
+  String get motionPreviewStill => '靜態示意：收藏列表和詳情的切換前後';
+
+  @override
+  String get appearanceSaveFailed => '無法儲存外觀設定';
 
   @override
   String get pureBlackAmoled => '純黑 AMOLED';
 
   @override
-  String get pureBlackOnlyDark => '僅深色主題有效';
+  String get pureBlackOnlyDark => '僅深色模式有效';
 
   @override
   String get colorSurface => '背景';
@@ -2915,7 +3464,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get photoCroppedRememberSave => '照片裁切完成，請記得按下儲存！';
 
   @override
-  String get detailSaved => '詳細資料已儲存！';
+  String get detailSaved => '詳細資料已儲存';
 
   @override
   String get saveFailedDuplicateName => '儲存失敗，可能是姓名與他人重複';
@@ -3132,6 +3681,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get scrapeUpdateAll => '更新已有資料';
 
   @override
+  String get scrapeWorkCategories => '作品分類';
+
+  @override
   String get scrapeCategoryWhitelist => '收藏分類篩選';
 
   @override
@@ -3177,6 +3729,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get noWorks => '尚無作品';
+
+  @override
+  String get randomWork => '隨機作品';
 
   @override
   String durationMinutes(int minutes) {
@@ -3388,7 +3943,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
-  String get dataTransferImportSuccess => '匯入完成，資料已可直接使用。';
+  String get dataTransferImportSuccess => '匯入完成';
 
   @override
   String get dataTransferDuplicateTitle => '發現重複演員';
@@ -3445,13 +4000,28 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get feedbackSuggestions => '回饋建議';
 
   @override
-  String get scrapeSources => '刮削來源';
+  String get scrapeSources => '刮削來源網站';
 
   @override
   String get scrapeSourceDetailsTitle => '女優詳細資料來源';
 
   @override
   String get scrapeSourceWorksTitle => '作品來源';
+
+  @override
+  String get scrapeCategoryFallbackLabel => '分類備用';
+
+  @override
+  String get scrapeCategoryFallbackDescription =>
+      '啟用收藏分類篩選且分類證據不足時，也可能按番號向未勾選的來源補查。';
+
+  @override
+  String scrapeActressDetailsFallback(String source) {
+    return '備用來源：$source';
+  }
+
+  @override
+  String get scrapePortraitSupplementLabel => '頭像輔助';
 
   @override
   String get scrapeSourcePriorityHint => '勾選來源並拖曳調整優先順序';
@@ -3535,8 +4105,11 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get downloadingUpdate => '正在下載更新…';
 
   @override
+  String get updateProgressIndicator => '下載進度';
+
+  @override
   String updateDownloadProgress(Object percent, Object received, Object total) {
-    return '正在下載更新：$percent%（$received / $total）';
+    return '$percent%（$received / $total）';
   }
 
   @override
@@ -3567,6 +4140,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get updateCheckFailed => '檢查更新失敗，請稍後再試。';
+
+  @override
+  String get updateFailed => '更新失敗';
 
   @override
   String get updateDownloadFailed => '更新下載失敗，原有資料未變更。';
@@ -3847,7 +4423,10 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
-  String get scrapeJobsDeleteFailed => '刪除刮削紀錄失敗。';
+  String get scrapeJobsDeleteFailed => '刪除刮削紀錄失敗';
+
+  @override
+  String get scrapeJobActionFailed => '刮削工作操作失敗，請再試一次';
 
   @override
   String get scrapeJobDetailTitle => '刮削工作詳情';
@@ -4010,4 +4589,163 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get settingsScrapeJobsSubtitle => '查看佇列、恢復、暫停與失敗重試。';
+
+  @override
+  String get catalogFc2Lookup => 'FC2 番號查詢';
+
+  @override
+  String get catalogFc2Number => '輸入 FC2 番號';
+
+  @override
+  String get catalogInvalidFc2Number => '請輸入有效的 FC2 番號。';
+
+  @override
+  String get catalogCastSelection => '請選擇一位出演者。可從兩站各選一個屬於同一人的資料。';
+
+  @override
+  String get catalogNoCast => '來源沒有可確認的出演者。';
+
+  @override
+  String catalogSourceIncomplete(String sources) {
+    return '查詢未完成：$sources';
+  }
+
+  @override
+  String get catalogImportWorks => '匯入出演作品';
+
+  @override
+  String get catalogChooseCard => '選擇女優卡片';
+
+  @override
+  String get catalogSuggestedCard => '符合藝名、別名或已確認的來源';
+
+  @override
+  String get catalogNewCard => '建立女優卡片';
+
+  @override
+  String get catalogBindingFailed => '無法儲存藝人對應。請確認卡片名稱，以及該來源是否已綁定。';
+
+  @override
+  String get catalogAddProfile => '加入另一站的藝人連結';
+
+  @override
+  String get catalogProfileUrl => 'FC2DB 或 FC2CMADB 女優頁連結';
+
+  @override
+  String get catalogUnidentified => '未辨識作品';
+
+  @override
+  String get catalogSaveUnidentified => '存到未辨識';
+
+  @override
+  String get catalogUnidentifiedSaved => '作品已儲存。';
+
+  @override
+  String get catalogAssignWork => '歸到女優卡';
+
+  @override
+  String get catalogConfirmImport => '確認匯入';
+
+  @override
+  String get catalogRetrySources => '重試來源';
+
+  @override
+  String get catalogSave => '儲存';
+
+  @override
+  String get catalogFc2AgeRequired => 'FC2DB 要求完成年齡確認。';
+
+  @override
+  String catalogFc2ConnectionSample(String work, String cover) {
+    return '單片：$work · 封面：$cover';
+  }
+
+  @override
+  String catalogFc2ListStatus(String status) {
+    return '作品清單：$status';
+  }
+
+  @override
+  String get catalogPerverzijaCredit => '資料來源 Perverzija DB';
+
+  @override
+  String get catalogFc2ListAvailable => '作品清單可讀';
+
+  @override
+  String get catalogFc2SampleFailed => '抽查的女優頁無法讀取';
+
+  @override
+  String get catalogFc2SamplePages => '抽查的女優頁';
+
+  @override
+  String get catalogRetiredSourceJob => 'StashDB 已移除，請從女優卡重新建立刮削工作。';
+
+  @override
+  String catalogFc2WorksDenied(int status) {
+    return '作品清單遭拒（$status）';
+  }
+
+  @override
+  String get webAccessDeniedInstructions => '網站拒絕存取這一頁。如果網站提供驗證，請先完成，再重新測試。';
+
+  @override
+  String get webAccessStillDenied => '目前仍無法讀取作品清單，網站可能仍拒絕存取。';
+
+  @override
+  String get webAccessRetest => '重新測試';
+
+  @override
+  String get webVerificationInstructions => '請在下方完成網站驗證，再回到 AVACA 繼續。';
+
+  @override
+  String get webVerificationContinue => '驗證後繼續';
+
+  @override
+  String get webVerificationIncomplete => '網站尚未接受這個工作階段。請完成驗證後重試。';
+
+  @override
+  String get catalogJapaneseSources => '日系';
+
+  @override
+  String get catalogMissingPerformanceLabels => '請先在女優卡片設定出演標籤。';
+
+  @override
+  String get catalogNoEnabledSources => '這張女優卡沒有適用的已啟用作品來源。';
+
+  @override
+  String get webVerificationUnavailable => '此裝置無法開啟內建瀏覽器，請返回刮削流程。';
+
+  @override
+  String get catalogSkipSource => '略過';
+
+  @override
+  String get catalogFc2CheckingPage => '正在檢查女優頁…';
+
+  @override
+  String get catalogFc2BrowserInstructions => '作品清單載入後，請重新測試，確認背景刮削能否使用此工作階段。';
+
+  @override
+  String get catalogFc2BrowserOnly => '作品清單僅能在內建瀏覽器讀取';
+
+  @override
+  String catalogCoverCheck(String result) {
+    return '封面：$result';
+  }
+
+  @override
+  String catalogPortraitCheck(String result) {
+    return '女優照：$result';
+  }
+
+  @override
+  String get catalogImageDownloadFailed => '圖片下載失敗';
+
+  @override
+  String get catalogCoverMissing => '來源缺少封面';
+
+  @override
+  String get catalogFc2SignIn => '登入 FC2CMADB';
+
+  @override
+  String get catalogFc2ReturnToProfile => '回到女優頁';
 }

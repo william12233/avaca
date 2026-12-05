@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../http_safety.dart';
+import '../website_verification.dart';
 import 'javbus_html_parser.dart';
 import 'javbus_models.dart';
 import 'javbus_verification.dart';
@@ -39,6 +40,7 @@ class HttpJavBusTransport implements JavBusTransport, JavBusBinarySession {
     Set<String> allowedHosts = const {'www.javbus.com'},
     String? initialCookieHeader,
     this.verificationHandler,
+    WebsiteAccess? websiteAccess,
   }) : assert(maxAttempts > 0),
        _fetcher = SafeHttpFetcher(
          client: client,
@@ -46,6 +48,7 @@ class HttpJavBusTransport implements JavBusTransport, JavBusBinarySession {
          timeout: timeout,
          maxBytes: 5 * 1024 * 1024,
          initialCookieHeader: initialCookieHeader,
+         websiteAccess: websiteAccess,
        );
 
   final SafeHttpFetcher _fetcher;

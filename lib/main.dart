@@ -3,12 +3,17 @@ import 'dart:convert';
 
 import 'package:avaca/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:path/path.dart' as path;
 
 import 'app/app_providers.dart';
+import 'components/website_verification_dialog.dart';
 import 'controllers/data_transfer_controller.dart';
+import 'controllers/settings_controller.dart';
 import 'controllers/software_update_controller.dart';
+import 'core/app_appearance.dart';
+import 'core/app_motion.dart';
 import 'core/config.dart';
 import 'core/database.dart';
 import 'core/keyboard_dismiss_navigator_observer.dart';
@@ -18,9 +23,12 @@ import 'services/scrape_background_controller.dart';
 import 'services/scrape_job_coordinator.dart';
 import 'services/update_cache_service.dart';
 import 'services/update_startup_marker.dart';
+import 'services/website_session_manager.dart';
+import 'services/website_verification.dart';
 import 'views/add_view.dart';
 import 'views/data_health_view.dart';
 import 'views/detail_view.dart';
+import 'views/fc2_lookup_view.dart';
 import 'views/home_view.dart';
 import 'views/scrape_job_detail_view.dart';
 import 'views/scrape_jobs_view.dart';
@@ -93,13 +101,17 @@ class _AvacaAppState extends ConsumerState<_AvacaAppContent> {
   ThemeMode _themeMode = ThemeMode.system;
   bool _isPureBlack = false;
   Map<String, Color>? _customColors;
+  AppAppearance _appearance = defaultAppearance;
   Locale? _locale;
   bool _ready = false;
   late final SoftwareUpdateController _softwareUpdateController;
+  late final SettingsController _settingsController;
   late final DataTransferController _dataTransferController;
   late final ScrapeJobCoordinator _scrapeJobCoordinator;
   late final ScrapeBackgroundController _scrapeBackgroundController;
   late final UpdateCacheService _updateCacheService;
+  late final WebsiteSessionManager _websiteSessions;
+  Future<WebViewEnvironment>? _verificationEnvironment;
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
   bool _automaticUpdateStarted = false;
   String? _pendingScrapeNotificationJobId;
@@ -112,6 +124,8 @@ class _AvacaAppState extends ConsumerState<_AvacaAppContent> {
     _softwareUpdateController =
         widget.softwareUpdateController ??
         ref.read(softwareUpdateControllerProvider);
+    _settingsController = ref.read(settingsControllerProvider);
+    _settingsController.addListener(_syncAppearance);
     _dataTransferController = ref.read(dataTransferControllerProvider);
     _scrapeJobCoordinator = ref.read(scrapeJobCoordinatorProvider);
     _scrapeBackgroundController = ScrapeBackgroundController(
@@ -119,8 +133,57 @@ class _AvacaAppState extends ConsumerState<_AvacaAppContent> {
       onNotificationTap: _handleScrapeNotificationTap,
     );
     _updateCacheService = ref.read(updateCacheServiceProvider);
-    unawaited(_initializeScrapeCoordinator());
+    _websiteSessions = WebsiteSessionManager.forDatabase(widget.db);
+    _websiteSessions.handler = _showWebsiteVerification;
     unawaited(_restoreThemeState());
+  }
+
+  Future<WebsiteSession?> _showWebsiteVerification(
+    WebsiteVerification verification,
+  ) async {
+    if (!mounted) return null;
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    if (lifecycle == AppLifecycleState.hidden ||
+        lifecycle == AppLifecycleState.paused ||
+        lifecycle == AppLifecycleState.detached) {
+      return null;
+    }
+
+    final browser = await _loadWebsiteBrowserEnvironment();
+    final dialogContext = _navigatorKey.currentState?.overlay?.context;
+    if (!mounted || dialogContext == null || !dialogContext.mounted) {
+      return null;
+    }
+    return showWebsiteVerificationDialog(
+      dialogContext,
+      verification,
+      embedded: browser.embedded,
+      environment: browser.environment,
+    );
+  }
+
+  Future<WebsiteBrowserAvailability> _loadWebsiteBrowserEnvironment() async {
+    if (!PlatformAdapter.isWindows) {
+      return (
+        embedded: PlatformAdapter.isMobile || PlatformAdapter.isMacOS,
+        environment: null,
+      );
+    }
+    try {
+      final environment = await (_verificationEnvironment ??=
+          WebViewEnvironment.create(
+            settings: WebViewEnvironmentSettings(
+              userDataFolder: path.join(
+                path.dirname(widget.db.dbPath),
+                'website-verification',
+              ),
+            ),
+          ));
+      return (embedded: true, environment: environment);
+    } on Exception {
+      _verificationEnvironment = null;
+      return (embedded: false, environment: null);
+    }
   }
 
   Future<void> _initializeScrapeCoordinator() async {
@@ -137,15 +200,9 @@ class _AvacaAppState extends ConsumerState<_AvacaAppContent> {
   }
 
   Future<void> _restoreThemeState() async {
-    var modeString = 'system';
-    var pureBlack = false;
-    var localeString = 'system';
     String? rawCustom;
     try {
-      final prefs = await SharedPreferences.getInstance();
-      modeString = prefs.getString('theme_mode') ?? 'system';
-      pureBlack = prefs.getBool('pure_black') ?? false;
-      localeString = prefs.getString('app_locale') ?? 'system';
+      await _settingsController.loadFromPrefs();
       rawCustom = await widget.db.getSetting('custom_theme');
     } on Object catch (error) {
       debugPrint('Theme state restore failed: $error');
@@ -171,19 +228,29 @@ class _AvacaAppState extends ConsumerState<_AvacaAppContent> {
 
     if (!mounted) return;
     setState(() {
-      _themeMode = _themeModeFromString(modeString);
-      _isPureBlack = pureBlack;
-      _customColors = modeString == 'custom' ? customColors : null;
-      _locale = _localeFromString(localeString);
+      _themeMode = _settingsController.themeMode;
+      _isPureBlack = _settingsController.isPureBlack;
+      _customColors = _settingsController.isCustomTheme ? customColors : null;
+      _locale = _settingsController.appLocale;
+      _appearance = _settingsController.appearance;
       _ready = true;
     });
     _scrapeBackgroundController.setLocale(_locale);
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(_initializeScrapeCoordinator());
       _openPendingScrapeNotification();
     });
 
     if (widget.enableAutomaticUpdateCheck) {
       unawaited(_initializeAndCheckForUpdates());
+    }
+  }
+
+  void _syncAppearance() {
+    final appearance = _settingsController.appearance;
+    if (_ready && appearance != _appearance) {
+      setState(() => _appearance = appearance);
     }
   }
 
@@ -223,12 +290,15 @@ class _AvacaAppState extends ConsumerState<_AvacaAppContent> {
     }
 
     final useCustomTheme = _customColors != null;
+    final systemReducedMotion = MediaQuery.disableAnimationsOf(context);
+    final motionEnabled = _appearance.motionEnabled && !systemReducedMotion;
 
     final lightTheme = _buildThemeData(
       mode: useCustomTheme ? AppThemeMode.custom : AppThemeMode.light,
       brightness: Brightness.light,
       oledBlack: false,
       fallbackPalette: AppPalettes.light,
+      motionEnabled: motionEnabled,
     );
 
     final darkTheme = _buildThemeData(
@@ -236,15 +306,34 @@ class _AvacaAppState extends ConsumerState<_AvacaAppContent> {
       brightness: Brightness.dark,
       oledBlack: _isPureBlack,
       fallbackPalette: AppPalettes.dark,
+      motionEnabled: motionEnabled,
     );
 
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       navigatorKey: _navigatorKey,
       locale: _locale,
-      themeMode: _themeMode,
+      themeMode: _appearance.visualTheme == AppVisualTheme.frostedGlass
+          ? ThemeMode.dark
+          : _themeMode,
       theme: lightTheme,
       darkTheme: darkTheme,
+      themeAnimationStyle: motionEnabled
+          ? const AnimationStyle(
+              duration: AppMotion.themeDuration,
+              curve: Curves.easeOutCubic,
+            )
+          : AnimationStyle.noAnimation,
+      builder: (context, child) {
+        final viewport = MediaQuery.of(context);
+        return AppMotion(
+          systemReduced: systemReducedMotion,
+          child: MediaQuery(
+            data: viewport.copyWith(disableAnimations: !motionEnabled),
+            child: child!,
+          ),
+        );
+      },
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       navigatorObservers: [_keyboardObserver],
@@ -252,68 +341,30 @@ class _AvacaAppState extends ConsumerState<_AvacaAppContent> {
     );
   }
 
-  ThemeMode _themeModeFromString(String modeString) {
-    return switch (modeString) {
-      'light' => ThemeMode.light,
-      'dark' => ThemeMode.dark,
-      'custom' => ThemeMode.dark,
-      _ => ThemeMode.system,
-    };
-  }
-
-  Locale? _localeFromString(String localeString) {
-    return switch (localeString) {
-      'zh_TW' => const Locale('zh', 'TW'),
-      'zh_CN' => const Locale('zh', 'CN'),
-      'ja_JP' => const Locale('ja', 'JP'),
-      'en' => const Locale('en'),
-      _ => null,
-    };
-  }
-
   ThemeData _buildThemeData({
     required AppThemeMode mode,
     required Brightness brightness,
     required bool oledBlack,
     required AppPalette fallbackPalette,
+    required bool motionEnabled,
   }) {
-    return AppTheme.fromOptions(
+    final colors = _customColors;
+    final theme = AppTheme.fromOptions(
       options: AppThemeOptions(
         mode: mode,
         oledBlack: oledBlack,
-        customPalette: _buildCustomPalette(
-          customColors: _customColors,
-          fallback: fallbackPalette,
-          brightness: brightness,
-        ),
+        customPalette: colors == null
+            ? null
+            : AppPalettes.custom(colors, base: fallbackPalette),
       ),
       systemBrightness: brightness,
+      visualTheme: _appearance.visualTheme,
     );
-  }
-
-  AppPalette? _buildCustomPalette({
-    required Map<String, Color>? customColors,
-    required AppPalette fallback,
-    required Brightness brightness,
-  }) {
-    if (customColors == null) {
-      return null;
-    }
-
-    return AppPalette(
-      brightness: brightness,
-      surface: customColors['surface'] ?? fallback.surface,
-      surfaceContainer:
-          customColors['surfaceContainer'] ?? fallback.surfaceContainer,
-      onSurface: customColors['onSurface'] ?? fallback.onSurface,
-      onSurfaceVariant:
-          customColors['onSurfaceVariant'] ?? fallback.onSurfaceVariant,
-      primary: customColors['primary'] ?? fallback.primary,
-      onPrimary: customColors['onPrimary'] ?? fallback.onPrimary,
-      outline: customColors['outline'] ?? fallback.outline,
-      snackbarBackground:
-          customColors['snackbarBackground'] ?? fallback.snackbarBackground,
-    );
+    return motionEnabled
+        ? theme
+        : theme.copyWith(
+            pageTransitionsTheme: AppMotion.instantPageTransitions,
+          );
   }
 
   Route<void> _onGenerateRoute(RouteSettings settings) {
@@ -327,6 +378,14 @@ class _AvacaAppState extends ConsumerState<_AvacaAppContent> {
       return _page(AddView(db: widget.db));
     }
 
+    if (name == '/fc2-lookup') {
+      return _page(Fc2LookupView(db: widget.db));
+    }
+
+    if (name == '/unidentified-works') {
+      return _page(UnidentifiedWorksView(db: widget.db));
+    }
+
     if (name == '/settings') {
       return _page(
         SettingsView(
@@ -334,6 +393,7 @@ class _AvacaAppState extends ConsumerState<_AvacaAppContent> {
           scrapeJobCoordinator: _scrapeJobCoordinator,
           transferController: _dataTransferController,
           softwareUpdateController: _softwareUpdateController,
+          settingsController: _settingsController,
           onThemeChanged: (mode, pureBlack, custom) {
             setState(() {
               _themeMode = mode;
@@ -438,6 +498,13 @@ class _AvacaAppState extends ConsumerState<_AvacaAppContent> {
 
   @override
   void dispose() {
+    if (_websiteSessions.handler == _showWebsiteVerification) {
+      _websiteSessions.handler = null;
+    }
+    unawaited(
+      _verificationEnvironment?.then((environment) => environment.dispose()),
+    );
+    _settingsController.removeListener(_syncAppearance);
     _scrapeBackgroundController.dispose();
     super.dispose();
   }

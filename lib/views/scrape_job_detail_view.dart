@@ -4,7 +4,11 @@ import 'package:flutter/material.dart';
 
 import '../components/adaptive_page_layout.dart';
 import '../components/aligned_app_bar_back_button.dart';
+import '../components/app_glass_components.dart';
+import '../components/app_scaffold.dart';
+import '../components/app_snackbar.dart';
 import '../components/javbus_verification_dialog.dart';
+import '../core/app_motion.dart';
 import '../core/database.dart';
 import '../core/layout.dart';
 import '../l10n/app_localizations.dart';
@@ -130,6 +134,7 @@ class _ScrapeJobDetailViewState extends State<ScrapeJobDetailView> {
     if (!mounted) return Future.value(null);
     return showDialog<Map<String, String>>(
       context: context,
+      animationStyle: AppMotion.instantIfReduced(context),
       barrierDismissible: false,
       builder: (_) => JavBusVerificationDialog(challenge: challenge),
     );
@@ -137,7 +142,7 @@ class _ScrapeJobDetailViewState extends State<ScrapeJobDetailView> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return AppScaffold(
       appBar: AppBar(
         leading: const AlignedAppBarBackButton(),
         title: Text(AppLocalizations.of(context).scrapeJobDetailTitle),
@@ -177,7 +182,7 @@ class _ScrapeJobDetailViewState extends State<ScrapeJobDetailView> {
     return ListView(
       padding: EdgeInsets.only(bottom: tokens.sectionGap * 2),
       children: [
-        Card(
+        AppCard(
           margin: EdgeInsets.zero,
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -333,7 +338,8 @@ class _ScrapeJobDetailViewState extends State<ScrapeJobDetailView> {
               itemCount: filteredItems.length,
               itemBuilder: (context, index) =>
                   _itemTile(context, filteredItems[index]),
-              separatorBuilder: (_, _) => const Divider(height: 1),
+              separatorBuilder: (_, _) =>
+                  const SizedBox(height: AppLayoutTokens.settingsOptionGap),
             ),
           ),
         ),
@@ -342,17 +348,23 @@ class _ScrapeJobDetailViewState extends State<ScrapeJobDetailView> {
   }
 
   Widget _buildActions(BuildContext context, ScrapeJob job) {
+    final retiredSource = ScrapeSourceSettings.decode(
+      job.sourceSettingsSnapshot,
+    ).onlyRetiredWorksSource;
     final canPause =
         job.state == ScrapeJobState.running ||
         job.state == ScrapeJobState.queued;
     final canResume =
-        job.state == ScrapeJobState.paused ||
-        job.state == ScrapeJobState.waitingForVerification;
+        !retiredSource &&
+        (job.state == ScrapeJobState.paused ||
+            job.state == ScrapeJobState.waitingForVerification);
     final canCancel = job.isActive;
     final canRetry =
-        job.state == ScrapeJobState.failed ||
-        job.state == ScrapeJobState.partial;
+        !retiredSource &&
+        (job.state == ScrapeJobState.failed ||
+            job.state == ScrapeJobState.partial);
     final canRecheck =
+        !retiredSource &&
         !job.isActive &&
         _detail.items.any((item) => item.state == ScrapeJobItemState.review) &&
         WorkScrapeOptions.decode(
@@ -362,6 +374,8 @@ class _ScrapeJobDetailViewState extends State<ScrapeJobDetailView> {
       spacing: 8,
       runSpacing: 8,
       children: [
+        if (retiredSource && job.state != ScrapeJobState.succeeded)
+          Text(AppLocalizations.of(context).catalogRetiredSourceJob),
         if (canPause)
           OutlinedButton.icon(
             onPressed: _actionBusy
@@ -393,7 +407,13 @@ class _ScrapeJobDetailViewState extends State<ScrapeJobDetailView> {
                 : () =>
                       _runAction(() => widget.coordinator.retryFailed(job.id)),
             icon: const Icon(Icons.replay),
-            label: Text(AppLocalizations.of(context).scrapeJobRetryFailed),
+            label: Text(
+              ScrapeSourceSettings.decode(
+                    job.sourceSettingsSnapshot,
+                  ).confirmedPerformers.isEmpty
+                  ? AppLocalizations.of(context).scrapeJobRetryFailed
+                  : AppLocalizations.of(context).catalogRetrySources,
+            ),
           ),
         if (canRecheck)
           OutlinedButton.icon(
@@ -453,6 +473,11 @@ class _ScrapeJobDetailViewState extends State<ScrapeJobDetailView> {
       ScrapeSourceId.javbus => l10n.scrapeSourceJavBus,
       ScrapeSourceId.avbase => l10n.scrapeSourceAvBase,
       ScrapeSourceId.avwiki => l10n.scrapeSourceAvWiki,
+      ScrapeSourceId.fc2db ||
+      ScrapeSourceId.fc2cmadb ||
+      ScrapeSourceId.perverzija ||
+      ScrapeSourceId.adultEmbed ||
+      ScrapeSourceId.stashdb => progress.source.catalogLabel!,
     };
     final pages = progress.totalKnown
         ? '${progress.current}/${progress.total}'
@@ -465,18 +490,19 @@ class _ScrapeJobDetailViewState extends State<ScrapeJobDetailView> {
     setState(() => _actionBusy = true);
     try {
       await action();
-    } on Object catch (error) {
+    } on Object {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(error.toString())));
+      AppSnackBar.showError(
+        context,
+        AppLocalizations.of(context).scrapeJobActionFailed,
+      );
     } finally {
       if (mounted) setState(() => _actionBusy = false);
     }
   }
 
   Widget _buildSection(BuildContext context, String title, Widget child) {
-    return Card(
+    return AppCard(
       margin: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.all(16),

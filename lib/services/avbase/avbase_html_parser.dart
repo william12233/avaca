@@ -6,6 +6,7 @@ import '../../models/work.dart';
 import '../../models/scrape_source_settings.dart';
 import '../scrape/scrape_models.dart';
 import '../scrape/provenance_semantics.dart';
+import '../scrape/work_duration.dart';
 import 'avbase_models.dart';
 
 final class AvBaseHtmlParser {
@@ -77,9 +78,11 @@ final class AvBaseHtmlParser {
     final strippedTitle = _stripCode(title, rawCode);
     final performers = _performers(document, pageUri);
     final releaseDate = _normalizeDate(_field(fields, const ['発売日', '発売日']));
-    final durationMinutes = _digitsAsInt(
-      _field(fields, const ['収録分数', '収録時間']),
-    );
+    final durationMinutes =
+        parseWorkDurationMinutes(
+          _field(fields, const ['収録分数', '収録時間', '再生時間']),
+        ) ??
+        structuredWorkDurationMinutes(document);
     final studio = _field(fields, const ['メーカー', '製作メーカー']);
     final publisher = _field(fields, const ['レーベル', '発売元']);
     final series = _field(fields, const ['シリーズ']);
@@ -714,8 +717,6 @@ final class AvBaseHtmlParser {
     }
     return null;
   }
-
-  int? _digitsAsInt(String? value) => int.tryParse(_digits(value) ?? '');
 
   String? _digits(String? value) {
     return RegExp(r'\d+').firstMatch(value ?? '')?.group(0);

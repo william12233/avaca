@@ -4,6 +4,10 @@ import 'package:flutter/material.dart';
 
 import '../components/adaptive_page_layout.dart';
 import '../components/aligned_app_bar_back_button.dart';
+import '../components/app_glass_components.dart';
+import '../components/app_scaffold.dart';
+import '../components/app_snackbar.dart';
+import '../core/app_motion.dart';
 import '../core/database.dart';
 import '../core/layout.dart';
 import '../l10n/app_localizations.dart';
@@ -84,7 +88,7 @@ class _ScrapeJobsViewState extends State<ScrapeJobsView> {
       onPopInvokedWithResult: (didPop, result) {
         if (!didPop && selecting && !_deleting) _clearSelection();
       },
-      child: Scaffold(
+      child: AppScaffold(
         appBar: AppBar(
           leading: AlignedAppBarBackButton(
             enabled: !_deleting,
@@ -144,13 +148,14 @@ class _ScrapeJobsViewState extends State<ScrapeJobsView> {
     return ListView.separated(
       padding: EdgeInsets.only(bottom: tokens.sectionGap * 2),
       itemCount: _jobs.length,
-      separatorBuilder: (_, _) => SizedBox(height: tokens.sectionGap),
+      separatorBuilder: (_, _) =>
+          const SizedBox(height: AppLayoutTokens.settingsOptionGap),
       itemBuilder: (context, index) {
         final job = _jobs[index];
         final l10n = AppLocalizations.of(context);
         final selected = _selectedJobIds.contains(job.id);
         final colorScheme = Theme.of(context).colorScheme;
-        return Card(
+        return AppCard(
           margin: EdgeInsets.zero,
           clipBehavior: Clip.antiAlias,
           shape: RoundedRectangleBorder(
@@ -233,20 +238,19 @@ class _ScrapeJobsViewState extends State<ScrapeJobsView> {
         .where((job) => _selectedJobIds.contains(job.id))
         .toList(growable: false);
     if (selectedJobs.any((job) => job.isActive)) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(AppLocalizations.of(context).scrapeJobsDeleteActive),
-          ),
-        );
+      AppSnackBar.showError(
+        context,
+        AppLocalizations.of(context).scrapeJobsDeleteActive,
+      );
       return;
     }
 
     final l10n = AppLocalizations.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
+      animationStyle: AppMotion.instantIfReduced(context),
+      builder: (dialogContext) => appAlertDialog(
+        dialogContext,
         title: Text(l10n.scrapeJobsDeleteTitle),
         content: Text(l10n.scrapeJobsDeleteMessage(selectedIds.length)),
         actions: [
@@ -273,19 +277,14 @@ class _ScrapeJobsViewState extends State<ScrapeJobsView> {
         _selectedJobIds.clear();
         _deleting = false;
       });
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(content: Text(l10n.scrapeJobsDeleted(selectedIds.length))),
-        );
-    } on Object catch (error) {
+      AppSnackBar.showSuccess(
+        context,
+        l10n.scrapeJobsDeleted(selectedIds.length),
+      );
+    } on Object {
       if (!mounted) return;
       setState(() => _deleting = false);
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(content: Text('${l10n.scrapeJobsDeleteFailed}: $error')),
-        );
+      AppSnackBar.showError(context, l10n.scrapeJobsDeleteFailed);
     }
   }
 

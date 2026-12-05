@@ -29,6 +29,8 @@ class AppGridGeometry {
 /// Semantic layout values shared by the primary views.
 @immutable
 class AppLayoutTokens {
+  static const double settingsOptionGap = 8;
+
   const AppLayoutTokens({
     required this.layoutClass,
     required this.pagePadding,
@@ -63,6 +65,7 @@ class AppLayoutTokens {
   final double sectionGap;
   final double gridGap;
   final EdgeInsets gridPadding;
+
   /// Radius of the outer card/panel. Framed children should match this value.
   ///
   /// Keep the responsive values documented in `docs/ui-guidelines.md`.

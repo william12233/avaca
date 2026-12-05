@@ -15,6 +15,14 @@ class ScrapeSourceRegistry {
     ScrapeSourceId.avwiki,
   ];
 
+  static const List<ScrapeSourceId> connectionSources = [
+    ...aggregatePriority,
+    ScrapeSourceId.fc2db,
+    ScrapeSourceId.fc2cmadb,
+    ScrapeSourceId.perverzija,
+    ScrapeSourceId.adultEmbed,
+  ];
+
   /// Sources that can answer one work code and expose category evidence.
   ///
   /// Keep this ordered so automatic evidence lookups are deterministic. The
@@ -30,11 +38,12 @@ class ScrapeSourceRegistry {
   ) {
     final resolved = <ScrapeSourceId>[];
     for (final source in selected) {
-      if (worksSources.contains(source) && !resolved.contains(source)) {
+      if ((worksSources.contains(source) || source.usesConfirmedPerformer) &&
+          !resolved.contains(source)) {
         resolved.add(source);
       }
     }
-    return resolved.isEmpty
+    return resolved.isEmpty && !selected.contains(ScrapeSourceId.stashdb)
         ? const [ScrapeSourceId.javbus]
         : List.unmodifiable(resolved);
   }

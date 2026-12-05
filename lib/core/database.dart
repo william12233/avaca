@@ -6,6 +6,8 @@ import 'dart:math';
 import 'package:path/path.dart' as path;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import '../models/catalog_identity.dart';
+import '../models/scrape_source_settings.dart';
 import '../models/scraped_actress_details.dart';
 import '../models/scrape_job.dart';
 import '../models/work.dart';
@@ -113,6 +115,10 @@ class ManagedFileCleanupRecord {
     'exists_after': existsAfter,
     'bytes_before': bytesBefore,
   };
+}
+
+class DuplicateActressNameException implements Exception {
+  const DuplicateActressNameException();
 }
 
 class ActressDeletionSnapshotWork {
@@ -337,6 +343,8 @@ class AppDatabase {
   final ManagedImageCanonicalPathResolver? _managedImageCanonicalPathResolver;
   Database? _database;
   bool _initialized = false;
+  bool _pathsInitialized = false;
+  Future<void>? _initializing;
   Future<void> _managedImageLifecycleTail = Future.value();
   static final Object _managedImageLifecycleZoneKey = Object();
 
@@ -365,21 +373,28 @@ class AppDatabase {
   }
 
   // 初始化資料庫路徑、圖片資料夾與 SQLite 連線。
-  Future<void> init() async {
+  Future<void> init() {
     if (_initialized) {
-      return;
+      return Future<void>.value();
     }
+    return _initializing ??= _open().whenComplete(() {
+      _initializing = null;
+    });
+  }
 
+  Future<void> _open() async {
     if (_databaseFactoryOverride == null) {
       PlatformAdapter.configureSqliteFactory();
     }
 
-    baseDir =
-        _baseDirOverride ??
-        await PlatformAdapter.resolveAppBaseDir(appName: appName);
-
-    imgDir = path.join(baseDir, 'images');
-    dbPath = path.join(baseDir, databaseFileName);
+    if (!_pathsInitialized) {
+      baseDir =
+          _baseDirOverride ??
+          await PlatformAdapter.resolveAppBaseDir(appName: appName);
+      imgDir = path.join(baseDir, 'images');
+      dbPath = path.join(baseDir, databaseFileName);
+      _pathsInitialized = true;
+    }
 
     await Directory(imgDir).create(recursive: true);
 
@@ -397,6 +412,7 @@ class AppDatabase {
       onOpen: (db) async {
         await _migrateActressesTable(db);
         await _createSettingsTable(db);
+        await _retireStashDbSettings(db);
         await _createWorksTables(db);
         await _createOperationalTables(db);
       },
@@ -459,6 +475,7 @@ class AppDatabase {
 
   // 關閉資料庫連線並重置初始化狀態。
   Future<void> close() async {
+    await _initializing;
     final db = _database;
 
     if (db != null) {
@@ -655,6 +672,21 @@ class AppDatabase {
         FOREIGN KEY (actress_id) REFERENCES actresses(id) ON DELETE CASCADE
       )
     ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS actress_catalog_profiles (
+        source TEXT NOT NULL,
+        external_id TEXT NOT NULL,
+        actress_id INTEGER NOT NULL REFERENCES actresses(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        PRIMARY KEY (source, external_id),
+        UNIQUE (actress_id, source)
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS unidentified_works (
+        work_id INTEGER PRIMARY KEY REFERENCES works(id) ON DELETE CASCADE
+      )
+    ''');
     await db.execute(
       'CREATE INDEX IF NOT EXISTS idx_actress_aliases_actress '
       'ON actress_aliases(actress_id, alias COLLATE NOCASE)',
@@ -698,6 +730,7 @@ class AppDatabase {
         phase TEXT NOT NULL,
         options_snapshot TEXT NOT NULL,
         source_settings_snapshot TEXT NOT NULL,
+        catalog_scope TEXT NOT NULL DEFAULT '',
         rules_version_snapshot TEXT NOT NULL,
         rules_snapshot TEXT NOT NULL,
         retry_target_codes TEXT NOT NULL DEFAULT '[]',
@@ -734,6 +767,7 @@ class AppDatabase {
       'detail_completed_count': 'INTEGER NOT NULL DEFAULT 0',
       'detail_total_count': 'INTEGER NOT NULL DEFAULT 0',
       'review_count': 'INTEGER NOT NULL DEFAULT 0',
+      'catalog_scope': "TEXT NOT NULL DEFAULT ''",
       'supplemental_evidence_completed_count': 'INTEGER NOT NULL DEFAULT 0',
       'supplemental_evidence_total_count': 'INTEGER NOT NULL DEFAULT 0',
     }.entries) {
@@ -748,10 +782,13 @@ class AppDatabase {
       'ON scrape_jobs(state, updated_at DESC)',
     );
     await db.execute('''
-      CREATE UNIQUE INDEX IF NOT EXISTS idx_scrape_jobs_one_active_per_actress
-      ON scrape_jobs(actress_id)
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_scrape_jobs_active_scope
+      ON scrape_jobs(actress_id, catalog_scope)
       WHERE state IN ('queued', 'running', 'paused', 'waiting_for_verification')
     ''');
+    await db.execute(
+      'DROP INDEX IF EXISTS idx_scrape_jobs_one_active_per_actress',
+    );
     await db.execute('''
       CREATE TABLE IF NOT EXISTS scrape_job_items (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1063,6 +1100,17 @@ class AppDatabase {
     'storage_frame_rate',
   ];
 
+  Future<Map<String, Object?>?> getRandomWork() async {
+    final db = await database;
+    final rows = await db.query(
+      'works',
+      columns: const ['code', 'title', 'card_image_path'],
+      orderBy: 'RANDOM()',
+      limit: 1,
+    );
+    return rows.isEmpty ? null : rows.single;
+  }
+
   // 取得指定女優的本機作品，最新發行日期優先。
   Future<List<Map<String, Object?>>> getWorksForActress(int actressId) async {
     final db = await database;
@@ -1076,6 +1124,189 @@ class AppDatabase {
       ''',
       [actressId],
     );
+  }
+
+  Future<List<Map<String, Object?>>> getUnidentifiedWorks() async {
+    final db = await database;
+    return db.rawQuery('''
+      SELECT ${_workColumns.map((column) => 'w.$column').join(', ')}
+      FROM works w JOIN unidentified_works u ON u.work_id = w.id
+      ORDER BY w.release_date IS NULL, w.release_date DESC, w.id DESC
+      ''');
+  }
+
+  Future<void> assignUnidentifiedWork(int workId, int actressId) async {
+    final db = await database;
+    await db.transaction((transaction) async {
+      final removed = await transaction.delete(
+        'unidentified_works',
+        where: 'work_id = ?',
+        whereArgs: [workId],
+      );
+      if (removed == 0) return;
+      await transaction.insert('actress_works', {
+        'actress_id': actressId,
+        'work_id': workId,
+      }, conflictAlgorithm: ConflictAlgorithm.ignore);
+    });
+  }
+
+  Future<List<CatalogPerformer>> getCatalogPerformers(int actressId) async {
+    final db = await database;
+    final rows = await db.query(
+      'actress_catalog_profiles',
+      where: 'actress_id = ?',
+      whereArgs: [actressId],
+    );
+    return [
+      for (final row in rows)
+        if (ScrapeSourceId.fromStorage(row['source'] as String)
+            case final ScrapeSourceId source)
+          CatalogPerformer(
+            source: source,
+            id: row['external_id'] as String,
+            name: row['name'] as String,
+          ),
+    ];
+  }
+
+  Future<List<String>> recentCatalogPerformerIds(
+    ScrapeSourceId source, {
+    required int limit,
+  }) async {
+    final db = await database;
+    final rows = await db.query(
+      'actress_catalog_profiles',
+      columns: ['external_id'],
+      where: 'source = ?',
+      whereArgs: [source.storageValue],
+      orderBy: 'rowid DESC',
+      limit: limit,
+    );
+    return [for (final row in rows) row['external_id'] as String];
+  }
+
+  Future<int?> getCatalogPerformerOwner(CatalogPerformer person) async {
+    final db = await database;
+    final rows = await db.query(
+      'actress_catalog_profiles',
+      columns: ['actress_id'],
+      where: 'source = ? AND external_id = ?',
+      whereArgs: [person.source.storageValue, person.id],
+      limit: 1,
+    );
+    return rows.firstOrNull?['actress_id'] as int?;
+  }
+
+  Future<Set<int>> findCatalogCardCandidates(Iterable<String> names) async {
+    final keys = names
+        .map((name) => name.trim().toLowerCase())
+        .where((name) => name.isNotEmpty)
+        .toSet();
+    if (keys.isEmpty) return {};
+    final db = await database;
+    final result = <int>{};
+    final distinct = keys.toList(growable: false);
+    const batchSize = _sqliteBindBatchSize ~/ 2;
+    for (var start = 0; start < distinct.length; start += batchSize) {
+      final batch = distinct.sublist(
+        start,
+        min(start + batchSize, distinct.length),
+      );
+      final placeholders = List.filled(batch.length, '?').join(', ');
+      final rows = await db.rawQuery(
+        '''
+        SELECT id FROM actresses WHERE LOWER(TRIM(name)) IN ($placeholders)
+        UNION
+        SELECT actress_id AS id FROM actress_aliases
+        WHERE LOWER(TRIM(alias)) IN ($placeholders)
+        ''',
+        [...batch, ...batch],
+      );
+      result.addAll(rows.map((row) => row['id'] as int));
+    }
+    return result;
+  }
+
+  Future<int> confirmCatalogPerformers({
+    int? actressId,
+    required String actressName,
+    required List<CatalogPerformer> performers,
+  }) async {
+    final name = actressName.trim();
+    if (name.isEmpty ||
+        performers.isEmpty ||
+        performers.map((person) => person.source).toSet().length !=
+            performers.length ||
+        performers.any(
+          (person) =>
+              !CatalogPerformer.validId(person.source, person.id) ||
+              person.name.trim().isEmpty,
+        )) {
+      throw ArgumentError('Invalid catalog performer selection.');
+    }
+    final db = await database;
+    return db.transaction((transaction) async {
+      final id =
+          actressId ?? await transaction.insert('actresses', {'name': name});
+      final existing = await transaction.query(
+        'actresses',
+        columns: ['name', 'main_type'],
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+      final canonicalName = existing.single['name'] as String;
+      final types = (existing.single['main_type']?.toString() ?? '')
+          .split(',')
+          .map((type) => type.trim())
+          .where((type) => type.isNotEmpty)
+          .toSet();
+      for (final person in performers) {
+        final source = person.source.storageValue;
+        final conflicts = await transaction.query(
+          'actress_catalog_profiles',
+          columns: ['external_id', 'actress_id'],
+          where: 'source = ? AND (external_id = ? OR actress_id = ?)',
+          whereArgs: [source, person.id, id],
+        );
+        if (conflicts.any(
+          (row) => row['actress_id'] != id || row['external_id'] != person.id,
+        )) {
+          throw StateError(
+            'This source profile already has a different card or profile.',
+          );
+        }
+        await transaction.insert('actress_catalog_profiles', {
+          'source': source,
+          'external_id': person.id,
+          'actress_id': id,
+          'name': person.name.trim(),
+        }, conflictAlgorithm: ConflictAlgorithm.ignore);
+        if (person.name.trim().toLowerCase() !=
+            canonicalName.trim().toLowerCase()) {
+          await transaction.insert('actress_aliases', {
+            'actress_id': id,
+            'alias': person.name.trim(),
+          }, conflictAlgorithm: ConflictAlgorithm.ignore);
+        }
+        final group = person.source.isFc2
+            ? ScrapeWorksGroup.fc2
+            : ScrapeWorksGroup.western;
+        if (!ScrapeWorksGroup.forLabels(types.join(',')).contains(group)) {
+          types.add(person.source.isFc2 ? 'FC2' : '歐美');
+        }
+      }
+      await transaction.update(
+        'actresses',
+        {
+          'main_type': types.join(','),
+          'modified_at': DateTime.now().toUtc().toIso8601String(),
+        },
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+      return id;
+    });
   }
 
   // 依作品 id 取得詳細資料。
@@ -1095,11 +1326,13 @@ class AppDatabase {
       return null;
     }
     final work = Map<String, Object?>.from(rows.first);
-    work['related_performers'] = await _getRelatedPerformers(
+    final (performers, related) = await _getWorkPerformers(
       db,
       workId,
       currentActressId: currentActressId,
     );
+    work['performers'] = performers;
+    work['related_performers'] = related;
     final provenanceRows = await db.query(
       'work_field_provenance',
       columns: const [
@@ -1152,7 +1385,8 @@ class AppDatabase {
     }
   }
 
-  Future<List<Map<String, Object?>>> _getRelatedPerformers(
+  Future<(List<Map<String, Object?>>, List<Map<String, Object?>>)>
+  _getWorkPerformers(
     DatabaseExecutor executor,
     int workId, {
     int? currentActressId,
@@ -1194,7 +1428,6 @@ class AppDatabase {
         .map((row) => row['name']?.toString().trim() ?? '')
         .where((name) => name.isNotEmpty)
         .map((name) => name.toLowerCase())
-        .where((name) => !currentActressNames.contains(name))
         .toSet();
     final canonicalIds = <String, Set<int>>{};
     final aliasIds = <String, Set<int>>{};
@@ -1222,23 +1455,64 @@ class AppDatabase {
       }
     }
 
-    final result = <Map<String, Object?>>[];
+    final creditsByName = <String, List<Map<String, Object?>>>{};
     for (final row in rows) {
       final name = row['name']?.toString().trim() ?? '';
-      final key = name.toLowerCase();
-      if (name.isEmpty || currentActressNames.contains(key)) continue;
+      if (name.isEmpty) continue;
+      creditsByName.putIfAbsent(name.toLowerCase(), () => []).add(row);
+    }
+
+    final result = <Map<String, Object?>>[];
+    for (final entry in creditsByName.entries) {
+      final key = entry.key;
+      var credit = entry.value.first;
+      final confirmedIds = <int>{};
+      for (final row in entry.value) {
+        final profile = readFc2PerformerProfileUrl(
+          row['source_uri']?.toString() ?? '',
+        );
+        if (profile == null) continue;
+        // Older merged FC2 credits may carry the other site's source label.
+        final (source, id) = profile;
+        final owners = await executor.query(
+          'actress_catalog_profiles',
+          columns: ['actress_id'],
+          where: 'source = ? AND external_id = ?',
+          whereArgs: [source.storageValue, id],
+        );
+        if (owners.firstOrNull?['actress_id'] case final int owner) {
+          confirmedIds.add(owner);
+          credit = row;
+        }
+      }
       final canonical = canonicalIds[key] ?? const <int>{};
       final aliases = aliasIds[key] ?? const <int>{};
-      final matches = canonical.isNotEmpty ? canonical : aliases;
+      final matches = confirmedIds.isNotEmpty
+          ? confirmedIds
+          : canonical.isNotEmpty
+          ? canonical
+          : aliases;
       final actressId = matches.length == 1 ? matches.single : null;
       result.add({
-        'name': name,
-        'source': row['source'],
-        'source_uri': row['source_uri'],
+        'name': credit['name']?.toString().trim(),
+        'source': credit['source'],
+        'source_uri': credit['source_uri'],
         'actress_id': actressId,
       });
     }
-    return List.unmodifiable(result);
+    final performers = List<Map<String, Object?>>.unmodifiable(result);
+    final related = currentActressId == null
+        ? performers
+        : List<Map<String, Object?>>.unmodifiable(
+            performers.where(
+              (item) =>
+                  item['actress_id'] != currentActressId &&
+                  !currentActressNames.contains(
+                    item['name']?.toString().toLowerCase(),
+                  ),
+            ),
+          );
+    return (performers, related);
   }
 
   // 計算指定女優目前在本機建立關聯的作品數。
@@ -1270,21 +1544,130 @@ class AppDatabase {
     String? performerSource,
     Iterable<WorkPerformer>? performers,
     Iterable<WorkFieldProvenance>? provenance,
+  }) async => (await _upsertCollectedWork(
+    actressId: actressId,
+    work: work,
+    missingOnly: missingOnly,
+    performerSource: performerSource,
+    performers: performers,
+    provenance: provenance,
+  )).workId;
+
+  Future<int> upsertUnidentifiedFc2Work({
+    required Work work,
+    String? performerSource,
+    Iterable<WorkPerformer>? performers,
+    Iterable<WorkFieldProvenance>? provenance,
+  }) async {
+    if (fc2ProductId(work.code) == null) {
+      throw ArgumentError('An FC2 product number is required.');
+    }
+    return (await _upsertCollectedWork(
+      work: work,
+      missingOnly: true,
+      performerSource: performerSource,
+      performers: performers,
+      provenance: provenance,
+    )).workId;
+  }
+
+  Future<({int actressId, int workId})> createFc2CardWithWork({
+    required String name,
+    required Work work,
+    String? alias,
+    String? performerSource,
+    Iterable<WorkPerformer>? performers,
+    Iterable<WorkFieldProvenance>? provenance,
+  }) async {
+    final cleanName = name.trim();
+    if (cleanName.isEmpty || fc2ProductId(work.code) == null) {
+      throw ArgumentError(
+        'A card name and an FC2 product number are required.',
+      );
+    }
+    final result = await _upsertCollectedWork(
+      newFc2Card: (name: cleanName, alias: alias?.trim()),
+      work: work,
+      missingOnly: true,
+      performerSource: performerSource,
+      performers: performers,
+      provenance: provenance,
+    );
+    return (actressId: result.actressId!, workId: result.workId);
+  }
+
+  Future<({int? actressId, int workId})> _upsertCollectedWork({
+    ({String name, String? alias})? newFc2Card,
+    int? actressId,
+    required Work work,
+    required bool missingOnly,
+    String? performerSource,
+    Iterable<WorkPerformer>? performers,
+    Iterable<WorkFieldProvenance>? provenance,
   }) async {
     return runManagedImageLifecycle(() async {
       final db = await database;
       return db.transaction((transaction) async {
+        var targetActressId = actressId;
+        if (newFc2Card != null) {
+          final duplicate = await transaction.query(
+            'actresses',
+            columns: ['id'],
+            where: 'name = ? COLLATE NOCASE',
+            whereArgs: [newFc2Card.name],
+            limit: 1,
+          );
+          if (duplicate.isNotEmpty) throw const DuplicateActressNameException();
+          targetActressId = await transaction.insert('actresses', {
+            'name': newFc2Card.name,
+            'main_type': 'FC2',
+            'modified_at': DateTime.now().toUtc().toIso8601String(),
+          });
+          final alias = newFc2Card.alias;
+          if (alias != null &&
+              alias.isNotEmpty &&
+              alias.toLowerCase() != newFc2Card.name.toLowerCase()) {
+            await transaction.insert('actress_aliases', {
+              'actress_id': targetActressId,
+              'alias': alias,
+            });
+          }
+        }
+        final requestedCode = work.code.trim().toUpperCase();
         final existingRows = await transaction.query(
           'works',
           columns: _workColumns,
           where: 'code = ? COLLATE NOCASE',
-          whereArgs: [work.code.trim().toUpperCase()],
+          whereArgs: [requestedCode],
           limit: 1,
         );
+        var existing = existingRows.firstOrNull;
+        final productId = fc2ProductId(requestedCode);
+        if (existing == null && productId != null) {
+          final candidates = await transaction.rawQuery(
+            '''
+            WITH fc2 AS (
+              SELECT ${_workColumns.join(', ')},
+                REPLACE(REPLACE(REPLACE(UPPER(code), '-', ''), '_', ''), ' ', '')
+                AS compact_code
+              FROM works WHERE code LIKE 'FC2%'
+            )
+            SELECT ${_workColumns.join(', ')} FROM fc2
+            WHERE LTRIM(SUBSTR(compact_code, 4), '0') = ?
+              OR (compact_code LIKE 'FC2PPV%' AND LTRIM(SUBSTR(compact_code, 7), '0') = ?)
+            ORDER BY id
+            ''',
+            [productId, productId],
+          );
+          existing = candidates
+              .where((row) => fc2ProductId(row['code'] as String) == productId)
+              .firstOrNull;
+        }
         final workId = await _upsertWork(
           transaction,
           work,
           missingOnly: missingOnly,
+          existingId: existing?['id'] as int?,
         );
         if (provenance != null) {
           await _upsertWorkProvenance(
@@ -1293,22 +1676,47 @@ class AppDatabase {
             work: work,
             missingOnly: missingOnly,
             provenance: provenance,
-            existing: existingRows.firstOrNull,
+            existing: existing,
           );
         }
-        await transaction.insert('actress_works', {
-          'actress_id': actressId,
-          'work_id': workId,
-        }, conflictAlgorithm: ConflictAlgorithm.ignore);
+        if (targetActressId == null) {
+          await transaction.rawInsert(
+            '''
+            INSERT OR IGNORE INTO unidentified_works (work_id)
+            SELECT ? WHERE NOT EXISTS (
+              SELECT 1 FROM actress_works WHERE work_id = ?
+            )
+            ''',
+            [workId, workId],
+          );
+        } else {
+          await transaction.insert('actress_works', {
+            'actress_id': targetActressId,
+            'work_id': workId,
+          }, conflictAlgorithm: ConflictAlgorithm.ignore);
+          await transaction.delete(
+            'unidentified_works',
+            where: 'work_id = ?',
+            whereArgs: [workId],
+          );
+        }
         if (performerSource != null && performers != null) {
-          await _replaceWorkPerformers(
-            transaction,
-            workId: workId,
-            source: performerSource,
-            performers: performers,
-          );
+          final bySource = <String, List<WorkPerformer>>{};
+          for (final performer in performers) {
+            final source = performer.source?.storageValue ?? performerSource;
+            bySource.putIfAbsent(source, () => []).add(performer);
+          }
+          if (bySource.isEmpty) bySource[performerSource] = [];
+          for (final entry in bySource.entries) {
+            await _replaceWorkPerformers(
+              transaction,
+              workId: workId,
+              source: entry.key,
+              performers: entry.value,
+            );
+          }
         }
-        return workId;
+        return (actressId: targetActressId, workId: workId);
       });
     });
   }
@@ -1499,6 +1907,7 @@ class AppDatabase {
     DatabaseExecutor executor,
     Work work, {
     required bool missingOnly,
+    int? existingId,
   }) async {
     final values = work.toDatabaseMap();
     final code = values['code'] as String;
@@ -1507,18 +1916,19 @@ class AppDatabase {
       throw ArgumentError('Work code and title must not be empty.');
     }
 
-    final existing = await executor.query(
-      'works',
-      columns: ['id'],
-      where: 'code = ? COLLATE NOCASE',
-      whereArgs: [code],
-      limit: 1,
-    );
-    if (existing.isEmpty) {
+    final workId =
+        existingId ??
+        (await executor.query(
+              'works',
+              columns: ['id'],
+              where: 'code = ? COLLATE NOCASE',
+              whereArgs: [code],
+              limit: 1,
+            )).firstOrNull?['id']
+            as int?;
+    if (workId == null) {
       return executor.insert('works', values);
     }
-
-    final workId = existing.single['id'] as int;
     const updatable = <String>[
       'title',
       'release_date',
@@ -2999,6 +3409,38 @@ class AppDatabase {
         value TEXT
       )
     ''');
+  }
+
+  Future<void> _retireStashDbSettings(Database db) async {
+    await db.transaction((transaction) async {
+      await transaction.delete(
+        'settings',
+        where: 'key IN (?, ?)',
+        whereArgs: ['stashdb_api_key', 'website_session_stashdb'],
+      );
+      final sources = await transaction.query(
+        'settings',
+        columns: ['value'],
+        where: 'key = ?',
+        whereArgs: [scrapeSourceSettingsKey],
+      );
+      final raw = sources.firstOrNull?['value'] as String?;
+      if (raw != null &&
+          ScrapeSourceSettings.decode(
+            raw,
+          ).worksSources.contains(ScrapeSourceId.stashdb)) {
+        await transaction.update(
+          'settings',
+          {
+            'value': ScrapeSourceSettings.decodePreferences(
+              raw,
+            ).encode(asPreferences: true),
+          },
+          where: 'key = ?',
+          whereArgs: [scrapeSourceSettingsKey],
+        );
+      }
+    });
   }
 
   // 寫入或覆蓋指定設定值。

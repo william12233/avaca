@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'catalog_identity.dart';
+import 'scrape_source_settings.dart';
 import 'work_storage.dart';
 
 /// The versioned, portable data contract shared by the exporter and importer.
@@ -7,8 +9,9 @@ class DataTransferLimits {
   const DataTransferLimits._();
 
   static const format = 'avaca-data';
-  static const version = 3;
-  static const supportedVersions = {1, 2, 3};
+  static const version = 4;
+  static const baseVersion = 3;
+  static const supportedVersions = {1, 2, baseVersion, version};
   static const maxArchiveBytes = 1 << 30;
   static const maxEntries = 10000;
   static const maxSingleEntryBytes = 128 << 20;
@@ -29,6 +32,8 @@ class DataTransferManifest {
     required this.works,
     required this.relations,
     required this.assets,
+    this.catalogProfiles = const [],
+    this.unidentifiedWorkIds = const [],
   });
 
   final String exportedAt;
@@ -36,15 +41,23 @@ class DataTransferManifest {
   final List<DataTransferWork> works;
   final List<DataTransferRelation> relations;
   final List<DataTransferAsset> assets;
+  final List<DataTransferCatalogProfile> catalogProfiles;
+  final List<String> unidentifiedWorkIds;
 
   Map<String, Object?> toJson() => {
     'format': DataTransferLimits.format,
-    'version': DataTransferLimits.version,
+    'version': catalogProfiles.isEmpty && unidentifiedWorkIds.isEmpty
+        ? DataTransferLimits.baseVersion
+        : DataTransferLimits.version,
     'exportedAt': exportedAt,
     'actresses': actresses.map((item) => item.toJson()).toList(),
     'works': works.map((item) => item.toJson()).toList(),
     'relations': relations.map((item) => item.toJson()).toList(),
     'assets': assets.map((item) => item.toJson()).toList(),
+    if (catalogProfiles.isNotEmpty)
+      'catalogProfiles': catalogProfiles.map((item) => item.toJson()).toList(),
+    if (unidentifiedWorkIds.isNotEmpty)
+      'unidentifiedWorkIds': unidentifiedWorkIds,
   };
 
   String encode() => jsonEncode(toJson());
@@ -65,6 +78,17 @@ class DataTransferManifest {
     final works = _list(map, 'works', DataTransferWork.fromJson);
     final relations = _list(map, 'relations', DataTransferRelation.fromJson);
     final assets = _list(map, 'assets', DataTransferAsset.fromJson);
+    final catalogProfiles = map.containsKey('catalogProfiles')
+        ? _list(map, 'catalogProfiles', DataTransferCatalogProfile.fromJson)
+        : const <DataTransferCatalogProfile>[];
+    final unidentifiedWorkIds = map.containsKey('unidentifiedWorkIds')
+        ? _list(map, 'unidentifiedWorkIds', (id) {
+            if (id is! String || id.isEmpty) {
+              throw const FormatException('Invalid unidentified work ID.');
+            }
+            return id;
+          })
+        : const <String>[];
 
     if (actresses.length > DataTransferLimits.maxActresses) {
       throw const FormatException('Too many actresses in archive.');
@@ -88,6 +112,32 @@ class DataTransferManifest {
     final actressIds = actresses.map((item) => item.id).toSet();
     final workIds = works.map((item) => item.id).toSet();
     final assetIds = assets.map((item) => item.id).toSet();
+    _ensureUnique(
+      catalogProfiles.map(
+        (item) => '${item.source.storageValue}\u0000${item.externalId}',
+      ),
+      'catalog profile',
+    );
+    _ensureUnique(
+      catalogProfiles.map(
+        (item) => '${item.actressId}\u0000${item.source.storageValue}',
+      ),
+      'catalog profile per actress',
+    );
+    if (catalogProfiles.any((item) => !actressIds.contains(item.actressId))) {
+      throw const FormatException(
+        'A catalog profile points to an unknown actress.',
+      );
+    }
+    _ensureUnique(unidentifiedWorkIds, 'unidentified work');
+    final assignedWorkIds = relations
+        .map((relation) => relation.workId)
+        .toSet();
+    if (unidentifiedWorkIds.any(
+      (id) => !workIds.contains(id) || assignedWorkIds.contains(id),
+    )) {
+      throw const FormatException('An unidentified work reference is invalid.');
+    }
     for (final relation in relations) {
       if (!actressIds.contains(relation.actressId) ||
           !workIds.contains(relation.workId)) {
@@ -121,6 +171,44 @@ class DataTransferManifest {
       works: List.unmodifiable(works),
       relations: List.unmodifiable(relations),
       assets: List.unmodifiable(assets),
+      catalogProfiles: List.unmodifiable(catalogProfiles),
+      unidentifiedWorkIds: List.unmodifiable(unidentifiedWorkIds),
+    );
+  }
+}
+
+class DataTransferCatalogProfile {
+  const DataTransferCatalogProfile({
+    required this.actressId,
+    required this.source,
+    required this.externalId,
+    required this.name,
+  });
+
+  final String actressId;
+  final ScrapeSourceId source;
+  final String externalId;
+  final String name;
+
+  Map<String, Object?> toJson() => {
+    'actressId': actressId,
+    'source': source.storageValue,
+    'externalId': externalId,
+    'name': name,
+  };
+
+  factory DataTransferCatalogProfile.fromJson(Object? value) {
+    final row = _asMap(value, 'catalog profile');
+    final source = ScrapeSourceId.fromStorage(_requiredString(row, 'source'));
+    final id = _requiredString(row, 'externalId');
+    if (source == null || !CatalogPerformer.validId(source, id)) {
+      throw const FormatException('Invalid catalog profile identity.');
+    }
+    return DataTransferCatalogProfile(
+      actressId: _requiredString(row, 'actressId'),
+      source: source,
+      externalId: id,
+      name: _requiredString(row, 'name'),
     );
   }
 }

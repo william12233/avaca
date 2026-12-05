@@ -1,5 +1,90 @@
 # Changelog
 
+## 1.7.2 - 2026-12-04
+
+- Standardized settings spacing and opened source websites and collection rules
+  in dedicated pages with collapsed Japanese, FC2, and Western sections.
+- Restored right-aligned connection results and removed manual FC2CMADB profile
+  URL entry from connection settings.
+- Added independent portrait replacement rules and compact single-row Japanese
+  category filters.
+
+## 1.7.1 - 2026-12-04
+
+- Reorganized scrape settings with common preferences at the top, work sources
+  collapsed by default, and connection diagnostics below source settings.
+- Added subtle labels for sources that can fill missing actress information or
+  supplement work classification during a scrape.
+- Collection category filters now show selection through inverted colors.
+
+## 1.7.0 - 2026-12-04
+
+- FC2 scraping now collects sellers, credited performers, and available
+  runtimes. Portrait scraping prefers FC2CMADB and falls back to FC2DB.
+- Japanese work scraping can fill missing runtimes from another enabled source
+  after verifying the work number.
+- Work details show credited performers and link to other matching local cards.
+- Avatar editing supports importing an image or previewing and cropping a
+  portrait cover or large image from a work on the current performer card.
+
+## 1.6.4 - 2026-12-02
+
+- Grouped Japanese, FC2, and Western work sources and use performer card
+  labels to select them for one background scrape.
+- Moved FC2 number lookup and unidentified works into the home Add menu.
+- Open site verification in the in-app browser and automatically reuse accepted
+  sessions.
+
+## 1.6.3 - 2026-12-02
+
+- Added FC2 product lookup and performer catalogs from FC2DB and FC2CMADB.
+- Added StashDB performer and work scraping, source connection checks, and an
+  unidentified FC2 collection with backup support.
+- Added website verification prompts and locally saved verified sessions.
+
+## 1.6.2 - 2026-11-25
+
+- Expanded Frosted Glass to cards, search fields, controls, menus, dialogs,
+  and other surfaces, with stronger blur and brighter edges.
+- Gave Frosted Glass a fixed dark appearance. The Appearance options are
+  disabled with an explanation while it is active, and the Default theme
+  restores your saved appearance settings.
+- Simplified software update dialogs. Download progress shows the percentage,
+  file sizes, and a progress bar under a single status heading.
+
+## 1.6.1 - 2026-11-25
+
+- Frosted Glass blurs content behind toolbars and settings panels while using
+  the active palette for the page background.
+- Settings → Theme & Appearance has separate expandable sections for theme
+  and appearance. Both theme previews show the same empty collection grid.
+- The Motion Effects switch plays a short transition preview when on and
+  shows before-and-after stills when off or when the system reduces motion.
+
+## 1.6.0 - 2026-11-25
+
+- Added selectable Default and Frosted Glass themes with side-by-side previews
+  in Settings → Appearance.
+- Renamed Custom Theme to Custom Palette and made both visual themes work with
+  the existing display modes and AMOLED black setting.
+- Added a Motion Effects switch and an interactive expand-and-collapse preview.
+  Interface transitions respect the system's reduced-motion setting.
+
+## 1.5.1 - 2026-11-25
+
+- Unified in-app feedback for saving, importing, deleting, and other actions
+  into compact, rounded messages at the bottom of the screen.
+- Made messages follow the selected theme and wrap on narrow screens. New
+  messages replace the current one and dismiss after three seconds.
+- Shortened result messages and localized errors for scrape-job actions.
+
+## 1.5.0 - 2026-11-22
+
+- Tap the AVACA title on the home screen to draw a random work from the entire
+  local collection and see its thumbnail, code, and title.
+- Removed the divider lines above and below the rating section in the home
+  filter and sort sheet.
+
 ## 1.4.8 - 2026-11-13
 
 - Replaced actress rating dropdowns with discrete horizontal sliders while

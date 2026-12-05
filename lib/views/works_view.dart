@@ -6,9 +6,16 @@ import 'package:flutter/material.dart';
 
 import '../components/adaptive_page_layout.dart';
 import '../components/aligned_app_bar_back_button.dart';
+import '../components/perverzija_credit.dart';
+import '../components/app_glass_components.dart';
+import '../components/app_glass_menus.dart';
+import '../components/app_scaffold.dart';
 import '../components/app_snackbar.dart';
 import '../components/javbus_verification_dialog.dart';
+import '../components/local_work_image.dart';
 import '../controllers/works_controller.dart';
+import '../core/app_appearance.dart';
+import '../core/app_motion.dart';
 import '../core/database.dart';
 import '../core/layout.dart';
 import '../core/shapes.dart';
@@ -32,7 +39,10 @@ import '../services/scrape/scrape_source.dart';
 import '../services/scrape/scrape_source_registry.dart';
 import '../services/scrape_job_coordinator.dart';
 import '../services/works_scrape_service.dart';
+import '../services/website_session_manager.dart';
+import '../services/website_verification.dart';
 import '../controllers/settings_controller.dart';
+import 'catalog_scrape_flow.dart';
 import 'work_detail_view.dart';
 
 typedef WorksScrapeExecutor =
@@ -231,10 +241,12 @@ class _WorksViewState extends State<WorksView> {
 
     final confirmed = await showDialog<bool>(
       context: context,
+      animationStyle: AppMotion.instantIfReduced(context),
 
       barrierDismissible: false,
 
-      builder: (dialogContext) => AlertDialog(
+      builder: (dialogContext) => appAlertDialog(
+        dialogContext,
         key: const Key('works-delete-confirm'),
 
         title: Text(l10n.deleteWorksTitle),
@@ -337,7 +349,7 @@ class _WorksViewState extends State<WorksView> {
             }
           },
 
-          child: Scaffold(
+          child: AppScaffold(
             appBar: AppBar(
               leading: AlignedAppBarBackButton(onPressed: _handleBack),
 
@@ -376,7 +388,8 @@ class _WorksViewState extends State<WorksView> {
     final l10n = AppLocalizations.of(context);
     final enabled = controller.status == WorksLoadStatus.loaded;
 
-    return PopupMenuButton<_WorksMenuAction>(
+    return AppPopupMenuButton<_WorksMenuAction>(
+      popUpAnimationStyle: AppMotion.instantIfReduced(context),
       key: const Key('works-overflow-menu'),
       icon: const Icon(Icons.more_vert),
       onSelected: (action) {
@@ -496,7 +509,7 @@ class _WorksViewState extends State<WorksView> {
     final l10n = AppLocalizations.of(context);
 
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 250),
+      duration: AppMotion.duration(context, const Duration(milliseconds: 250)),
       curve: Curves.decelerate,
       height: isOpen ? 55 : 0,
       margin: EdgeInsets.only(
@@ -505,10 +518,9 @@ class _WorksViewState extends State<WorksView> {
         top: isOpen ? tokens.gridGap : 0,
         bottom: isOpen ? tokens.gridGap : 0,
       ),
-      child: Material(
+      child: AppSurfaceMaterial(
         color: Theme.of(context).colorScheme.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(30),
-        clipBehavior: Clip.antiAlias,
         child: InkWell(
           borderRadius: BorderRadius.circular(30),
           onTap: searchFocusNode.requestFocus,
@@ -594,7 +606,16 @@ class _WorksViewState extends State<WorksView> {
       return Center(child: Text(AppLocalizations.of(context).noMatchingWorks));
     }
 
-    return _buildWorksGrid(tokens, visibleWorks);
+    final grid = _buildWorksGrid(tokens, visibleWorks);
+    if (!visibleWorks.any((work) => PerverzijaCredit.isWork(work['code']))) {
+      return grid;
+    }
+    return Column(
+      children: [
+        Expanded(child: grid),
+        const PerverzijaCredit(),
+      ],
+    );
   }
 
   Widget _buildWorksGrid(
@@ -732,23 +753,15 @@ class _WorksViewState extends State<WorksView> {
 
     final coordinator = widget.scrapeJobCoordinator;
     if (coordinator != null) {
-      ScrapeSourceSettings sourceSettings;
-      try {
-        sourceSettings = ScrapeSourceSettings.decode(
-          await widget.db.getSetting(scrapeSourceSettingsKey),
-        );
-      } catch (_) {
-        sourceSettings = const ScrapeSourceSettings();
-      }
-      final job = await coordinator.enqueue(
-        actressId: widget.actressId,
-        actressName: controller.actressName,
-        options: options,
-        sourceSettings: sourceSettings,
+      final job = await startCatalogScrape(
+        context,
+        widget.db,
+        coordinator,
+        widget.actressId,
       );
-      if (!mounted) return;
+      if (!mounted || job == null) return;
       await Navigator.of(context).pushNamed('/scrape-job/${job.id}');
-      await controller.reloadWorks();
+      if (mounted) await controller.init();
       return;
     }
 
@@ -768,6 +781,7 @@ class _WorksViewState extends State<WorksView> {
 
     final dialog = showDialog<void>(
       context: context,
+      animationStyle: AppMotion.instantIfReduced(context),
 
       barrierDismissible: false,
 
@@ -845,6 +859,7 @@ class _WorksViewState extends State<WorksView> {
         case ActressImageSyncStatus.databaseFailed:
           notices.add(l10n.scrapeAvatarFailed);
         case ActressImageSyncStatus.notRequested:
+        case ActressImageSyncStatus.kept:
         case ActressImageSyncStatus.replaced:
           break;
       }
@@ -877,6 +892,7 @@ class _WorksViewState extends State<WorksView> {
     }
     await showDialog<void>(
       context: context,
+      animationStyle: AppMotion.instantIfReduced(context),
       barrierDismissible: false,
       builder: (dialogContext) => PopScope(
         canPop: false,
@@ -901,6 +917,9 @@ class _WorksViewState extends State<WorksView> {
 
     final requestedSourceIds = <ScrapeSourceId>{
       sourceSettings.actressDetailsSource,
+      if (options.syncDetails ||
+          options.replacesActressImageFor(ScrapeWorksGroup.japanese))
+        ?sourceSettings.fallbackActressDetailsSource,
       ...ScrapeSourceRegistry.resolveWorksSources(sourceSettings.worksSources),
     };
     final categoryEvidenceSources = options.selectedCategories.isEmpty
@@ -911,10 +930,10 @@ class _WorksViewState extends State<WorksView> {
       requestedSourceIds.add(sourceSettings.aliasSource);
     }
     final configuredSources = <ScrapeSourceId, ScrapeSource>{};
+    final websiteAccess = WebsiteSessionManager.forDatabase(widget.db).forSite;
     HttpJavBusTransport? javBusTransport;
     HttpAvBaseTransport? avbaseTransport;
     AvBaseClient? avbaseClient;
-    HttpBinaryTransport? avbaseAvatarTransport;
 
     if (requestedSourceIds.contains(ScrapeSourceId.javbus)) {
       String? initialCookies;
@@ -926,42 +945,46 @@ class _WorksViewState extends State<WorksView> {
       javBusTransport = HttpJavBusTransport(
         initialCookieHeader: initialCookies,
         verificationHandler: _showJavBusVerification,
+        websiteAccess: websiteAccess(WebsiteVerificationSite.javbus),
       );
       configuredSources[ScrapeSourceId.javbus] = JavBusScrapeSource(
         JavBusClient(transport: javBusTransport),
       );
     }
     if (requestedSourceIds.contains(ScrapeSourceId.avbase)) {
-      avbaseTransport = HttpAvBaseTransport();
+      avbaseTransport = HttpAvBaseTransport(
+        websiteAccess: websiteAccess(WebsiteVerificationSite.avbase),
+      );
       avbaseClient = AvBaseClient(transport: avbaseTransport);
       configuredSources[ScrapeSourceId.avbase] = AvBaseScrapeSource(
         avbaseClient,
       );
-      avbaseAvatarTransport = HttpBinaryTransport(
-        allowedHosts: const {'pics.dmm.co.jp'},
-        maxBytes: 5 * 1024 * 1024,
-      );
     }
     if (requestedSourceIds.contains(ScrapeSourceId.avwiki)) {
-      final transport = HttpAvWikiTransport();
+      final transport = HttpAvWikiTransport(
+        websiteAccess: websiteAccess(WebsiteVerificationSite.avwiki),
+      );
       final client = AvWikiClient(transport: transport);
       configuredSources[ScrapeSourceId.avwiki] = AvWikiScrapeSource(client);
     }
 
     final detailsImageDownloader =
         switch (sourceSettings.actressDetailsSource) {
-          ScrapeSourceId.avbase => HttpActressImageDownloader(
-            transport: avbaseAvatarTransport,
-          ),
           ScrapeSourceId.javbus => HttpActressImageDownloader(
             authenticatedTransport: javBusTransport,
           ),
+          ScrapeSourceId.avbase ||
           ScrapeSourceId.avwiki => HttpActressImageDownloader(
             transport: HttpBinaryTransport(
-              allowedHosts: const {'av-wiki.net', 'www.av-wiki.net'},
+              allowedHosts: const {'pics.dmm.co.jp'},
               maxBytes: 5 * 1024 * 1024,
             ),
           ),
+          ScrapeSourceId.fc2db ||
+          ScrapeSourceId.fc2cmadb ||
+          ScrapeSourceId.perverzija ||
+          ScrapeSourceId.adultEmbed ||
+          ScrapeSourceId.stashdb => HttpActressImageDownloader(),
         };
     final service = WorksScrapeService(
       db: widget.db,
@@ -1007,6 +1030,7 @@ class _WorksViewState extends State<WorksView> {
 
     return showDialog<Map<String, String>>(
       context: context,
+      animationStyle: AppMotion.instantIfReduced(context),
 
       barrierDismissible: false,
 
@@ -1037,7 +1061,7 @@ class _WorkCard extends StatelessWidget {
     final imagePath = work['card_image_path']?.toString() ?? '';
     final colorScheme = Theme.of(context).colorScheme;
 
-    return Stack(
+    final content = Stack(
       fit: StackFit.expand,
       children: [
         InkWell(
@@ -1051,10 +1075,7 @@ class _WorkCard extends StatelessWidget {
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(10),
                   child: SizedBox.expand(
-                    child: _LocalWorkImage(
-                      path: imagePath,
-                      icon: Icons.movie_outlined,
-                    ),
+                    child: LocalWorkImage(path: imagePath),
                   ),
                 ),
               ),
@@ -1115,35 +1136,13 @@ class _WorkCard extends StatelessWidget {
           ),
       ],
     );
-  }
-}
-
-class _LocalWorkImage extends StatelessWidget {
-  const _LocalWorkImage({required this.path, required this.icon});
-
-  final String path;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    if (path.isNotEmpty && File(path).existsSync()) {
-      return Image.file(
-        File(path),
-        fit: BoxFit.cover,
-        errorBuilder: (context, error, stackTrace) => _placeholder(context),
-      );
-    }
-    return _placeholder(context);
-  }
-
-  Widget _placeholder(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return ColoredBox(
-      color: colorScheme.surfaceContainerHighest,
-      child: Center(
-        child: Icon(icon, color: colorScheme.onSurfaceVariant, size: 36),
-      ),
-    );
+    return AppSurfaces.of(context).glass > 0
+        ? AppSurfaceMaterial(
+            color: colorScheme.surfaceContainer,
+            borderRadius: BorderRadius.circular(10),
+            child: content,
+          )
+        : content;
   }
 }
 
@@ -1167,7 +1166,8 @@ class _ScrapeProgressDialog extends StatelessWidget {
         .clamp(240.0, 640.0)
         .toDouble();
     final contentWidth = dialogWidth - padding * 2;
-    return AlertDialog(
+    return appAlertDialog(
+      context,
       key: const Key('scrape-progress-dialog'),
       insetPadding: EdgeInsets.symmetric(horizontal: padding, vertical: 16),
       shape: RoundedRectangleBorder(
@@ -1367,7 +1367,8 @@ class _ScrapeResultDialog extends StatelessWidget {
       );
     }
 
-    return AlertDialog(
+    return appAlertDialog(
+      context,
       key: const Key('scrape-result-dialog'),
       insetPadding: EdgeInsets.symmetric(horizontal: padding, vertical: 24),
       shape: RoundedRectangleBorder(
@@ -1413,6 +1414,7 @@ class _ScrapeResultDetailsBody extends StatelessWidget {
       ActressImageSyncStatus.downloadFailed ||
       ActressImageSyncStatus.databaseFailed => l10n.scrapeAvatarFailed,
       ActressImageSyncStatus.notRequested ||
+      ActressImageSyncStatus.kept ||
       ActressImageSyncStatus.replaced => null,
     };
     return _ScrapeSourceRow(
@@ -1528,7 +1530,9 @@ class _ScrapeResultDownloadBody extends StatelessWidget {
               for (final failure in failures)
                 _ScrapeFailureRow(
                   code: failure.code,
-                  reason: _scrapeImageFailureLabel(l10n, failure.variants),
+                  reason: failure.missingFromSource
+                      ? l10n.catalogCoverMissing
+                      : _scrapeImageFailureLabel(l10n, failure.variants),
                 ),
             ],
           ),
@@ -2091,6 +2095,11 @@ String _scrapeSourceLabel(AppLocalizations l10n, ScrapeSourceId source) {
     ScrapeSourceId.javbus => l10n.scrapeSourceJavBus,
     ScrapeSourceId.avbase => l10n.scrapeSourceAvBase,
     ScrapeSourceId.avwiki => l10n.scrapeSourceAvWiki,
+    ScrapeSourceId.fc2db ||
+    ScrapeSourceId.fc2cmadb ||
+    ScrapeSourceId.perverzija ||
+    ScrapeSourceId.adultEmbed ||
+    ScrapeSourceId.stashdb => source.catalogLabel!,
   };
 }
 

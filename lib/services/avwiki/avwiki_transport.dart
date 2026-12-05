@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 
 import '../http_safety.dart';
+import '../website_verification.dart';
 import 'avwiki_models.dart';
 
 abstract interface class AvWikiTransport {
@@ -28,6 +29,7 @@ final class HttpAvWikiTransport implements AvWikiTransport {
     this.retryDelay = const Duration(milliseconds: 400),
     Set<String> allowedHosts = const {'av-wiki.net', 'www.av-wiki.net'},
     String? initialCookieHeader,
+    WebsiteAccess? websiteAccess,
   }) : assert(maxAttempts > 0),
        _fetcher = SafeHttpFetcher(
          client: client,
@@ -36,6 +38,7 @@ final class HttpAvWikiTransport implements AvWikiTransport {
          maxBytes: 5 * 1024 * 1024,
          maxRedirects: 3,
          initialCookieHeader: initialCookieHeader,
+         websiteAccess: websiteAccess,
        );
 
   final SafeHttpFetcher _fetcher;

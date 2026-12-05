@@ -263,6 +263,18 @@ String? buildScrapeJobResultDiagnostic(WorksScrapeResult result) {
   for (final imageFailure in result.imageFailures) {
     lines.add(scrapeJobImageFailureMessage(imageFailure));
   }
+  switch (result.actressImageStatus) {
+    case ActressImageSyncStatus.unavailable:
+      lines.add('來源未提供可用的女優照');
+    case ActressImageSyncStatus.downloadFailed:
+      lines.add('女優照下載失敗');
+    case ActressImageSyncStatus.databaseFailed:
+      lines.add('女優照儲存失敗');
+    case ActressImageSyncStatus.notRequested:
+    case ActressImageSyncStatus.kept:
+    case ActressImageSyncStatus.replaced:
+      break;
+  }
   if (lines.isEmpty && result.partialSuccess) {
     lines.add('部分來源或作品有警告，請查看事件紀錄');
   }
@@ -275,6 +287,9 @@ String? buildScrapeJobResultDiagnostic(WorksScrapeResult result) {
 }
 
 String scrapeJobImageFailureMessage(WorksScrapeImageFailure failure) {
+  if (failure.missingFromSource) {
+    return '作品 ${failure.code}：來源缺少封面';
+  }
   final variants = failure.variants.map((variant) => variant.name).join('、');
   return '作品 ${failure.code}：圖片下載失敗（$variants）';
 }
@@ -430,8 +445,18 @@ class ScrapeJobCoordinator extends ChangeNotifier {
           .map((item) => item.canonicalCode)
           .toList(growable: false);
       final job = await repository.get(jobId);
-      if (job == null ||
-          retryCodes.isEmpty ||
+      if (job == null) return;
+      final sourceSettings = ScrapeSourceSettings.decode(
+        job.sourceSettingsSnapshot,
+      );
+      if (sourceSettings.onlyRetiredWorksSource) return;
+      final retryCatalog =
+          sourceSettings.worksSources.any(
+            (source) => source.usesConfirmedPerformer,
+          ) &&
+          (job.state == ScrapeJobState.partial ||
+              job.state == ScrapeJobState.failed);
+      if ((retryCodes.isEmpty && !retryCatalog) ||
           job.state == ScrapeJobState.queued ||
           job.state == ScrapeJobState.running) {
         return;
@@ -440,7 +465,7 @@ class ScrapeJobCoordinator extends ChangeNotifier {
         jobId,
         state: ScrapeJobState.queued,
         phase: ScrapeJobPhase.queued,
-        retryTargetCodes: retryCodes,
+        retryTargetCodes: retryCatalog ? const [] : retryCodes,
         clearError: true,
         clearFinishedAt: true,
       );
@@ -466,7 +491,7 @@ class ScrapeJobCoordinator extends ChangeNotifier {
         jobId,
         severity: ScrapeJobEventSeverity.info,
         stage: ScrapeJobPhase.queued,
-        message: '只重試失敗作品',
+        message: retryCatalog ? '重新查詢作品來源' : '只重試失敗作品',
         metadata: {'count': retryCodes.length},
       );
       _emitChanged();
@@ -484,6 +509,10 @@ class ScrapeJobCoordinator extends ChangeNotifier {
     try {
       final job = await repository.get(jobId);
       if (job == null || job.isActive) return;
+      if (ScrapeSourceSettings.decode(
+        job.sourceSettingsSnapshot,
+      ).onlyRetiredWorksSource)
+        return;
       final categories = WorkScrapeOptions.decode(
         job.optionsSnapshot,
       ).selectedCategories;
@@ -558,6 +587,12 @@ class ScrapeJobCoordinator extends ChangeNotifier {
     _JobObserver? observer;
     var workDataChanged = false;
     try {
+      final sourceSettings = ScrapeSourceSettings.decode(
+        queued.sourceSettingsSnapshot,
+      );
+      if (sourceSettings.onlyRetiredWorksSource) {
+        throw StateError('StashDB 來源已移除，請從女優卡重新建立刮削工作。');
+      }
       await repository.updateJob(
         queued.id,
         state: ScrapeJobState.running,
@@ -579,6 +614,7 @@ class ScrapeJobCoordinator extends ChangeNotifier {
       final session = await sessionFactory.create(
         queued,
         verificationHandler: verificationHandler,
+        isCancelled: () => token.shouldStop,
       );
       try {
         if (token.shouldStop) {
@@ -594,9 +630,7 @@ class ScrapeJobCoordinator extends ChangeNotifier {
                 ? null
                 : queued.retryTargetCodes,
           ),
-          sourceSettings: ScrapeSourceSettings.decode(
-            queued.sourceSettingsSnapshot,
-          ),
+          sourceSettings: sourceSettings,
           policySnapshot: session.policySnapshot,
           cancellationToken: token,
           observer: observer,
@@ -668,6 +702,14 @@ class ScrapeJobCoordinator extends ChangeNotifier {
               'image_failures': result.imageFailures.length,
             },
           );
+          if (result.actressImageDimensions case final dimensions?) {
+            await repository.appendEvent(
+              queued.id,
+              severity: ScrapeJobEventSeverity.info,
+              stage: ScrapeJobPhase.completed,
+              message: '女優頭像已更新（${dimensions.width} × ${dimensions.height}）',
+            );
+          }
           if (diagnostic != null) {
             await repository.appendEvent(
               queued.id,

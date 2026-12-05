@@ -1,13 +1,15 @@
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import '../core/app_motion.dart';
 import 'package:image/image.dart' as img;
 import 'package:avaca/l10n/app_localizations.dart';
+import 'app_glass_components.dart';
 
 class ImageCropper {
   ImageCropper._();
 
-  static Future<bool> open({
+  static Future<bool?> open({
     required BuildContext context,
     required String sourceImagePath,
     required String outputImagePath,
@@ -21,6 +23,7 @@ class ImageCropper {
 
     return showDialog<bool>(
       context: context,
+      animationStyle: AppMotion.instantIfReduced(context),
       barrierDismissible: false,
       builder: (_) {
         return _ImageCropperDialog(
@@ -29,7 +32,7 @@ class ImageCropper {
           onCropDone: onCropDone,
         );
       },
-    ).then((result) => result ?? false);
+    );
   }
 }
 
@@ -75,15 +78,23 @@ class _ImageCropperDialogState extends State<_ImageCropperDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return Dialog(
-      insetPadding: const EdgeInsets.symmetric(
-        horizontal: _dialogHorizontalInset,
-        vertical: _dialogVerticalInset,
-      ),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: Padding(
-        padding: const EdgeInsets.all(_dialogPadding),
-        child: _buildContent(context),
+    return PopScope(
+      canPop: !_isSaving,
+      child: appGlassDialog(
+        context,
+        Dialog(
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: _dialogHorizontalInset,
+            vertical: _dialogVerticalInset,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(_dialogPadding),
+            child: _buildContent(context),
+          ),
+        ),
       ),
     );
   }
@@ -431,9 +442,7 @@ class _ImageCropperDialogState extends State<_ImageCropperDialog> {
             mainAxisSize: MainAxisSize.min,
             children: [
               TextButton(
-                onPressed: _isSaving
-                    ? null
-                    : () => Navigator.of(context).pop(false),
+                onPressed: _isSaving ? null : () => Navigator.of(context).pop(),
                 child: Text(l10n.cancel),
               ),
               const SizedBox(width: 8),

@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../http_safety.dart';
+import '../website_verification.dart';
 import 'avbase_models.dart';
 
 abstract interface class AvBaseTransport {
@@ -18,6 +19,7 @@ final class HttpAvBaseTransport implements AvBaseTransport {
     this.retryDelay = const Duration(milliseconds: 300),
     Set<String> allowedHosts = const {'www.avbase.net'},
     String? initialCookieHeader,
+    WebsiteAccess? websiteAccess,
   }) : assert(maxAttempts > 0),
        _fetcher = SafeHttpFetcher(
          client: client,
@@ -25,6 +27,7 @@ final class HttpAvBaseTransport implements AvBaseTransport {
          timeout: timeout,
          maxBytes: 5 * 1024 * 1024,
          initialCookieHeader: initialCookieHeader,
+         websiteAccess: websiteAccess,
        );
 
   final SafeHttpFetcher _fetcher;

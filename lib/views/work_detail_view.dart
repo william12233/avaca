@@ -3,11 +3,16 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../components/aligned_app_bar_back_button.dart';
+import '../components/app_glass_components.dart';
+import '../components/app_scaffold.dart';
 import '../components/app_snackbar.dart';
+import '../components/perverzija_credit.dart';
 import '../components/adaptive_page_layout.dart';
+import '../core/app_motion.dart';
 import '../core/database.dart';
 import '../core/layout.dart';
 import '../l10n/app_localizations.dart';
+import '../models/catalog_identity.dart';
 import '../models/work_storage.dart';
 
 class WorkDetailView extends StatefulWidget {
@@ -45,7 +50,7 @@ class _WorkDetailViewState extends State<WorkDetailView> {
       future: workFuture,
       builder: (context, snapshot) {
         final work = snapshot.data;
-        return Scaffold(
+        return AppScaffold(
           appBar: AppBar(
             leading: Navigator.canPop(context)
                 ? const AlignedAppBarBackButton()
@@ -135,6 +140,7 @@ class _WorkDetailViewState extends State<WorkDetailView> {
   Future<void> _editWorkStorage(WorkStorageRecord initial) async {
     final updated = await showDialog<WorkStorageRecord>(
       context: context,
+      animationStyle: AppMotion.instantIfReduced(context),
       builder: (context) => _WorkStorageDialog(initial: initial),
     );
     if (updated == null || !mounted) {
@@ -242,9 +248,12 @@ class _WorkDetailViewState extends State<WorkDetailView> {
     final l10n = AppLocalizations.of(context);
     final title = work['title']?.toString() ?? '';
     final duration = work['duration_minutes'];
+    final isFc2 = fc2ProductId(work['code']?.toString() ?? '') != null;
+    final studio = work['studio']?.toString();
+    final publisher = work['publisher']?.toString();
     final colorScheme = Theme.of(context).colorScheme;
 
-    return Card(
+    return AppCard(
       margin: EdgeInsets.zero,
       elevation: 0,
       color: colorScheme.surfaceContainerLow,
@@ -260,11 +269,17 @@ class _WorkDetailViewState extends State<WorkDetailView> {
             SizedBox(height: tokens.sectionGap / 2),
             _value(work['code']?.toString()),
             _value(work['release_date']?.toString()),
-            if (duration is int) _value(l10n.durationMinutes(duration)),
-            _labeledValue(l10n.studio, work['studio']?.toString()),
-            _labeledValue(l10n.publisher, work['publisher']?.toString()),
+            if (duration is int)
+              _labeledValue(l10n.workRuntime, l10n.durationMinutes(duration)),
+            if (!isFc2 || (publisher != null && publisher != studio))
+              _labeledValue(l10n.studio, studio),
+            _labeledValue(
+              isFc2 ? l10n.fc2Seller : l10n.publisher,
+              isFc2 ? publisher ?? studio : publisher,
+            ),
             _labeledValue(l10n.series, work['series']?.toString()),
             _buildRelatedActresses(work),
+            if (PerverzijaCredit.isWork(work['code'])) const PerverzijaCredit(),
           ],
         ),
       ),
@@ -272,21 +287,15 @@ class _WorkDetailViewState extends State<WorkDetailView> {
   }
 
   Widget _buildRelatedActresses(Map<String, Object?> work) {
-    final raw = work['related_performers'];
+    final raw = work['performers'] ?? work['related_performers'];
     if (raw is! List) {
       return const SizedBox.shrink();
     }
     final performers = raw
         .whereType<Map>()
         .map((item) => Map<String, Object?>.from(item))
-        .where((performer) {
-          final actressId = performer['actress_id'];
-          return widget.currentActressId == null ||
-              actressId != widget.currentActressId;
-        })
         .toList(growable: false);
-    if (performers.isEmpty ||
-        (widget.currentActressId == null && performers.length < 2)) {
+    if (performers.isEmpty) {
       return const SizedBox.shrink();
     }
 
@@ -297,11 +306,12 @@ class _WorkDetailViewState extends State<WorkDetailView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(l10n.relatedActresses),
+          Text(l10n.workActresses),
           const SizedBox(height: 2),
           Wrap(
             spacing: 2,
-            runSpacing: 0,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               for (final performer in performers)
                 _relatedActressButton(performer),
@@ -318,9 +328,9 @@ class _WorkDetailViewState extends State<WorkDetailView> {
     if (name.isEmpty) {
       return const SizedBox.shrink();
     }
-    if (actressId is int) {
+    if (actressId is int && actressId != widget.currentActressId) {
       return TextButton(
-        key: ValueKey('related-actress-$actressId'),
+        key: ValueKey('related-actress-$actressId-$name'),
         style: TextButton.styleFrom(
           minimumSize: const Size(0, 32),
           padding: const EdgeInsets.symmetric(horizontal: 6),
@@ -331,15 +341,9 @@ class _WorkDetailViewState extends State<WorkDetailView> {
         onPressed: () => Navigator.of(context).pushNamed('/detail/$actressId'),
       );
     }
-    return TextButton(
+    return Padding(
       key: ValueKey('related-actress-$name'),
-      style: TextButton.styleFrom(
-        minimumSize: const Size(0, 32),
-        padding: const EdgeInsets.symmetric(horizontal: 6),
-        visualDensity: const VisualDensity(horizontal: -2, vertical: -3),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      ),
-      onPressed: null,
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
       child: Text(name),
     );
   }
@@ -415,7 +419,8 @@ class _WorkStorageDialogState extends State<_WorkStorageDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return AlertDialog(
+    return appAlertDialog(
+      context,
       key: const Key('work-storage-dialog'),
       title: Text(l10n.workStorageTitle),
       content: SingleChildScrollView(
