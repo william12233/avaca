@@ -40,6 +40,175 @@ class DataTransferService {
   final AppDatabase db;
   static const _workImagePolicy = WorkImagePolicy();
 
+  Future<List<DataTransferActressChoice>> listExportActresses() async {
+    final database = await db.database;
+    final rows = await database.query(
+      'actresses',
+      columns: const ['id', 'name'],
+      orderBy: 'name COLLATE NOCASE, name, id',
+    );
+    return [
+      for (final row in rows)
+        (id: row['id'] as int, name: row['name'] as String),
+    ];
+  }
+
+  Future<DataTransferExport> buildWorkImageExport({
+    int? actressId,
+    DataTransferProgressCallback? onProgress,
+    String? outputPath,
+  }) async {
+    onProgress?.call(
+      const DataTransferProgress(phase: DataTransferPhase.preparing),
+    );
+    final database = await db.database;
+    final rows = await database.rawQuery('''
+      SELECT a.id AS actress_id, a.name, w.id AS work_id, w.code,
+             w.card_image_path, w.detail_image_path
+      FROM actress_works AS aw
+      JOIN actresses AS a ON a.id = aw.actress_id
+      JOIN works AS w ON w.id = aw.work_id
+      ${actressId == null ? '' : 'WHERE aw.actress_id = ?'}
+      ORDER BY a.id, w.id
+      ''', actressId == null ? null : [actressId]);
+
+    final folders = <int, String>{};
+    final usedFolders = <String>{};
+    final usedEntries = <String>{};
+    final imageFiles = <String, ({File file, int size})?>{};
+    final images = <({String entry, File file})>[];
+    final exportedActresses = <int>{};
+    final exportedWorks = <int>{};
+    var skippedImages = 0;
+    var totalBytes = 0;
+    for (final row in rows) {
+      final actress = row['actress_id'] as int;
+      final work = row['work_id'] as int;
+      final folder = folders.putIfAbsent(actress, () {
+        final base = _imageExportSegment(row['name'] as String, 'actress');
+        var name = base;
+        if (!usedFolders.add(name.toLowerCase())) {
+          name = '$base ($actress)';
+          for (var suffix = 2; !usedFolders.add(name.toLowerCase()); suffix++) {
+            name = '$base ($actress-$suffix)';
+          }
+        }
+        return name;
+      });
+      final code = _imageExportSegment(row['code'] as String, 'work-$work');
+      for (final (column, suffix) in const [
+        ('card_image_path', 'ps'),
+        ('detail_image_path', 'pl'),
+      ]) {
+        final storedPath = row[column] as String?;
+        ({File file, int size})? source;
+        if (storedPath != null && storedPath.trim().isNotEmpty) {
+          if (!imageFiles.containsKey(storedPath)) {
+            try {
+              final file = await db.resolveManagedImageForTransfer(storedPath);
+              final size = await file?.length() ?? 0;
+              imageFiles[storedPath] = file == null || size == 0
+                  ? null
+                  : (file: file, size: size);
+            } on FileSystemException {
+              imageFiles[storedPath] = null;
+            }
+          }
+          source = imageFiles[storedPath];
+        }
+        if (source == null) {
+          skippedImages++;
+          continue;
+        }
+        final (:file, :size) = source;
+        totalBytes += size;
+        if (outputPath == null &&
+            totalBytes >= DataTransferLimits.maxArchiveBytes) {
+          throw const DataTransferException(
+            'archive_too_large',
+            'The work images exceed the supported export size.',
+          );
+        }
+        final name = '$code$suffix${path.extension(file.path)}';
+        var entry = '$folder/$name';
+        if (!usedEntries.add(entry.toLowerCase())) {
+          entry = '$folder/work-$work/$name';
+        }
+        images.add((entry: entry, file: file));
+        exportedActresses.add(actress);
+        exportedWorks.add(work);
+      }
+    }
+    if (images.isEmpty) {
+      throw const DataTransferException(
+        'no_work_images',
+        'There are no saved work images to export.',
+      );
+    }
+    final summary = DataTransferSummary(
+      actresses: exportedActresses.length,
+      works: exportedWorks.length,
+      images: images.length,
+      skippedImages: skippedImages,
+    );
+
+    // Stage desktop exports beside the destination so a failed write cannot
+    // leave a partial ZIP at the selected path.
+    final destination = outputPath == null ? null : File(outputPath).absolute;
+    final staging = await (destination?.parent ?? Directory.systemTemp)
+        .createTemp('.avaca-work-images-');
+    final staged = File(path.join(staging.path, 'images.zip'));
+    try {
+      final output = OutputFileStream(staged.path);
+      try {
+        final encoder = ZipEncoder()..startEncode(output);
+        for (var index = 0; index < images.length; index++) {
+          onProgress?.call(
+            DataTransferProgress(
+              phase: DataTransferPhase.writing,
+              completed: index,
+              total: images.length,
+            ),
+          );
+          final image = images[index];
+          final input = InputFileStream(image.file.path);
+          try {
+            encoder.add(
+              ArchiveFile.stream(image.entry, input)
+                ..compression = CompressionType.none,
+              autoClose: false,
+            );
+          } finally {
+            await input.close();
+          }
+        }
+        encoder.endEncode();
+      } finally {
+        await output.close();
+      }
+      if (destination != null) {
+        await staged.rename(destination.path);
+        return DataTransferExport(
+          bytes: Uint8List(0),
+          filePath: outputPath,
+          summary: summary,
+        );
+      }
+      if (await staged.length() > DataTransferLimits.maxArchiveBytes) {
+        throw const DataTransferException(
+          'archive_too_large',
+          'The work images exceed the supported export size.',
+        );
+      }
+      return DataTransferExport(
+        bytes: await staged.readAsBytes(),
+        summary: summary,
+      );
+    } finally {
+      await staging.delete(recursive: true);
+    }
+  }
+
   Future<DataTransferExport> buildExport({
     DataTransferProgressCallback? onProgress,
     String? outputPath,
@@ -1627,6 +1796,31 @@ String _validateArchivePath(String value) {
     );
   }
   return value;
+}
+
+String _imageExportSegment(String value, String fallback) {
+  final cleaned = value
+      .trim()
+      .replaceAll(RegExp(r'[<>:"/\\|?*\x00-\x1f]'), '_')
+      .replaceFirst(RegExp(r'[. ]+$'), '');
+  if (cleaned.isEmpty) return fallback;
+  // Leave room for the filename extension and collision suffixes.
+  const maxBytes = 220;
+  var length = 0;
+  final buffer = StringBuffer();
+  for (final rune in cleaned.runes) {
+    final character = String.fromCharCode(rune);
+    length += utf8.encode(character).length;
+    if (length > maxBytes) break;
+    buffer.write(character);
+  }
+  final segment = buffer.toString().replaceFirst(RegExp(r'[. ]+$'), '');
+  if (segment.isEmpty) return fallback;
+  final reserved = RegExp(
+    r'^(CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(?:\.|$)',
+    caseSensitive: false,
+  );
+  return reserved.hasMatch(segment) ? '_$segment' : segment;
 }
 
 String _supportedExtension(String value) {

@@ -1119,6 +1119,52 @@ class AppDatabase {
   Future<Map<String, Object?>?> getCollectedWork(String code) async =>
       _findCollectedWork(await database, code);
 
+  Future<Set<String>> fillMissingWorkImages({
+    required int actressId,
+    required int workId,
+    String? cardImagePath,
+    String? detailImagePath,
+  }) => runManagedImageLifecycle(() async {
+    final db = await database;
+    return db.transaction((txn) async {
+      final link = await txn.query(
+        'actress_works',
+        columns: ['work_id'],
+        where: 'actress_id = ? AND work_id = ?',
+        whereArgs: [actressId, workId],
+      );
+      if (link.isEmpty) return <String>{};
+      final work = (await txn.query(
+        'works',
+        columns: ['card_image_path', 'detail_image_path'],
+        where: 'id = ?',
+        whereArgs: [workId],
+      )).firstOrNull;
+      if (work == null) return <String>{};
+      final changes = <String, String>{};
+      for (final entry in {
+        'card_image_path': cardImagePath,
+        'detail_image_path': detailImagePath,
+      }.entries) {
+        final incoming = entry.value;
+        if (incoming == null || !await File(incoming).exists()) continue;
+        final current = work[entry.key]?.toString() ?? '';
+        if (current.isEmpty || !await File(current).exists()) {
+          changes[entry.key] = incoming;
+        }
+      }
+      if (changes.isNotEmpty) {
+        await txn.update(
+          'works',
+          changes,
+          where: 'id = ?',
+          whereArgs: [workId],
+        );
+      }
+      return changes.values.toSet();
+    });
+  });
+
   Future<({Set<String> savedImages, Set<String> retiredImages})>
   upsertScrapedActressWork({
     required int actressId,

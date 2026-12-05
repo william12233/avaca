@@ -53,6 +53,7 @@ final class AvWikiWorkDetails {
     this.provenanceFacts = const ScrapeWorkProvenanceFacts(),
     this.externalIdentity,
     this.catalogEvidence = const [],
+    this.originalImageEvidenceUris = const [],
   });
 
   final String code;
@@ -70,6 +71,7 @@ final class AvWikiWorkDetails {
   final ScrapeWorkProvenanceFacts provenanceFacts;
   final ScrapeExternalWorkIdentity? externalIdentity;
   final List<ScrapeCatalogWorkEvidence> catalogEvidence;
+  final List<Uri> originalImageEvidenceUris;
 }
 
 enum AvWikiFailureKind {

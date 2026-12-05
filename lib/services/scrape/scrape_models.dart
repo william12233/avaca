@@ -323,6 +323,7 @@ final class ScrapeWorkDetails {
     Map<String, WorkFieldSourceEvidence>? fieldSources,
     List<ScrapeCatalogWorkEvidence>? catalogEvidence,
     List<Uri>? imageUris,
+    List<Uri>? originalImageEvidenceUris,
   }) => ScrapeWorkDetails(
     source: source,
     code: code,
@@ -342,7 +343,8 @@ final class ScrapeWorkDetails {
     coPerformance: coPerformance,
     provenanceFacts: provenanceFacts,
     imageUris: imageUris ?? this.imageUris,
-    originalImageEvidenceUris: originalImageEvidenceUris,
+    originalImageEvidenceUris:
+        originalImageEvidenceUris ?? this.originalImageEvidenceUris,
     fieldSources: fieldSources ?? this.fieldSources,
     sourceUri: sourceUri ?? this.sourceUri,
     externalIdentity: externalIdentity,

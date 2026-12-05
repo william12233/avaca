@@ -297,6 +297,27 @@ class ScrapeJobItem {
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
+  static final _imageFailure = RegExp(
+    r'圖片下載失敗（(card|detail)(?:、(card|detail))?）',
+  );
+
+  Set<String> get missingImageVariants {
+    if (state != ScrapeJobItemState.succeeded &&
+        state != ScrapeJobItemState.review) {
+      return const {};
+    }
+    final match = _imageFailure.firstMatch(lastError ?? '');
+    return match == null ? const {} : {match[1]!, ?match[2]};
+  }
+
+  String? get diagnosticWithoutImageFailure {
+    final remaining = (lastError ?? '')
+        .split(' · ')
+        .where((part) => !_imageFailure.hasMatch(part))
+        .join(' · ');
+    return remaining.isEmpty ? null : remaining;
+  }
+
   Map<String, Object?> toRow() => {
     if (id != null) 'id': id,
     'job_id': jobId,

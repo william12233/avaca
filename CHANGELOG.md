@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.7.7 - 2026-12-05
+
+- Split export into a single actress's work images, a complete collection
+  backup, and all actresses' work images. Image ZIPs group original files
+  by actress and append `ps` for covers and `pl` for large images.
+- Made both motion previews selectable. The left preview cuts directly from
+  the list to the detail view, and the right preview slides and fades.
+- Aligned trailing controls across settings, removed redundant help icons,
+  and moved relevant instructions next to the controls they describe.
+- Copy an actress's name by tapping it on the detail page.
+- Show the scrape job summary and source progress earlier. Start preparing
+  work details as the primary catalog returns pages.
+- Use verified FANZA product IDs to find matching cover pairs, including
+  works with suffixes and ambiguous SS codes. Recognize Japanese
+  image-video labels as photo works. Retry missing images on saved works
+  while preserving their collection decisions.
+
 ## 1.7.6 - 2026-12-05
 
 - Process work details, category evidence, and cover downloads concurrently

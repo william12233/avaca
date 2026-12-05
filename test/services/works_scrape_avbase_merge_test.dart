@@ -206,7 +206,9 @@ void main() {
       final directory = await Directory.systemTemp.createTemp(
         'avaca_list_barrier_test_',
       );
-      final database = AppDatabase.forTesting(
+      final libraryGate = Completer<void>();
+      final database = _SlowLibraryDatabase(
+        libraryGate,
         baseDir: directory.path,
         databaseFactory: databaseFactoryFfi,
       );
@@ -248,9 +250,11 @@ void main() {
       );
       addTearDown(service.close);
 
+      final progress = <WorksScrapeProgress>[];
       final scrape = service.scrape(
         actressId: actressId,
         actressName: '測試女優',
+        onProgress: progress.add,
         options: const WorkScrapeOptions(syncDetails: false),
         sourceSettings: const ScrapeSourceSettings(
           actressDetailsSource: ScrapeSourceId.javbus,
@@ -259,10 +263,20 @@ void main() {
       );
       try {
         await started.future.timeout(const Duration(seconds: 5));
+        expect(progress.first.phase, WorksScrapePhase.collectingSources);
+        expect(
+          progress.any(
+            (p) => p.sourceProgress[ScrapeSourceId.javbus]?.discovered == 1,
+          ),
+          isTrue,
+        );
+        expect(javbus.detailRequests, 0);
+        libraryGate.complete();
         await detailStarted.future.timeout(const Duration(seconds: 5));
         expect(await database.getWorkCountForActress(actressId), 0);
         expect(avbase.detailRequests, 0);
       } finally {
+        if (!libraryGate.isCompleted) libraryGate.complete();
         gate.complete();
       }
       expect((await scrape).saved, 1);
@@ -325,6 +339,22 @@ void main() {
       );
     },
   );
+}
+
+final class _SlowLibraryDatabase extends AppDatabase {
+  _SlowLibraryDatabase(
+    this.gate, {
+    required super.baseDir,
+    required super.databaseFactory,
+  }) : super.forTesting();
+
+  final Completer<void> gate;
+
+  @override
+  Future<List<Map<String, Object?>>> getWorksForActress(int actressId) async {
+    await gate.future;
+    return super.getWorksForActress(actressId);
+  }
 }
 
 final class _FakeScrapeSource implements ScrapeSource {

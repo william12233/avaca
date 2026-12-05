@@ -1,6 +1,7 @@
 import 'package:avaca/core/config.dart';
 import 'package:avaca/core/database.dart';
 import 'package:avaca/core/layout.dart';
+import 'package:avaca/core/app_motion.dart';
 import 'package:avaca/core/shapes.dart';
 import 'package:avaca/l10n/app_localizations.dart';
 import 'package:avaca/models/scrape_job.dart';
@@ -85,7 +86,16 @@ void main() {
     final exportHelp = find.byTooltip(
       'Choose a destination for a complete ZIP backup.',
     );
-    expect(exportHelp, findsOneWidget);
+    expect(exportHelp, findsNothing);
+    final exportArrow = find.descendant(
+      of: find.byKey(const PageStorageKey('data-transfer-export')),
+      matching: find.byIcon(Icons.expand_more),
+    );
+    final importArrow = find.descendant(
+      of: find.byKey(const ValueKey('data-transfer-import')),
+      matching: find.byIcon(Icons.chevron_right),
+    );
+    expect(tester.getCenter(exportArrow).dx, tester.getCenter(importArrow).dx);
   });
 
   testWidgets('system and about expands GitHub and feedback links inline', (
@@ -621,7 +631,7 @@ void main() {
     );
   }
 
-  testWidgets('category filter explains its source support', (tester) async {
+  testWidgets('category filter explains what it saves inline', (tester) async {
     await _pumpSettings(tester);
 
     await tester.tap(find.text('Scrape settings'));
@@ -633,11 +643,11 @@ void main() {
     await tester.ensureVisible(category);
     await tester.pumpAndSettle();
 
-    final categoryHelp = find.byTooltip(
-      'Save works matching any selected category. With no category selected, all works are included. Works that cannot be classified are kept and marked for review.\n'
-      'Source support: AVBase and AV-Wiki use catalog tags; JavBus reads work details.',
+    expect(
+      find.textContaining('Save works matching any selected category.'),
+      findsOneWidget,
     );
-    expect(categoryHelp, findsOneWidget);
+    expect(find.byIcon(Icons.help_outline), findsNothing);
   });
 
   testWidgets('scrape policy dropdown uses the app menu shape', (tester) async {
@@ -848,10 +858,7 @@ void main() {
     await tester.tap(find.byKey(const PageStorageKey('theme-option-dark')));
     await tester.pumpAndSettle();
 
-    final pureBlackHelp = find.byTooltip('Only works in dark mode');
-    expect(pureBlackHelp, findsOneWidget);
-    await tester.tap(pureBlackHelp);
-    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byTooltip('Only works in dark mode'), findsNothing);
     expect(find.text('Only works in dark mode'), findsOneWidget);
     expect(find.textContaining('/ custom theme'), findsNothing);
   });
@@ -1450,7 +1457,7 @@ class _SettingsHarnessState extends State<_SettingsHarness> {
       themeMode: _themeMode,
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(context).copyWith(textScaler: widget.textScaler),
-        child: child!,
+        child: AppMotion(systemReduced: true, child: child!),
       ),
       home: SettingsView(
         db: database,

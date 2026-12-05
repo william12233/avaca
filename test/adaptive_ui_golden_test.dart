@@ -393,7 +393,7 @@ void main() {
         'goldens/expanded/settings-appearance-glass.png',
       ),
       (
-        'phone with stills',
+        'phone with direct transitions selected',
         _compactViewport,
         'light',
         false,

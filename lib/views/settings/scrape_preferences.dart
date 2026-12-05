@@ -79,13 +79,7 @@ class _ScrapePreferencesSettingsBodyState
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: AppLayoutTokens.settingsOptionGap,
       children: [
-        _settingsOptionTitle(
-          context,
-          title: localizations.scrapeWorkCategories,
-          helpText:
-              '${localizations.scrapeCategoryWhitelistDescription}\n'
-              '${localizations.scrapeCategorySourceSupport}',
-        ),
+        Text(localizations.scrapeWorkCategories),
         SingleChildScrollView(
           key: const PageStorageKey('scrape-categories-horizontal'),
           scrollDirection: Axis.horizontal,
@@ -126,6 +120,10 @@ class _ScrapePreferencesSettingsBodyState
               ],
             ),
           ),
+        ),
+        Text(
+          localizations.scrapeCategoryWhitelistDescription,
+          style: theme.textTheme.bodySmall,
         ),
       ],
     );

@@ -53,6 +53,96 @@ void main() {
   });
 
   test(
+    'work images use actress folders and original ps and pl files',
+    () async {
+      final card = File(path.join(source.imgDir, 'card.jpg'));
+      final detail = File(path.join(source.imgDir, 'detail.webp'));
+      final avatar = File(path.join(source.imgDir, 'avatar.png'));
+      await card.writeAsBytes([1, 2, 3]);
+      await detail.writeAsBytes([4, 5, 6]);
+      await avatar.writeAsBytes([7, 8, 9]);
+      final sqlite = await source.database;
+      final first = await sqlite.insert('actresses', {
+        'name': 'Actor/Test',
+        'img_path': avatar.path,
+      });
+      final second = await sqlite.insert('actresses', {'name': 'Actor:Test'});
+      final work = await sqlite.insert('works', {
+        'code': 'SONE-561',
+        'title': 'Shared work',
+        'card_image_path': card.path,
+        'detail_image_path': detail.path,
+      });
+      final collision = await sqlite.insert('works', {
+        'code': 'A/B-001',
+        'title': 'First collision',
+        'card_image_path': card.path,
+      });
+      final other = await sqlite.insert('works', {
+        'code': 'A:B-001',
+        'title': 'Second collision',
+        'card_image_path': card.path,
+        'detail_image_path': path.join(source.imgDir, 'missing.jpg'),
+      });
+      for (final (actress, workId) in [
+        (first, work),
+        (second, work),
+        (second, collision),
+        (second, other),
+      ]) {
+        await sqlite.insert('actress_works', {
+          'actress_id': actress,
+          'work_id': workId,
+        });
+      }
+      final service = DataTransferService(db: source);
+      final single = await service.buildWorkImageExport(actressId: first);
+      final singleZip = ZipDecoder().decodeBytes(single.bytes);
+      expect(singleZip.files.map((file) => file.name), [
+        'Actor_Test/SONE-561ps.jpg',
+        'Actor_Test/SONE-561pl.webp',
+      ]);
+      expect(singleZip.files.first.content, [1, 2, 3]);
+      expect(singleZip.files.last.content, [4, 5, 6]);
+
+      final output = File(path.join(targetDirectory.path, 'work-images.zip'));
+      final all = await service.buildWorkImageExport(outputPath: output.path);
+      final allZip = ZipDecoder().decodeBytes(await output.readAsBytes());
+      final secondFolder = 'Actor_Test ($second)';
+      expect(allZip.files.map((file) => file.name), [
+        'Actor_Test/SONE-561ps.jpg',
+        'Actor_Test/SONE-561pl.webp',
+        '$secondFolder/SONE-561ps.jpg',
+        '$secondFolder/SONE-561pl.webp',
+        '$secondFolder/A_B-001ps.jpg',
+        '$secondFolder/work-$other/A_B-001ps.jpg',
+      ]);
+      expect(all.summary.skippedImages, 2);
+      expect(all.summary.works, 3);
+      expect(all.summary.actresses, 2);
+      expect(all.summary.images, 6);
+    },
+  );
+
+  test('an export without work images leaves the destination intact', () async {
+    final destination = File(path.join(targetDirectory.path, 'empty.zip'));
+    await destination.writeAsString('existing');
+    await expectLater(
+      DataTransferService(
+        db: source,
+      ).buildWorkImageExport(outputPath: destination.path),
+      throwsA(
+        isA<DataTransferException>().having(
+          (error) => error.code,
+          'code',
+          'no_work_images',
+        ),
+      ),
+    );
+    expect(await destination.readAsString(), 'existing');
+  });
+
+  test(
     'exported ZIP imports into a clean database with usable images',
     () async {
       final avatar = File(path.join(source.imgDir, 'avatar.jpg'));

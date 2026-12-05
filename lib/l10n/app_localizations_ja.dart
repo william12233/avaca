@@ -229,13 +229,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get motionEffects => 'モーション効果';
 
   @override
+  String get motionPreviewDisable => 'アニメーション効果をオフにする';
+
+  @override
+  String get motionPreviewEnable => 'アニメーション効果をオンにする';
+
+  @override
   String get motionEffectsSystemReduced => 'システムで視差効果を減らす設定が有効です';
-
-  @override
-  String get motionPreviewPlaying => '動きのプレビュー：コレクションから詳細へ滑らかに切り替わる';
-
-  @override
-  String get motionPreviewStill => '静止プレビュー：コレクションと詳細を並べて表示';
 
   @override
   String get actressLabelBorders => '女優カードのタグ色ライン';
@@ -551,10 +551,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get scrapeCategoryVr => 'VR';
 
   @override
-  String get scrapeCategorySourceSupport =>
-      '対応状況：AVBase と AV-Wiki はカタログタグ、JavBus は作品詳細から判定します。';
-
-  @override
   String get syncActressDetails => 'プロフィール詳細を同期';
 
   @override
@@ -763,13 +759,19 @@ class AppLocalizationsJa extends AppLocalizations {
   String get dataTransferExportTitle => 'データをエクスポート';
 
   @override
-  String get dataTransferExportSubtitle => '完全な ZIP バックアップの保存先を選択します。';
+  String get dataTransferExportSingleActressImages => '女優1人の作品画像';
+
+  @override
+  String get dataTransferExportCollection => 'コレクションの完全バックアップ';
+
+  @override
+  String get dataTransferExportAllActressImages => '全女優の作品画像';
+
+  @override
+  String get dataTransferNoWorkImages => '書き出せる保存済みの作品画像がありません。';
 
   @override
   String get dataTransferImportTitle => 'データをインポート';
-
-  @override
-  String get dataTransferImportSubtitle => 'ZIP バックアップを選択してすぐに復元します。';
 
   @override
   String get dataTransferPreparing => 'データを準備中…';
@@ -894,9 +896,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get scrapeSourceConnectionTitle => '取得元の接続状態';
 
   @override
-  String get scrapeSourceConnectionSubtitle => 'サイト接続テスト';
-
-  @override
   String get scrapeSourceRetest => '接続を再テスト';
 
   @override
@@ -929,9 +928,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get softwareUpdate => 'ソフトウェア更新';
-
-  @override
-  String get softwareUpdateDescription => 'AVACA の最新バージョンを確認してインストールします。';
 
   @override
   String get currentVersion => '現在のバージョン';
@@ -1437,13 +1433,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsDataHealthTitle => 'データ健全性';
 
   @override
-  String get settingsDataHealthSubtitle => 'データ完全性とスクレイプの可観測性を確認します。';
-
-  @override
   String get settingsScrapeJobsTitle => 'スクレイプジョブ';
-
-  @override
-  String get settingsScrapeJobsSubtitle => 'キュー、復旧、一時停止、失敗再試行を確認します。';
 
   @override
   String get catalogFc2Lookup => 'FC2 品番検索';
@@ -1607,6 +1597,28 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get catalogFc2ReturnToProfile => '出演者ページに戻る';
+
+  @override
+  String get copyActressName => '女優名をコピー';
+
+  @override
+  String get actressNameCopied => '名前をコピーしました';
+
+  @override
+  String get scrapeJobRetryImages => '不足している画像を再試行';
+
+  @override
+  String get scrapeJobSearchingActress => '女優を検索中';
+
+  @override
+  String scrapeJobSourcePages(String pages, int count) {
+    return 'ページ $pages · 候補 $count 件';
+  }
+
+  @override
+  String scrapeJobFoundCandidates(int count) {
+    return '候補 $count 件を発見';
+  }
 }
 
 /// The translations for Japanese, as used in Japan (`ja_JP`).
@@ -1834,13 +1846,13 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get motionEffects => 'モーション効果';
 
   @override
+  String get motionPreviewDisable => 'アニメーション効果をオフにする';
+
+  @override
+  String get motionPreviewEnable => 'アニメーション効果をオンにする';
+
+  @override
   String get motionEffectsSystemReduced => 'システムで視差効果を減らす設定が有効です';
-
-  @override
-  String get motionPreviewPlaying => '動きのプレビュー：コレクションから詳細へ滑らかに切り替わる';
-
-  @override
-  String get motionPreviewStill => '静止プレビュー：コレクションと詳細を並べて表示';
 
   @override
   String get actressLabelBorders => '女優カードのタグ色ライン';
@@ -2156,10 +2168,6 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get scrapeCategoryVr => 'VR';
 
   @override
-  String get scrapeCategorySourceSupport =>
-      '対応状況：AVBase と AV-Wiki はカタログタグ、JavBus は作品詳細から判定します。';
-
-  @override
   String get syncActressDetails => 'プロフィール詳細を同期';
 
   @override
@@ -2368,13 +2376,19 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get dataTransferExportTitle => 'データをエクスポート';
 
   @override
-  String get dataTransferExportSubtitle => '完全な ZIP バックアップの保存先を選択します。';
+  String get dataTransferExportSingleActressImages => '女優1人の作品画像';
+
+  @override
+  String get dataTransferExportCollection => 'コレクションの完全バックアップ';
+
+  @override
+  String get dataTransferExportAllActressImages => '全女優の作品画像';
+
+  @override
+  String get dataTransferNoWorkImages => '書き出せる保存済みの作品画像がありません。';
 
   @override
   String get dataTransferImportTitle => 'データをインポート';
-
-  @override
-  String get dataTransferImportSubtitle => 'ZIP バックアップを選択してすぐに復元します。';
 
   @override
   String get dataTransferPreparing => 'データを準備中…';
@@ -2499,9 +2513,6 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get scrapeSourceConnectionTitle => '取得元の接続状態';
 
   @override
-  String get scrapeSourceConnectionSubtitle => 'サイト接続テスト';
-
-  @override
   String get scrapeSourceRetest => '接続を再テスト';
 
   @override
@@ -2534,9 +2545,6 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get softwareUpdate => 'ソフトウェア更新';
-
-  @override
-  String get softwareUpdateDescription => 'AVACA の最新バージョンを確認してインストールします。';
 
   @override
   String get currentVersion => '現在のバージョン';
@@ -3042,13 +3050,7 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get settingsDataHealthTitle => 'データ健全性';
 
   @override
-  String get settingsDataHealthSubtitle => 'データ完全性とスクレイプの可観測性を確認します。';
-
-  @override
   String get settingsScrapeJobsTitle => 'スクレイプジョブ';
-
-  @override
-  String get settingsScrapeJobsSubtitle => 'キュー、復旧、一時停止、失敗再試行を確認します。';
 
   @override
   String get catalogFc2Lookup => 'FC2 品番検索';
@@ -3212,4 +3214,26 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get catalogFc2ReturnToProfile => '出演者ページに戻る';
+
+  @override
+  String get copyActressName => '女優名をコピー';
+
+  @override
+  String get actressNameCopied => '名前をコピーしました';
+
+  @override
+  String get scrapeJobRetryImages => '不足している画像を再試行';
+
+  @override
+  String get scrapeJobSearchingActress => '女優を検索中';
+
+  @override
+  String scrapeJobSourcePages(String pages, int count) {
+    return 'ページ $pages · 候補 $count 件';
+  }
+
+  @override
+  String scrapeJobFoundCandidates(int count) {
+    return '候補 $count 件を発見';
+  }
 }

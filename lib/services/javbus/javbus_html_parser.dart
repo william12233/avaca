@@ -8,6 +8,7 @@ import '../scrape/scrape_models.dart';
 import '../scrape/provenance_semantics.dart';
 import '../scrape/work_duration.dart';
 import 'javbus_models.dart';
+import 'official_cover_evidence.dart';
 import 'work_code.dart';
 
 class JavBusHtmlParser {
@@ -302,7 +303,9 @@ class JavBusHtmlParser {
   ) {
     final result = <Uri>[];
     final seen = <String>{};
-    for (final element in document.querySelectorAll('img, a')) {
+    final elements = document.querySelectorAll('img, a');
+    final cover = officialCoverEvidenceFromPage(code, elements);
+    for (final element in elements) {
       for (final attribute in const [
         'src',
         'data-src',
@@ -317,10 +320,18 @@ class JavBusHtmlParser {
         if (!_isImageEvidenceUri(uri) || !_evidenceMatchesCode(uri, code)) {
           continue;
         }
+        if (cover != null &&
+            uri.host.endsWith('.dmm.co.jp') &&
+            officialCoverPair(code, [uri])?.detail != cover) {
+          continue;
+        }
         if (seen.add(uri.toString())) {
           result.add(uri);
         }
       }
+    }
+    if (cover != null && officialCoverPair(code, result)?.detail != cover) {
+      result.insert(0, cover);
     }
     return List.unmodifiable(result);
   }

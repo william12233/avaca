@@ -24,6 +24,8 @@ import 'javbus/javbus_scrape_source.dart';
 import 'javbus/javbus_verification.dart';
 import 'javbus/prefix_route_repository.dart';
 import 'javbus/work_image_downloader.dart';
+import 'javbus/official_cover_evidence.dart';
+import 'scrape/provenance_semantics.dart';
 import 'javbus/work_image_policy.dart';
 import 'safe_image.dart';
 import 'scrape/scrape_category_classifier.dart';
@@ -406,6 +408,21 @@ class WorksScrapeService {
     }
   }
 
+  /// Retries only missing image variants for an existing collection entry.
+  Future<Set<WorkImageVariant>> repairWorkImages({
+    required int actressId,
+    required String code,
+    required Set<WorkImageVariant> variants,
+    required WorksScrapeCancellationToken cancellationToken,
+  }) => ScrapeHttpQueue(isStopped: () => cancellationToken.shouldStop).scope(
+    () => _repairWorkImages(
+      actressId: actressId,
+      code: code,
+      variants: variants,
+      cancellationToken: cancellationToken,
+    ),
+  );
+
   Future<WorksScrapeResult> _scrape({
     required int actressId,
     required String actressName,
@@ -448,48 +465,15 @@ class WorksScrapeService {
       targetActressName: name,
       targetAliases: aliases,
     );
-    final existingWorkStates = options.fillMissingOnly
-        ? _indexExistingWorks(await db.getWorksForActress(actressId))
-        : const <String, _ExistingWorkState>{};
-    final existingActress = await db.getActressById(actressId);
+    final existingWorksFuture = options.fillMissingOnly
+        ? db.getWorksForActress(actressId).then(_indexExistingWorks)
+        : Future.value(const <String, _ExistingWorkState>{});
+    final existingActressFuture = db.getActressById(actressId);
     final requestedWorkIds = ScrapeSourceRegistry.resolveWorksSources(
       settings.worksSources,
     );
     final usesJapaneseSources = requestedWorkIds.any(
       ScrapeWorksGroup.japanese.sources.contains,
-    );
-    final hasActressImage =
-        existingActress != null && _hasActressImage(existingActress);
-    final groupedPortraits = options.replaceActressImageByGroup != null;
-    final replaceJapanesePortrait =
-        usesJapaneseSources &&
-        options.replacesActressImageFor(ScrapeWorksGroup.japanese);
-    final replaceWesternPortrait =
-        requestedWorkIds.contains(perverzijaSource) &&
-        options.replacesActressImageFor(ScrapeWorksGroup.western);
-    final usesFc2Sources = requestedWorkIds.any((source) => source.isFc2);
-    final catalogReplacementSources = {
-      if (usesFc2Sources &&
-          options.replacesActressImageFor(ScrapeWorksGroup.fc2))
-        ...ScrapeWorksGroup.fc2.sources,
-      if (replaceWesternPortrait) perverzijaSource,
-    };
-    final replaceCatalogPortrait =
-        catalogReplacementSources.isNotEmpty &&
-        (!usesJapaneseSources || (groupedPortraits && hasActressImage));
-    final useCatalogPortraits =
-        existingActress != null &&
-        (replaceCatalogPortrait ||
-            (!usesJapaneseSources &&
-                !hasActressImage &&
-                (sources.containsKey(perverzijaSource) || usesFc2Sources)));
-    final detailsOptions = options.copyWith(
-      syncDetails: usesJapaneseSources && options.syncDetails,
-      replaceActressImage: replaceJapanesePortrait,
-    );
-    final fetchActressDetails = _shouldFetchActressDetails(
-      detailsOptions,
-      existingActress,
     );
     final fallbackId = settings.fallbackActressDetailsSource;
     final aliasSourceId = options.scrapeAliases ? settings.aliasSource : null;
@@ -508,9 +492,15 @@ class WorksScrapeService {
       settled.values,
     );
     final prefetched = <(ScrapeSourceId, String)>{};
+    final preparations = <Future<void>>[];
     final retryKeys = options.retryWorkCodes.map(_workCodeKey).toSet();
-    void prepareDetails(ScrapeSource source, List<ScrapeWorkSummary> page) {
-      if (requestedWorkIds.firstOrNull != source.id) return;
+    Future<void> prepareDetails(
+      ScrapeSource source,
+      List<ScrapeWorkSummary> page,
+    ) async {
+      if (requestedWorkIds.firstOrNull != source.id || page.isEmpty) return;
+      final existingWorkStates = await existingWorksFuture;
+      if (_isCancelled(cancellationToken)) return;
       for (final summary in page) {
         final evidence = scrapeWorkIdentityEvidenceForSummary(summary);
         final rawCode = summary.rawCode ?? summary.code;
@@ -588,7 +578,7 @@ class WorksScrapeService {
               includeWorks: includeWorks,
               onCollectionProgress: (progress) {
                 if (!_isCancelled(cancellationToken)) {
-                  prepareDetails(source, progress.newWorks);
+                  preparations.add(prepareDetails(source, progress.newWorks));
                 }
                 _notify(
                   onProgress,
@@ -630,6 +620,40 @@ class WorksScrapeService {
         includeWorks: true,
       );
     }
+    final existingActress = await existingActressFuture;
+    final hasActressImage =
+        existingActress != null && _hasActressImage(existingActress);
+    final groupedPortraits = options.replaceActressImageByGroup != null;
+    final replaceJapanesePortrait =
+        usesJapaneseSources &&
+        options.replacesActressImageFor(ScrapeWorksGroup.japanese);
+    final replaceWesternPortrait =
+        requestedWorkIds.contains(perverzijaSource) &&
+        options.replacesActressImageFor(ScrapeWorksGroup.western);
+    final usesFc2Sources = requestedWorkIds.any((source) => source.isFc2);
+    final catalogReplacementSources = {
+      if (usesFc2Sources &&
+          options.replacesActressImageFor(ScrapeWorksGroup.fc2))
+        ...ScrapeWorksGroup.fc2.sources,
+      if (replaceWesternPortrait) perverzijaSource,
+    };
+    final replaceCatalogPortrait =
+        catalogReplacementSources.isNotEmpty &&
+        (!usesJapaneseSources || (groupedPortraits && hasActressImage));
+    final useCatalogPortraits =
+        existingActress != null &&
+        (replaceCatalogPortrait ||
+            (!usesJapaneseSources &&
+                !hasActressImage &&
+                (sources.containsKey(perverzijaSource) || usesFc2Sources)));
+    final detailsOptions = options.copyWith(
+      syncDetails: usesJapaneseSources && options.syncDetails,
+      replaceActressImage: replaceJapanesePortrait,
+    );
+    final fetchActressDetails = _shouldFetchActressDetails(
+      detailsOptions,
+      existingActress,
+    );
     final auxiliarySourceIds = <ScrapeSourceId>{
       if (fetchActressDetails) settings.actressDetailsSource,
       ?aliasSourceId,
@@ -642,6 +666,7 @@ class WorksScrapeService {
       );
     }
 
+    final existingWorkStates = await existingWorksFuture;
     final sourcePipelines = _runConditionalWorkPipelines(
       requestedWorkIds: requestedWorkIds,
       collectedById: collectedById,
@@ -790,6 +815,8 @@ class WorksScrapeService {
     }
 
     final pipelineResults = await sourcePipelines;
+    await Future.wait(preparations);
+    await requests.drainPreparations();
     if (_retiredCovers.isNotEmpty) {
       for (final cover in _retiredCovers) {
         evictFrameFileImage(cover);
@@ -1271,8 +1298,25 @@ class WorksScrapeService {
         }
       }
     }
+    final imageEvidence = <Uri>{...primary.originalImageEvidenceUris};
+    if (officialCoverPair(work.code, imageEvidence) == null) {
+      for (final detail in matchedDetails) {
+        if (_sameCoverWork(primary, detail)) {
+          imageEvidence.addAll(detail.originalImageEvidenceUris);
+        }
+      }
+    }
+    if (requiresExactOfficialCover(work.code) && imageEvidence.isEmpty) {
+      final matching = await _findExactCoverDetails(
+        primary,
+        requests,
+        cancellationToken,
+      );
+      imageEvidence.addAll(matching?.originalImageEvidenceUris ?? const []);
+    }
     return primary.copyWith(
       durationMinutes: runtime?.durationMinutes,
+      originalImageEvidenceUris: imageEvidence.toList(growable: false),
       performers: [
         for (final detail in matchedDetails)
           for (final performer in detail.performers ?? const <WorkPerformer>[])
@@ -1304,23 +1348,30 @@ class WorksScrapeService {
     );
   }
 
-  Map<String, _ExistingWorkState> _indexExistingWorks(
-    Iterable<Map<String, Object?>> rows,
-  ) {
+  Future<Map<String, _ExistingWorkState>> _indexExistingWorks(
+    List<Map<String, Object?>> rows,
+  ) async {
     final result = <String, _ExistingWorkState>{};
-    for (final row in rows) {
-      final rawCode = row['code']?.toString().trim() ?? '';
-      if (rawCode.isEmpty) continue;
-      final canonicalCode = scrapeWorkCanonicalStorageCode(rawCode) ?? rawCode;
-      result[_workCodeKey(canonicalCode)] = _ExistingWorkState(
-        needsScrape: _existingWorkNeedsScrape(row),
-        hasDuration: _hasStoredValue(row['duration_minutes']),
+    // Limit outstanding filesystem calls even for a large collection.
+    const batchSize = 8;
+    for (var offset = 0; offset < rows.length; offset += batchSize) {
+      await Future.wait(
+        rows.skip(offset).take(batchSize).map((row) async {
+          final rawCode = row['code']?.toString().trim() ?? '';
+          if (rawCode.isEmpty) return;
+          final canonicalCode =
+              scrapeWorkCanonicalStorageCode(rawCode) ?? rawCode;
+          result[_workCodeKey(canonicalCode)] = _ExistingWorkState(
+            needsScrape: await _existingWorkNeedsScrape(row),
+            hasDuration: _hasStoredValue(row['duration_minutes']),
+          );
+        }),
       );
     }
     return result;
   }
 
-  bool _existingWorkNeedsScrape(Map<String, Object?> row) {
+  Future<bool> _existingWorkNeedsScrape(Map<String, Object?> row) async {
     const metadataFields = <String>[
       'title',
       'release_date',
@@ -1334,7 +1385,7 @@ class WorksScrapeService {
     }
     for (final field in <String>['card_image_path', 'detail_image_path']) {
       final value = row[field]?.toString().trim() ?? '';
-      if (value.isEmpty || !File(value).existsSync()) return true;
+      if (value.isEmpty || !await File(value).exists()) return true;
     }
     return false;
   }

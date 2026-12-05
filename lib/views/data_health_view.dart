@@ -242,8 +242,13 @@ class _DataHealthViewState extends State<DataHealthView> {
     );
   }
 
-  Widget _healthTile(String label, int value) =>
-      ListTile(dense: true, title: Text(label), trailing: Text('$value'));
+  Widget _healthTile(String label, int value) => ListTile(
+    dense: true,
+    contentPadding: AppLayoutTokens.settingsTilePadding,
+    titleAlignment: ListTileTitleAlignment.center,
+    title: Text(label),
+    trailing: Text('$value'),
+  );
 
   Widget _mapSection(
     BuildContext context,
@@ -253,6 +258,7 @@ class _DataHealthViewState extends State<DataHealthView> {
     return AppCard(
       margin: EdgeInsets.zero,
       child: ExpansionTile(
+        tilePadding: AppLayoutTokens.settingsTilePadding,
         expansionAnimationStyle: AppMotion.instantIfReduced(context),
         shape: const Border(),
         collapsedShape: const Border(),

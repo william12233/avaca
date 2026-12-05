@@ -232,16 +232,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get motionEffects => 'Motion Effects';
 
   @override
+  String get motionPreviewDisable => 'Turn off motion effects';
+
+  @override
+  String get motionPreviewEnable => 'Turn on motion effects';
+
+  @override
   String get motionEffectsSystemReduced =>
       'Your system is set to reduce motion';
-
-  @override
-  String get motionPreviewPlaying =>
-      'Motion preview: smooth transition from collection to details';
-
-  @override
-  String get motionPreviewStill =>
-      'Still preview: collection and details side by side';
 
   @override
   String get actressLabelBorders => 'Actress card label colors';
@@ -559,10 +557,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get scrapeCategoryVr => 'VR';
 
   @override
-  String get scrapeCategorySourceSupport =>
-      'Source support: AVBase and AV-Wiki use catalog tags; JavBus reads work details.';
-
-  @override
   String get syncActressDetails => 'Sync profile details';
 
   @override
@@ -776,15 +770,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dataTransferExportTitle => 'Export data';
 
   @override
-  String get dataTransferExportSubtitle =>
-      'Choose a destination for a complete ZIP backup.';
+  String get dataTransferExportSingleActressImages =>
+      'Single actress work images';
+
+  @override
+  String get dataTransferExportCollection => 'Complete collection backup';
+
+  @override
+  String get dataTransferExportAllActressImages => 'All actress work images';
+
+  @override
+  String get dataTransferNoWorkImages =>
+      'There are no saved work images to export.';
 
   @override
   String get dataTransferImportTitle => 'Import data';
-
-  @override
-  String get dataTransferImportSubtitle =>
-      'Choose a ZIP backup to restore it for immediate use.';
 
   @override
   String get dataTransferPreparing => 'Preparing data…';
@@ -918,9 +918,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get scrapeSourceConnectionTitle => 'Scrape source connections';
 
   @override
-  String get scrapeSourceConnectionSubtitle => 'Website connection test';
-
-  @override
   String get scrapeSourceRetest => 'Retest connections';
 
   @override
@@ -953,10 +950,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get softwareUpdate => 'Software update';
-
-  @override
-  String get softwareUpdateDescription =>
-      'Check for and install the latest AVACA version.';
 
   @override
   String get currentVersion => 'Current version';
@@ -1478,15 +1471,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsDataHealthTitle => 'Data health';
 
   @override
-  String get settingsDataHealthSubtitle =>
-      'Inspect data completeness and scrape observability.';
-
-  @override
   String get settingsScrapeJobsTitle => 'Scrape jobs';
-
-  @override
-  String get settingsScrapeJobsSubtitle =>
-      'Inspect queue, recovery, pause, and failed-work retry.';
 
   @override
   String get catalogFc2Lookup => 'Look up FC2 number';
@@ -1659,4 +1644,26 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get catalogFc2ReturnToProfile => 'Return to performer page';
+
+  @override
+  String get copyActressName => 'Copy actress name';
+
+  @override
+  String get actressNameCopied => 'Name copied';
+
+  @override
+  String get scrapeJobRetryImages => 'Retry missing images';
+
+  @override
+  String get scrapeJobSearchingActress => 'Searching for the actress';
+
+  @override
+  String scrapeJobSourcePages(String pages, int count) {
+    return 'Page $pages · $count candidates';
+  }
+
+  @override
+  String scrapeJobFoundCandidates(int count) {
+    return '$count candidates found';
+  }
 }

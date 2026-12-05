@@ -5,12 +5,16 @@ import '../l10n/app_localizations.dart';
 class AppMotionPreview extends StatefulWidget {
   const AppMotionPreview({
     super.key,
-    required this.animate,
+    required this.play,
+    required this.motionEnabled,
     required this.radius,
+    required this.onChanged,
   });
 
-  final bool animate;
+  final bool play;
+  final bool motionEnabled;
   final BorderRadius radius;
+  final ValueChanged<bool> onChanged;
 
   @override
   State<AppMotionPreview> createState() => _AppMotionPreviewState();
@@ -51,12 +55,12 @@ class _AppMotionPreviewState extends State<AppMotionPreview>
   @override
   void didUpdateWidget(AppMotionPreview oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.animate && !oldWidget.animate) _loop.value = 0;
+    if (widget.play && !oldWidget.play) _loop.value = 0;
     _updatePlayback();
   }
 
   void _updatePlayback() {
-    if (widget.animate && _foreground && _routeVisible) {
+    if (widget.play && _foreground && _routeVisible) {
       if (!_loop.isAnimating) _loop.repeat();
     } else {
       _loop.stop();
@@ -74,25 +78,55 @@ class _AppMotionPreviewState extends State<AppMotionPreview>
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
-    return Semantics(
-      key: const ValueKey('appearance-motion-sample'),
-      label: widget.animate
-          ? l10n.motionPreviewPlaying
-          : l10n.motionPreviewStill,
-      child: ExcludeSemantics(
-        child: RepaintBoundary(
-          child: ClipRRect(
-            borderRadius: widget.radius,
-            child: SizedBox(
-              height: 104,
-              child: CustomPaint(
-                painter: _MotionDiagram(
-                  scheme: scheme,
-                  loop: widget.animate ? _loop : null,
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 400),
+        child: Row(
+          spacing: 10,
+          children: [
+            for (final smooth in const [false, true])
+              Expanded(
+                child: Semantics(
+                  key: ValueKey('appearance-motion-$smooth'),
+                  label: smooth
+                      ? l10n.motionPreviewEnable
+                      : l10n.motionPreviewDisable,
+                  button: true,
+                  selected: widget.motionEnabled == smooth,
+                  child: Ink(
+                    decoration: BoxDecoration(
+                      borderRadius: widget.radius,
+                      color: scheme.surfaceContainer,
+                      border: widget.motionEnabled == smooth
+                          ? Border.all(color: scheme.onSurface, width: 1.5)
+                          : null,
+                    ),
+                    child: InkWell(
+                      borderRadius: widget.radius,
+                      onTap: () => widget.onChanged(smooth),
+                      child: Padding(
+                        padding: const EdgeInsets.all(3),
+                        child: RepaintBoundary(
+                          child: ClipRRect(
+                            borderRadius: widget.radius,
+                            child: SizedBox(
+                              height: 86,
+                              child: CustomPaint(
+                                painter: _MotionDiagram(
+                                  scheme: scheme,
+                                  loop: widget.play ? _loop : null,
+                                  smooth: smooth,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
+          ],
         ),
       ),
     );
@@ -100,17 +134,22 @@ class _AppMotionPreviewState extends State<AppMotionPreview>
 }
 
 class _MotionDiagram extends CustomPainter {
-  _MotionDiagram({required this.scheme, required this.loop})
-    : super(repaint: loop);
+  _MotionDiagram({
+    required this.scheme,
+    required this.loop,
+    required this.smooth,
+  }) : super(repaint: loop);
 
   final ColorScheme scheme;
   final Animation<double>? loop;
-  static const _windowRadius = 10.0;
+  final bool smooth;
+  static const _designHeight = 74.0;
 
   // Hold the initial and final scenes so the transition can be read at a glance.
   double get _reveal {
     final time = loop?.value;
-    if (time == null) return 1;
+    if (time == null) return smooth ? 1 : 0;
+    if (!smooth) return time >= 0.32 && time < 0.77 ? 1 : 0;
     if (time < 0.53) {
       return const Interval(
         0.22,
@@ -133,40 +172,14 @@ class _MotionDiagram extends CustomPainter {
         ? const Color(0xFF72D3C9)
         : const Color(0xFF287E77);
     final muted = scheme.onSurfaceVariant.withValues(alpha: 0.28);
-    final panel = scheme.surfaceContainerHighest;
-    canvas.drawRect(Offset.zero & size, Paint()..color = scheme.surface);
-    final stageWidth = size.width.clamp(0.0, 340.0);
-    final left = (size.width - stageWidth) / 2 + 13;
-    final width = (stageWidth - 56) / 2;
-    final list = Rect.fromLTWH(left, 15, width, 74);
-    final detail = list.shift(Offset(width + 30, 0));
-    _rounded(canvas, list, panel, _windowRadius);
-    _rounded(canvas, detail, panel, _windowRadius);
-    _list(canvas, list, accent, muted, 1);
-
-    final gap = Offset((list.right + detail.left) / 2, size.height / 2);
-    final arrow = Path()
-      ..moveTo(gap.dx - 2, gap.dy - 4)
-      ..lineTo(gap.dx + 2, gap.dy)
-      ..lineTo(gap.dx - 2, gap.dy + 4);
-    canvas.drawPath(
-      arrow,
-      Paint()
-        ..color = scheme.onSurfaceVariant.withValues(alpha: 0.65)
-        ..style = PaintingStyle.stroke
-        ..strokeCap = StrokeCap.round
-        ..strokeWidth = 1.5,
-    );
-
+    final stage = Rect.fromLTWH(0, 0, size.width, _designHeight);
     final reveal = _reveal;
     canvas.save();
-    canvas.clipRRect(
-      RRect.fromRectAndRadius(detail, const Radius.circular(_windowRadius)),
-    );
+    canvas.scale(1, size.height / _designHeight);
     if (reveal < 1) {
       _list(
         canvas,
-        detail.shift(Offset(-12 * reveal, 0)),
+        stage.shift(Offset(-12 * reveal, 0)),
         accent,
         muted,
         1 - reveal,
@@ -175,7 +188,7 @@ class _MotionDiagram extends CustomPainter {
     if (reveal > 0) {
       _detail(
         canvas,
-        detail.shift(Offset(13 * (1 - reveal), 0)),
+        stage.shift(Offset(13 * (1 - reveal), 0)),
         accent,
         muted,
         reveal,
@@ -285,5 +298,7 @@ class _MotionDiagram extends CustomPainter {
 
   @override
   bool shouldRepaint(_MotionDiagram oldDelegate) =>
-      scheme != oldDelegate.scheme || loop != oldDelegate.loop;
+      scheme != oldDelegate.scheme ||
+      loop != oldDelegate.loop ||
+      smooth != oldDelegate.smooth;
 }

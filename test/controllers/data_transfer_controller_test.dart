@@ -86,6 +86,41 @@ void main() {
     expect(controller.phase, DataTransferPhase.success);
   });
 
+  test('cancelling the work image save releases the busy guard', () async {
+    final image = File('${database.imgDir}/cover.jpg');
+    await image.writeAsBytes([1, 2, 3]);
+    final sqlite = await database.database;
+    final actressId = await sqlite.insert('actresses', {'name': '未歩なな'});
+    final workId = await sqlite.insert('works', {
+      'code': 'SONE-561',
+      'title': 'Example',
+      'card_image_path': image.path,
+    });
+    await sqlite.insert('actress_works', {
+      'actress_id': actressId,
+      'work_id': workId,
+    });
+    final picker = _FakePicker();
+    final controller = DataTransferController(
+      service: DataTransferService(db: database),
+      picker: picker,
+    );
+    addTearDown(controller.dispose);
+
+    final result = await controller.exportData(
+      scope: DataTransferExportScope.singleActressImages,
+      actressId: actressId,
+    );
+
+    expect(result.cancelled, isTrue);
+    expect(controller.isBusy, isFalse);
+    expect(controller.phase, DataTransferPhase.idle);
+    expect(
+      ZipDecoder().decodeBytes(picker.savedBytes!).files.single.name,
+      '未歩なな/SONE-561ps.jpg',
+    );
+  });
+
   test('invalid import reports an error and releases the busy guard', () async {
     final picker = _FakePicker()..importBytes = Uint8List.fromList([1, 2, 3]);
     final controller = DataTransferController(

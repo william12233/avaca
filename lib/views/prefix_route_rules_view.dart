@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 
 import '../components/app_glass_components.dart';
 import '../components/app_glass_menus.dart';
-import '../components/app_help_tooltip.dart';
 import '../components/app_snackbar.dart';
 import '../controllers/prefix_route_file_transfer.dart';
 import '../core/app_motion.dart';
@@ -251,14 +250,17 @@ class _PrefixRouteRulesBodyState extends State<PrefixRouteRulesBody> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  AppHelpTitleRow(
-                    message: localizations.prefixRouteRulesSubtitle,
-                    title: Text(
+                  if (!widget.shrinkWrap) ...[
+                    Text(
                       localizations.prefixRouteRulesTitle,
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
+                    const SizedBox(height: 4),
+                  ],
+                  Text(
+                    localizations.prefixRouteRulesSubtitle,
+                    style: Theme.of(context).textTheme.bodySmall,
                   ),
-                  const SizedBox(height: 4),
                   Text(localizations.prefixRouteRuleCount(_rules.length)),
                 ],
               ),
@@ -304,6 +306,8 @@ class _PrefixRouteRulesBodyState extends State<PrefixRouteRulesBody> {
       color: Theme.of(context).colorScheme.surfaceContainerHighest,
       child: ListTile(
         key: ValueKey('prefix-route-rule-${rule.prefix}'),
+        contentPadding: AppLayoutTokens.settingsTilePadding,
+        titleAlignment: ListTileTitleAlignment.center,
         onTap: () => _openDetail(rule),
         leading: Icon(status.$1, color: status.$2),
         title: Text(rule.prefix, maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -384,19 +388,17 @@ class _PrefixRouteRulesBodyState extends State<PrefixRouteRulesBody> {
                 RadioListTile<bool>(
                   value: false,
                   minTileHeight: tokens.controlHeight,
-                  title: AppHelpTitleRow(
-                    message:
-                        localizations.prefixRouteExportRulesOnlyDescription,
-                    title: Text(localizations.prefixRouteExportRulesOnly),
+                  title: Text(localizations.prefixRouteExportRulesOnly),
+                  subtitle: Text(
+                    localizations.prefixRouteExportRulesOnlyDescription,
                   ),
                 ),
                 RadioListTile<bool>(
                   value: true,
                   minTileHeight: tokens.controlHeight,
-                  title: AppHelpTitleRow(
-                    message: localizations
-                        .prefixRouteExportWithStatisticsDescription,
-                    title: Text(localizations.prefixRouteExportWithStatistics),
+                  title: Text(localizations.prefixRouteExportWithStatistics),
+                  subtitle: Text(
+                    localizations.prefixRouteExportWithStatisticsDescription,
                   ),
                 ),
               ],
@@ -738,20 +740,16 @@ class _PrefixRouteRuleDetailSheetState
               for (final candidate in _rule.candidates)
                 _candidateTile(context, candidate),
               const SizedBox(height: 16),
-              AppHelpTitleRow(
-                message: manual == null
-                    ? localizations.prefixRouteAutomaticDescription
-                    : localizations.prefixRouteManualDescription,
-                title: Text(
-                  localizations.prefixRouteManualOverride,
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
+              Text(
+                localizations.prefixRouteManualOverride,
+                style: Theme.of(context).textTheme.titleSmall,
               ),
               const SizedBox(height: 4),
-              SizedBox(
-                height: tokens.controlHeight,
+              ConstrainedBox(
+                constraints: BoxConstraints(minHeight: tokens.controlHeight),
                 child: AppDropdownField<WorkImageNormalizationFamily?>(
                   initialValue: manual,
+                  isExpanded: true,
                   elevation: 3,
                   dropdownColor: colorScheme.surfaceContainer,
                   borderRadius: menuRadius,
@@ -782,6 +780,13 @@ class _PrefixRouteRuleDetailSheetState
                   ],
                   onChanged: _isBusy ? null : _setManual,
                 ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                manual == null
+                    ? localizations.prefixRouteAutomaticDescription
+                    : localizations.prefixRouteManualDescription,
+                style: Theme.of(context).textTheme.bodySmall,
               ),
               const SizedBox(height: 16),
               OutlinedButton.icon(
@@ -819,6 +824,8 @@ class _PrefixRouteRuleDetailSheetState
       color: Theme.of(context).colorScheme.surfaceContainer,
       child: ListTile(
         dense: true,
+        contentPadding: AppLayoutTokens.settingsTilePadding,
+        titleAlignment: ListTileTitleAlignment.center,
         title: Text(_familyLabel(context, candidate.family)),
         subtitle: Text(
           '${localizations.prefixRouteSuccessCount(candidate.successCount)} · '

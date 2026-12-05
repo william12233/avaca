@@ -1,3 +1,6 @@
+import 'package:avaca/services/avbase/avbase_html_parser.dart';
+import 'package:avaca/services/avwiki/avwiki_html_parser.dart';
+import 'package:avaca/services/javbus/official_cover_evidence.dart';
 import 'package:avaca/services/javbus/prefix_route_repository.dart';
 import 'package:avaca/services/javbus/work_image_downloader.dart';
 import 'package:avaca/services/javbus/work_image_learned_route.dart';
@@ -7,6 +10,83 @@ import 'package:image/image.dart' as image;
 
 void main() {
   const parser = WorkImageEvidenceRouteParser();
+
+  for (final (code, product) in [
+    ('NAAC-043B', 'h_706naac00043b'),
+    ('NAAC-029B', 'h_706naac00029b'),
+    ('SS-112', 'h_1231ss00112'),
+    ('SS-092', 'h_1231ss00092'),
+  ]) {
+    test('downloads the official pair for $code without guessing a maker', () async {
+      final link = Uri.https('al.fanza.co.jp', '/', {
+        'lurl': 'https://video.dmm.co.jp/av/content/?id=$product',
+      });
+      final img =
+          'https://pics.dmm.co.jp/digital/video/$product/${product}pl.jpg?f=webp';
+      final references = '<a href="$link">FANZA</a><img data-src="$img">';
+      final List<Uri> evidence;
+      if (code.startsWith('NAAC-')) {
+        evidence = AvWikiHtmlParser()
+            .parseWorkPage(
+              '<main><article><h1>作品</h1><dl class="dltable"><dt>メーカー品番</dt>'
+              '<dd>$code</dd></dl>$references</article></main>',
+              pageUri: Uri.https('av-wiki.net', '/${code.toLowerCase()}/'),
+            )
+            .originalImageEvidenceUris;
+      } else {
+        evidence = AvBaseHtmlParser()
+            .parseWorkPage(
+              '<h1>作品</h1>$references',
+              pageUri: Uri.https('www.avbase.net', '/works/finepictures:$code'),
+            )
+            .originalImageEvidenceUris;
+      }
+      final bytes = image.encodePng(image.Image(width: 300, height: 450));
+      final transport = _FakeBinaryTransport([
+        BinaryResponse(statusCode: 200, bodyBytes: bytes),
+        BinaryResponse(statusCode: 200, bodyBytes: bytes),
+      ]);
+      final downloader = WorkImageDownloader(transport: transport);
+      for (final variant in WorkImageVariant.values) {
+        await downloader.fetch(
+          code: code,
+          originalImageEvidenceUris: evidence,
+          variant: variant,
+        );
+      }
+      expect(transport.requested.map((uri) => uri.toString()), [
+        'https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/$product/${product}ps.jpg',
+        'https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/$product/${product}pl.jpg',
+      ]);
+    });
+  }
+
+  test('rejects same-number SS ambiguity and mismatched EX editions', () async {
+    Uri cover(String id) => Uri.https(
+      'awsimgsrc.dmm.co.jp',
+      '/pics_dig/digital/video/$id/${id}pl.jpg',
+    );
+    expect(officialCoverPair('SS-112', [cover('h_1231ss00112ex')]), isNull);
+    expect(officialCoverPair('SS-112EX', [cover('h_1231ss00112')]), isNull);
+    final transport = _FakeBinaryTransport([]);
+    await expectLater(
+      WorkImageDownloader(transport: transport).fetch(
+        code: 'SS-112',
+        variant: WorkImageVariant.card,
+        originalImageEvidenceUris: [
+          cover('h_1231ss00112'),
+          cover('h_113ss00112'),
+        ],
+      ),
+      throwsA(isA<WorkImageDownloadException>()),
+    );
+    expect(transport.requested, isEmpty);
+    final exact = officialCoverEvidence('SS-112', [
+      'https://video.dmm.co.jp/av/content/?id=h_1231ss00112',
+      cover('h_113ss00112').toString(),
+    ]);
+    expect(exact, cover('h_1231ss00112'));
+  });
 
   test('parses the NAAC DMM evidence into a safe ps/pl descriptor', () {
     final descriptor = parser.parse(

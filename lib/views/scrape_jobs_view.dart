@@ -165,6 +165,8 @@ class _ScrapeJobsViewState extends State<ScrapeJobsView> {
                 : BorderSide.none,
           ),
           child: ListTile(
+            contentPadding: AppLayoutTokens.settingsTilePadding,
+            titleAlignment: ListTileTitleAlignment.center,
             leading: _stateIcon(job.state),
             title: Text(job.actressNameSnapshot),
             subtitle: Column(

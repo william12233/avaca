@@ -73,6 +73,29 @@ class _FailingAppDatabase extends _FakeAppDatabase {
 }
 
 void main() {
+  for (final size in [const Size(390, 844), const Size(1440, 900)]) {
+    testWidgets('copies the displayed name with one tap at ${size.width}', (
+      tester,
+    ) async {
+      String? copied;
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      await _pumpDetail(tester, size: size);
+      await tester.tap(find.text('已儲存名稱').first);
+      await tester.pump();
+      expect(copied, '已儲存名稱');
+      expect(find.text('已複製姓名'), findsOneWidget);
+    });
+  }
+
   testWidgets('changes an avatar through import or local work previews', (
     tester,
   ) async {

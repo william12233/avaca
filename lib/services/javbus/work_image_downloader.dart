@@ -8,6 +8,7 @@ import 'package:image/image.dart' as image;
 import '../http_safety.dart';
 import '../safe_image.dart';
 import '../scrape/work_code_canonicalizer.dart';
+import 'official_cover_evidence.dart';
 import 'prefix_route_repository.dart';
 import 'work_image_learned_route.dart';
 import 'work_image_policy.dart';
@@ -161,6 +162,54 @@ class WorkImageDownloader {
     }
 
     final prefix = canonicalWorkCodePrefix(code);
+    final repository = _routeRouter.repository;
+    await repository.ensureLoaded();
+    final legacyRuleAtStart = prefix == null
+        ? null
+        : repository.ruleFor(prefix);
+    if (legacyRuleAtStart?.manualOverride == null) {
+      final exact = officialCoverPair(code, originalImageEvidenceUris);
+      if (exact != null) {
+        final uri = variant == WorkImageVariant.card
+            ? exact.card
+            : exact.detail;
+        try {
+          final revision = prefix == null
+              ? null
+              : repository.revisionTokenFor(prefix);
+          final result = await _probeUri(uri);
+          if (prefix != null &&
+              evidenceRouteLearningEnabled &&
+              !requiresExactOfficialCover(code)) {
+            final descriptor = _evidenceParser.parse(
+              evidenceUri: uri,
+              code: code,
+            );
+            if (descriptor != null) {
+              await repository.recordLearnedSuccess(
+                prefix: prefix,
+                descriptor: descriptor,
+                workCode: code,
+                evidenceUri: uri,
+                expectedRevisionToken: revision,
+              );
+            }
+          }
+          return _downloaded(result);
+        } on WorkImageRouteProbeException catch (error) {
+          if (requiresExactOfficialCover(code) ||
+              error.kind != WorkImageRouteProbeFailureKind.definitiveMiss) {
+            throw _downloadException(error);
+          }
+        }
+      }
+      if (requiresExactOfficialCover(code)) {
+        throw WorkImageDownloadException(
+          _diagnosticUri,
+          kind: WorkImageDownloadFailureKind.definitiveRouteMiss,
+        );
+      }
+    }
     if (prefix == null) {
       throw WorkImageDownloadException(
         _diagnosticUri,
@@ -170,10 +219,6 @@ class WorkImageDownloader {
 
     final canonicalCode =
         canonicalizeWorkCode(code) ?? code.trim().toUpperCase();
-    final repository = _routeRouter.repository;
-    await repository.ensureLoaded();
-    final legacyRuleAtStart = repository.ruleFor(prefix);
-
     if (evidenceRouteLearningEnabled &&
         legacyRuleAtStart?.manualOverride == null) {
       final learned = await _tryLearnedCandidates(

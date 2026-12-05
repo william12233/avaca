@@ -16,7 +16,6 @@ import '../components/app_appearance_controls.dart';
 import '../components/app_glass_surface.dart';
 import '../components/app_glass_components.dart';
 import '../components/app_glass_menus.dart';
-import '../components/app_help_tooltip.dart';
 import '../components/app_scaffold.dart';
 import '../components/app_snackbar.dart';
 import '../components/javbus_verification_dialog.dart';
@@ -104,24 +103,12 @@ Widget _settingsCard(
   ),
 );
 
-Widget _settingsOptionTitle(
-  BuildContext context, {
-  required String title,
-  String? helpText,
-}) {
-  if (helpText == null || helpText.isEmpty) {
-    return Text(title);
-  }
-  return AppHelpTitleRow(title: Text(title), message: helpText);
-}
-
 Widget _settingsExpansionCard({
   required AppLayoutTokens tokens,
   required BuildContext context,
   required String feedbackId,
   IconData? icon,
   required String title,
-  String? helpText,
   double? minVerticalPadding,
   required Widget child,
 }) {
@@ -129,10 +116,9 @@ Widget _settingsExpansionCard({
   final color = colorScheme.surfaceContainerHighest;
   final fill = AppSurfaces.of(context).clearForGlass(color);
   const shape = RoundedRectangleBorder(borderRadius: _settingsPanelRadius);
-  final hasHelp = helpText != null && helpText.isNotEmpty;
   final expansionTile = ExpansionTile(
     key: PageStorageKey(feedbackId),
-    tilePadding: const EdgeInsets.symmetric(horizontal: 16),
+    tilePadding: AppLayoutTokens.settingsTilePadding,
     minTileHeight: tokens.controlHeight,
     childrenPadding: const EdgeInsets.fromLTRB(
       16,
@@ -147,7 +133,7 @@ Widget _settingsExpansionCard({
     clipBehavior: Clip.antiAlias,
     expansionAnimationStyle: AppMotion.expansionOf(context),
     leading: icon == null ? null : Icon(icon),
-    title: _settingsOptionTitle(context, title: title, helpText: helpText),
+    title: Text(title),
     children: [child],
   );
   return _SettingsTapFeedback(
@@ -156,9 +142,8 @@ Widget _settingsExpansionCard({
       color: color,
       borderRadius: _settingsPanelRadius,
       grouped: true,
-      child: hasHelp || minVerticalPadding != null
+      child: minVerticalPadding != null
           ? ListTileTheme.merge(
-              horizontalTitleGap: hasHelp ? AppHelpTitleRow.gap : null,
               minVerticalPadding: minVerticalPadding,
               child: expansionTile,
             )
@@ -237,7 +222,11 @@ class _SettingsInteractionTheme extends StatelessWidget {
         radioTheme: base.radioTheme.copyWith(overlayColor: overlayColor),
         switchTheme: base.switchTheme.copyWith(overlayColor: overlayColor),
       ),
-      child: child,
+      child: ListTileTheme.merge(
+        contentPadding: AppLayoutTokens.settingsTilePadding,
+        titleAlignment: ListTileTitleAlignment.center,
+        child: child,
+      ),
     );
   }
 }
@@ -426,6 +415,7 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
   bool _savingAppearancePreference = false;
   late final SettingsController controller;
   late final DataTransferController dataTransferController;
+  DataTransferExportScope? _activeExportScope;
   late final SoftwareUpdateController updateController;
 
   @override
@@ -615,28 +605,18 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
     );
   }
 
-  Widget _settingsTitle(
-    BuildContext context, {
-    required String title,
-    String? helpText,
-  }) {
-    return _settingsOptionTitle(context, title: title, helpText: helpText);
-  }
-
   Widget _settingsActionCard({
     required AppLayoutTokens tokens,
     required BuildContext context,
     required String feedbackId,
     required IconData icon,
     required String title,
-    String? helpText,
     String? statusText,
     required bool enabled,
     required VoidCallback onTap,
     Widget? trailing,
   }) {
     final colorScheme = Theme.of(context).colorScheme;
-    final hasHelp = helpText != null && helpText.isNotEmpty;
     return _SettingsTapFeedback(
       id: feedbackId,
       child: _settingsCard(
@@ -646,10 +626,9 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
           key: ValueKey(feedbackId),
           enabled: enabled,
           minTileHeight: tokens.controlHeight,
-          minVerticalPadding: 0,
+          minVerticalPadding: statusText == null ? 0 : 8,
           leading: Icon(icon),
-          horizontalTitleGap: hasHelp ? AppHelpTitleRow.gap : null,
-          title: _settingsTitle(context, title: title, helpText: helpText),
+          title: Text(title),
           subtitle: statusText == null ? null : Text(statusText),
           trailing: trailing ?? const Icon(Icons.chevron_right),
           onTap: enabled ? onTap : null,

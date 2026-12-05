@@ -535,23 +535,23 @@ abstract class AppLocalizations {
   /// **'動態效果'**
   String get motionEffects;
 
+  /// No description provided for @motionPreviewDisable.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'關閉動態效果'**
+  String get motionPreviewDisable;
+
+  /// No description provided for @motionPreviewEnable.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'開啟動態效果'**
+  String get motionPreviewEnable;
+
   /// No description provided for @motionEffectsSystemReduced.
   ///
   /// In zh_TW, this message translates to:
   /// **'系統已開啟減少動態效果'**
   String get motionEffectsSystemReduced;
-
-  /// No description provided for @motionPreviewPlaying.
-  ///
-  /// In zh_TW, this message translates to:
-  /// **'動效示意：收藏列表平滑切換至詳情'**
-  String get motionPreviewPlaying;
-
-  /// No description provided for @motionPreviewStill.
-  ///
-  /// In zh_TW, this message translates to:
-  /// **'靜態示意：收藏列表和詳情的切換前後'**
-  String get motionPreviewStill;
 
   /// No description provided for @actressLabelBorders.
   ///
@@ -1159,12 +1159,6 @@ abstract class AppLocalizations {
   /// **'VR'**
   String get scrapeCategoryVr;
 
-  /// No description provided for @scrapeCategorySourceSupport.
-  ///
-  /// In zh_TW, this message translates to:
-  /// **'來源支援：AVBase 和 AV-Wiki 使用目錄標籤；JavBus 讀取作品詳情。'**
-  String get scrapeCategorySourceSupport;
-
   /// No description provided for @syncActressDetails.
   ///
   /// In zh_TW, this message translates to:
@@ -1549,23 +1543,35 @@ abstract class AppLocalizations {
   /// **'匯出資料'**
   String get dataTransferExportTitle;
 
-  /// No description provided for @dataTransferExportSubtitle.
+  /// No description provided for @dataTransferExportSingleActressImages.
   ///
   /// In zh_TW, this message translates to:
-  /// **'選擇位置儲存完整 ZIP 備份。'**
-  String get dataTransferExportSubtitle;
+  /// **'單女優圖'**
+  String get dataTransferExportSingleActressImages;
+
+  /// No description provided for @dataTransferExportCollection.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'完整收藏資料'**
+  String get dataTransferExportCollection;
+
+  /// No description provided for @dataTransferExportAllActressImages.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'全部女優圖'**
+  String get dataTransferExportAllActressImages;
+
+  /// No description provided for @dataTransferNoWorkImages.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'沒有可匯出的已儲存作品圖片。'**
+  String get dataTransferNoWorkImages;
 
   /// No description provided for @dataTransferImportTitle.
   ///
   /// In zh_TW, this message translates to:
   /// **'匯入資料'**
   String get dataTransferImportTitle;
-
-  /// No description provided for @dataTransferImportSubtitle.
-  ///
-  /// In zh_TW, this message translates to:
-  /// **'選擇 ZIP 備份並直接還原到目前資料庫。'**
-  String get dataTransferImportSubtitle;
 
   /// No description provided for @dataTransferPreparing.
   ///
@@ -1795,12 +1801,6 @@ abstract class AppLocalizations {
   /// **'網站連線狀態'**
   String get scrapeSourceConnectionTitle;
 
-  /// No description provided for @scrapeSourceConnectionSubtitle.
-  ///
-  /// In zh_TW, this message translates to:
-  /// **'網站連線測試'**
-  String get scrapeSourceConnectionSubtitle;
-
   /// No description provided for @scrapeSourceRetest.
   ///
   /// In zh_TW, this message translates to:
@@ -1866,12 +1866,6 @@ abstract class AppLocalizations {
   /// In zh_TW, this message translates to:
   /// **'軟體更新'**
   String get softwareUpdate;
-
-  /// No description provided for @softwareUpdateDescription.
-  ///
-  /// In zh_TW, this message translates to:
-  /// **'檢查並安裝 AVACA 的最新版本。'**
-  String get softwareUpdateDescription;
 
   /// No description provided for @currentVersion.
   ///
@@ -2768,23 +2762,11 @@ abstract class AppLocalizations {
   /// **'資料健康度'**
   String get settingsDataHealthTitle;
 
-  /// No description provided for @settingsDataHealthSubtitle.
-  ///
-  /// In zh_TW, this message translates to:
-  /// **'查看資料完整性與刮削可觀測性。'**
-  String get settingsDataHealthSubtitle;
-
   /// No description provided for @settingsScrapeJobsTitle.
   ///
   /// In zh_TW, this message translates to:
   /// **'刮削工作'**
   String get settingsScrapeJobsTitle;
-
-  /// No description provided for @settingsScrapeJobsSubtitle.
-  ///
-  /// In zh_TW, this message translates to:
-  /// **'查看佇列、恢復、暫停與失敗重試。'**
-  String get settingsScrapeJobsSubtitle;
 
   /// No description provided for @catalogFc2Lookup.
   ///
@@ -3079,6 +3061,42 @@ abstract class AppLocalizations {
   /// In zh_TW, this message translates to:
   /// **'回到女優頁'**
   String get catalogFc2ReturnToProfile;
+
+  /// No description provided for @copyActressName.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'複製女優姓名'**
+  String get copyActressName;
+
+  /// No description provided for @actressNameCopied.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'已複製姓名'**
+  String get actressNameCopied;
+
+  /// No description provided for @scrapeJobRetryImages.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'重試缺少的圖片'**
+  String get scrapeJobRetryImages;
+
+  /// No description provided for @scrapeJobSearchingActress.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'正在搜尋女優'**
+  String get scrapeJobSearchingActress;
+
+  /// No description provided for @scrapeJobSourcePages.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'第 {pages} 頁 · {count} 個候選'**
+  String scrapeJobSourcePages(String pages, int count);
+
+  /// No description provided for @scrapeJobFoundCandidates.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'已找到 {count} 個候選'**
+  String scrapeJobFoundCandidates(int count);
 }
 
 class _AppLocalizationsDelegate

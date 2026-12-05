@@ -19,8 +19,9 @@ const _glass = ValueKey('appearance-theme-frostedGlass');
 const _standard = ValueKey('appearance-theme-standard');
 const _themeTile = PageStorageKey('visual-theme');
 const _appearanceTile = PageStorageKey('theme-mode');
-const _motionSwitch = ValueKey('appearance-motion');
-const _motionSample = ValueKey('appearance-motion-sample');
+const _motionControl = ValueKey('appearance-motion');
+const _noMotionPreview = ValueKey('appearance-motion-false');
+const _motionPreview = ValueKey('appearance-motion-true');
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({'app_locale': 'en'}));
@@ -246,7 +247,7 @@ void main() {
 
     expect(find.byKey(_themeTile), findsOneWidget);
     expect(find.byKey(_appearanceTile), findsOneWidget);
-    expect(find.byKey(_motionSwitch), findsOneWidget);
+    expect(find.byKey(_motionControl), findsOneWidget);
     expect(find.byKey(_standard), findsNothing);
     expect(find.text('Custom Palette'), findsNothing);
 
@@ -277,7 +278,7 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await _advance(tester);
     expect(find.byKey(_appearanceTile), findsNothing);
-    expect(find.byKey(_motionSwitch), findsOneWidget);
+    expect(find.byKey(_motionControl), findsOneWidget);
     expect(
       Theme.of(tester.element(find.byType(AppBar).last)).appBarTheme.shape,
       isNull,
@@ -314,7 +315,7 @@ void main() {
   });
 
   testWidgets(
-    'motion preview plays, pauses in background, and switches to stills',
+    'motion previews compare both transitions and save the selection',
     (tester) async {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       addTearDown(
@@ -325,29 +326,35 @@ void main() {
       final database = GoldenFixtureDatabase();
       await tester.pumpWidget(AvacaApp(db: database));
       await tester.pumpAndSettle();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       await _openAppearance(tester);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
 
-      final sample = find.byKey(_motionSample);
-      final boundary = find.descendant(
-        of: sample,
-        matching: find.byType(RepaintBoundary),
-      );
-      final before = await _frameHash(tester, boundary);
-      final size = tester.getSize(sample);
-      await tester.pump(const Duration(milliseconds: 700));
-      expect(await _frameHash(tester, boundary), isNot(before));
+      final instant = find.byKey(_noMotionPreview);
+      final smooth = find.byKey(_motionPreview);
+      Finder picture(Finder choice) =>
+          find.descendant(of: choice, matching: find.byType(RepaintBoundary));
+      final instantStart = await _frameHash(tester, picture(instant));
+      final smoothStart = await _frameHash(tester, picture(smooth));
+      await tester.pump(const Duration(milliseconds: 660));
+      expect(await _frameHash(tester, picture(instant)), instantStart);
+      expect(await _frameHash(tester, picture(smooth)), isNot(smoothStart));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(await _frameHash(tester, picture(instant)), isNot(instantStart));
 
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       await tester.pump();
-      final paused = await _frameHash(tester, boundary);
+      final paused = await _frameHash(tester, picture(smooth));
       await tester.pump(const Duration(seconds: 1));
-      expect(await _frameHash(tester, boundary), paused);
+      expect(await _frameHash(tester, picture(smooth)), paused);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
 
-      await tester.tap(find.byKey(_motionSwitch));
-      await tester.pumpAndSettle();
-      expect(tester.getSize(sample), size);
-      expect(AppMotion.enabledOf(tester.element(sample)), isFalse);
+      await tester.tap(instant);
+      await _advance(tester);
+      expect(tester.widget<Semantics>(instant).properties.selected, isTrue);
+      expect(tester.widget<Semantics>(smooth).properties.selected, isFalse);
+      expect(AppMotion.enabledOf(tester.element(smooth)), isFalse);
       expect(_currentRoute(tester).reverseTransitionDuration, Duration.zero);
       expect(
         tester
@@ -355,34 +362,18 @@ void main() {
             .expansionAnimationStyle,
         AnimationStyle.noAnimation,
       );
-      expect(
-        tester.widget<Semantics>(sample).properties.label,
-        startsWith('Still preview'),
-      );
-      final still = await _frameHash(tester, boundary);
-      await tester.pump(const Duration(seconds: 1));
-      expect(await _frameHash(tester, boundary), still);
-      expect(find.text('Toggle preview'), findsNothing);
 
-      await tester.tap(find.byKey(_motionSwitch));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 16));
-      expect(
-        tester.widget<Semantics>(sample).properties.label,
-        startsWith('Motion preview'),
-      );
-      expect(await _frameHash(tester, boundary), isNot(still));
-
-      await tester.tap(find.byKey(_motionSwitch));
-      await tester.pumpAndSettle();
+      await tester.tap(smooth);
+      await _advance(tester);
+      expect(tester.widget<Semantics>(smooth).properties.selected, isTrue);
+      expect(AppMotion.enabledOf(tester.element(smooth)), isTrue);
+      await tester.tap(instant);
+      await _advance(tester);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpWidget(AvacaApp(db: database));
       await tester.pumpAndSettle();
       await _openAppearance(tester);
-      expect(
-        tester.widget<SwitchListTile>(find.byKey(_motionSwitch)).value,
-        isFalse,
-      );
+      expect(tester.widget<Semantics>(instant).properties.selected, isTrue);
       expect(_currentRoute(tester).transitionDuration, Duration.zero);
 
       await tester.pageBack();
@@ -414,14 +405,24 @@ void main() {
     await _openAppearance(tester);
 
     expect(find.text('Your system is set to reduce motion'), findsOneWidget);
-    expect(
-      tester.widget<SwitchListTile>(find.byKey(_motionSwitch)).value,
-      isTrue,
-    );
+    final smooth = find.byKey(_motionPreview);
+    expect(tester.widget<Semantics>(smooth).properties.selected, isTrue);
     expect(_currentRoute(tester).transitionDuration, Duration.zero);
+    final picture = find.descendant(
+      of: smooth,
+      matching: find.byType(RepaintBoundary),
+    );
+    final still = await _frameHash(tester, picture);
+    await tester.pump(const Duration(seconds: 1));
+    expect(await _frameHash(tester, picture), still);
+    await tester.tap(find.byKey(_noMotionPreview));
+    await tester.pumpAndSettle();
     expect(
-      tester.widget<Semantics>(find.byKey(_motionSample)).properties.label,
-      startsWith('Still preview'),
+      tester
+          .widget<Semantics>(find.byKey(_noMotionPreview))
+          .properties
+          .selected,
+      isTrue,
     );
     await tester.tap(find.byKey(_themeTile));
     await tester.pumpAndSettle();
@@ -479,4 +480,4 @@ AppSurfaces _surfaces(WidgetTester tester) =>
     AppSurfaces.of(tester.element(find.byType(AppBar).last));
 
 ModalRoute<dynamic> _currentRoute(WidgetTester tester) =>
-    ModalRoute.of(tester.element(find.byKey(_motionSample)))!;
+    ModalRoute.of(tester.element(find.byKey(_motionPreview)))!;

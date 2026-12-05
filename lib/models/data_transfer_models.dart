@@ -13,6 +13,14 @@ enum DataTransferPhase {
 
 enum DataTransferDuplicateResolution { keepExisting, useImported }
 
+enum DataTransferExportScope {
+  singleActressImages,
+  collection,
+  allActressImages,
+}
+
+typedef DataTransferActressChoice = ({int id, String name});
+
 class DataTransferProgress {
   const DataTransferProgress({required this.phase, this.completed, this.total});
 

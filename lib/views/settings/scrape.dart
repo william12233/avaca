@@ -40,7 +40,6 @@ extension _ScrapeSettings on _SettingsViewState {
         feedbackId: 'scrape-prefix-route-rules',
         icon: Icons.route_outlined,
         title: localizations.prefixRouteRulesTitle,
-        helpText: localizations.prefixRouteRulesSubtitle,
         minVerticalPadding: 0,
         child: _buildPrefixRouteRulesSettings(context, shrinkWrap: true),
       ),
@@ -50,7 +49,6 @@ extension _ScrapeSettings on _SettingsViewState {
         feedbackId: 'scrape-jobs',
         icon: Icons.queue_play_next_outlined,
         title: localizations.settingsScrapeJobsTitle,
-        helpText: localizations.settingsScrapeJobsSubtitle,
         statusText: widget.scrapeJobCoordinator == null
             ? localizations.scrapeJobsEmpty
             : null,
@@ -417,7 +415,6 @@ class _ScrapeConnectionSettingsBodyState
       tokens: tokens,
       feedbackId: 'scrape-source-connection-status',
       title: localizations.scrapeSourceConnectionTitle,
-      helpText: localizations.scrapeSourceConnectionSubtitle,
       minVerticalPadding: 0,
       child: Column(
         spacing: AppLayoutTokens.settingsOptionGap,
@@ -687,20 +684,21 @@ class _ScrapeSourcesSettingsBodyState
                 context: context,
                 feedbackId: 'scrape-sources-${group.name}',
                 title: _scrapeGroupLabel(l10n, group),
-                helpText: switch (group) {
-                  ScrapeWorksGroup.japanese =>
-                    '${l10n.scrapeSourcePriorityHint}\n${l10n.scrapeCategoryFallbackDescription}',
-                  ScrapeWorksGroup.fc2 => l10n.scrapeSourcePriorityHint,
-                  ScrapeWorksGroup.western => null,
-                },
                 minVerticalPadding: 0,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   spacing: AppLayoutTokens.settingsOptionGap,
                   children: [
+                    if (group != ScrapeWorksGroup.western)
+                      _scrapeNote(context, l10n.scrapeSourcePriorityHint),
                     _worksGroup(context, settings, tokens, group),
-                    if (group == ScrapeWorksGroup.japanese)
+                    if (group == ScrapeWorksGroup.japanese) ...[
+                      _scrapeNote(
+                        context,
+                        l10n.scrapeCategoryFallbackDescription,
+                      ),
                       ..._japaneseMetadataSources(context, settings, tokens),
+                    ],
                     if (group == ScrapeWorksGroup.western)
                       ListTile(
                         contentPadding: EdgeInsets.zero,

@@ -3,6 +3,7 @@ import 'package:flutter/cupertino.dart';
 
 import '../components/frame_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../components/perverzija_credit.dart';
 import 'package:avaca/l10n/app_localizations.dart';
 import '../components/aligned_app_bar_back_button.dart';
@@ -577,9 +578,8 @@ class _DetailViewState extends State<DetailView> {
           ),
           if (name.isNotEmpty) ...[
             const SizedBox(height: 12),
-            Text(
+            _buildDisplayName(
               name,
-              textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.titleMedium,
             ),
           ],
@@ -747,11 +747,30 @@ class _DetailViewState extends State<DetailView> {
       );
     }
 
-    return Text(
-      controller.actressData.name.isEmpty
-          ? AppLocalizations.of(context).dataNotFound
-          : controller.actressData.name,
+    return _buildDisplayName(
+      controller.actressData.name,
       style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+    );
+  }
+
+  Widget _buildDisplayName(String name, {TextStyle? style}) {
+    final l10n = AppLocalizations.of(context);
+    final text = Text(
+      name.isEmpty ? l10n.dataNotFound : name,
+      textAlign: TextAlign.center,
+      style: style,
+    );
+    if (name.isEmpty || controller.isEditing) return text;
+    return Semantics(
+      button: true,
+      hint: l10n.copyActressName,
+      child: InkWell(
+        onTap: () async {
+          await Clipboard.setData(ClipboardData(text: name));
+          if (mounted) AppSnackBar.showSuccess(context, l10n.actressNameCopied);
+        },
+        child: text,
+      ),
     );
   }
 

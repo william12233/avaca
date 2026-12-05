@@ -126,6 +126,109 @@ void main() {
   );
 
   test(
+    'retries a 1.7.6 image checkpoint without reclassifying its work',
+    () async {
+      final dir = await Directory.systemTemp.createTemp('avaca-cover-retry-');
+      final db = AppDatabase.forTesting(
+        baseDir: dir.path,
+        databaseFactory: databaseFactoryFfi,
+      );
+      addTearDown(() async {
+        await db.close();
+        await dir.delete(recursive: true);
+      });
+      await db.init();
+      await db.addActress(name: '出演者');
+      final actressId =
+          (await (await db.database).query('actresses')).single['id'] as int;
+      final card = File('${dir.path}/existing-card.jpg');
+      await card.writeAsBytes([4, 5, 6]);
+      final workId = await db.upsertActressWork(
+        actressId: actressId,
+        work: Work(
+          code: 'SS-112',
+          title: '收藏用標題',
+          studio: 'Fine Pictures',
+          cardImagePath: card.path,
+        ),
+      );
+      final source = _CategoryEvidenceSource(
+        id: ScrapeSourceId.avbase,
+        detailsByCode: {
+          'SS-112': ScrapeWorkDetails(
+            source: ScrapeSourceId.avbase,
+            code: 'SS-112',
+            title: '來源標題',
+            studio: 'Fine Pictures',
+            genres: const ['イメージビデオ'],
+            originalImageEvidenceUris: [
+              Uri.https(
+                'pics.dmm.co.jp',
+                '/digital/video/h_1231ss00112/h_1231ss00112pl.jpg',
+              ),
+            ],
+          ),
+        },
+      );
+      final images = _FakeWorkImageDownloader();
+      final coordinator = ScrapeJobCoordinator(
+        db: db,
+        sessionFactory: _RecheckSessionFactory(db, source, images: images),
+      );
+      addTearDown(coordinator.dispose);
+      final repo = coordinator.repository;
+      final job = await repo.create(
+        actressId: actressId,
+        actressName: '出演者',
+        optionsSnapshot: '{}',
+        sourceSettingsSnapshot: '{}',
+        rulesVersionSnapshot: 'builtin',
+        rulesSnapshot: '{}',
+      );
+      await repo.updateJob(
+        job.id,
+        state: ScrapeJobState.partial,
+        phase: ScrapeJobPhase.completed,
+        savedCount: 1,
+        reviewCount: 1,
+        processedCount: 1,
+        imageFailureCount: 1,
+      );
+      await repo.upsertItem(
+        ScrapeJobItem(
+          id: null,
+          jobId: job.id,
+          canonicalCode: 'SS-112',
+          state: ScrapeJobItemState.review,
+          lastError: 'category_unresolved · 圖片下載失敗（card、detail）',
+          createdAt: DateTime.now().toUtc(),
+          updatedAt: DateTime.now().toUtc(),
+        ),
+      );
+      await coordinator.retryFailed(job.id);
+      ScrapeJob? finished;
+      for (var attempt = 0; attempt < 100; attempt++) {
+        finished = await repo.get(job.id);
+        if (finished?.isActive == false) break;
+        await Future<void>.delayed(const Duration(milliseconds: 25));
+      }
+      expect(finished?.state, ScrapeJobState.succeeded);
+      expect(finished?.imageFailureCount, 0);
+      expect(finished?.reviewCount, 1);
+      expect(source.searchRequests, 0);
+      expect(images.variants, [WorkImageVariant.detail]);
+      final checkpoint = (await repo.listItems(job.id)).single;
+      expect(checkpoint.state, ScrapeJobItemState.review);
+      expect(checkpoint.lastError, 'category_unresolved');
+      final row = (await db.getWorkById(workId))!;
+      expect(row['title'], '收藏用標題');
+      expect(row['card_image_path'], card.path);
+      expect(await card.readAsBytes(), [4, 5, 6]);
+      expect(await File(row['detail_image_path'] as String).exists(), isTrue);
+    },
+  );
+
+  test(
     'recheck only updates review items and preserves the existing collection',
     () async {
       final directory = await Directory.systemTemp.createTemp(
@@ -611,7 +714,9 @@ final class _SavedWorkObserver extends ScrapeRunObserver {
 }
 
 final class _RecheckSessionFactory extends WorksScrapeSessionFactory {
-  _RecheckSessionFactory(AppDatabase db, this.source) : super(db: db);
+  _RecheckSessionFactory(AppDatabase db, this.source, {this.images})
+    : super(db: db);
+  final WorkImageDownloader? images;
 
   final ScrapeSource source;
 
@@ -626,6 +731,7 @@ final class _RecheckSessionFactory extends WorksScrapeSessionFactory {
         db: db,
         sources: {source.id: source},
         categoryEvidenceSources: [source.id],
+        workImageDownloader: images,
         javBusDetailDelay: Duration.zero,
       ),
       javBusTransport: null,
@@ -635,6 +741,7 @@ final class _RecheckSessionFactory extends WorksScrapeSessionFactory {
 
 final class _FakeWorkImageDownloader extends WorkImageDownloader {
   _FakeWorkImageDownloader() : super(transport: _NoBinaryTransport());
+  final variants = <WorkImageVariant>[];
 
   @override
   Future<DownloadedWorkImage> downloadToFile({
@@ -646,6 +753,7 @@ final class _FakeWorkImageDownloader extends WorkImageDownloader {
     required WorkImageVariant variant,
     required String targetPath,
   }) async {
+    variants.add(variant);
     final file = File(targetPath);
     await file.parent.create(recursive: true);
     await file.writeAsBytes([1, 2, 3]);

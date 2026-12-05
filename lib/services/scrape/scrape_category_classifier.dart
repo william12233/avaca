@@ -130,6 +130,8 @@ final class ScrapeCategoryClassifier {
       'photo',
       'photobook',
       'グラビア',
+      'イメージビデオ',
+      'アイドルイメージビデオ',
     ],
     ScrapeWorkCategory.retrospective: [
       'best',

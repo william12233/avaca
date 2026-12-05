@@ -5,6 +5,7 @@ import '../../models/scraped_actress_details.dart';
 import '../../models/work.dart';
 import '../../models/scrape_source_settings.dart';
 import '../scrape/scrape_models.dart';
+import '../javbus/official_cover_evidence.dart';
 import '../scrape/provenance_semantics.dart';
 import '../scrape/work_duration.dart';
 import 'avbase_models.dart';
@@ -603,6 +604,10 @@ final class AvBaseHtmlParser {
     Uri pageUri,
     String code,
   ) {
+    final cover = officialCoverEvidenceFromPage(
+      code,
+      document.querySelectorAll('img, a'),
+    );
     final result = <Uri>[];
     final seen = <String>{};
     for (final element in document.querySelectorAll('img, a')) {
@@ -620,10 +625,18 @@ final class AvBaseHtmlParser {
         if (!_isImageEvidenceUri(uri) || !_evidenceMatchesCode(uri, code)) {
           continue;
         }
+        if (cover != null &&
+            uri.host.endsWith('.dmm.co.jp') &&
+            officialCoverPair(code, [uri])?.detail != cover) {
+          continue;
+        }
         if (seen.add(uri.toString())) {
           result.add(uri);
         }
       }
+    }
+    if (cover != null && officialCoverPair(code, result)?.detail != cover) {
+      result.insert(0, cover);
     }
     return List.unmodifiable(result);
   }

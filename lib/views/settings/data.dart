@@ -20,17 +20,41 @@ extension _DataManagementSettings on _SettingsViewState {
         return ListView(
           padding: EdgeInsets.zero,
           children: [
-            _settingsActionCard(
+            _settingsExpansionCard(
               tokens: tokens,
               context: context,
               feedbackId: 'data-transfer-export',
               icon: Icons.file_upload_outlined,
               title: localizations.dataTransferExportTitle,
-              helpText: localizations.dataTransferExportSubtitle,
-              statusText: isBusy ? progressText : null,
-              enabled: !isBusy,
-              trailing: isBusy ? const _TransferProgressIndicator() : null,
-              onTap: _exportData,
+              child: Column(
+                children: [
+                  for (final scope in DataTransferExportScope.values)
+                    ListTile(
+                      key: ValueKey('data-transfer-export-${scope.name}'),
+                      contentPadding: EdgeInsets.zero,
+                      minTileHeight: tokens.controlHeight,
+                      title: Text(switch (scope) {
+                        DataTransferExportScope.singleActressImages =>
+                          localizations.dataTransferExportSingleActressImages,
+                        DataTransferExportScope.collection =>
+                          localizations.dataTransferExportCollection,
+                        DataTransferExportScope.allActressImages =>
+                          localizations.dataTransferExportAllActressImages,
+                      }),
+                      subtitle:
+                          isBusy &&
+                              _activeExportScope == scope &&
+                              progressText != null
+                          ? Text(progressText)
+                          : null,
+                      trailing: isBusy && _activeExportScope == scope
+                          ? const _TransferProgressIndicator()
+                          : null,
+                      enabled: !isBusy,
+                      onTap: isBusy ? null : () => _exportData(scope),
+                    ),
+                ],
+              ),
             ),
             const SizedBox(height: AppLayoutTokens.settingsOptionGap),
             _settingsActionCard(
@@ -39,10 +63,13 @@ extension _DataManagementSettings on _SettingsViewState {
               feedbackId: 'data-transfer-import',
               icon: Icons.file_download_outlined,
               title: localizations.dataTransferImportTitle,
-              helpText: localizations.dataTransferImportSubtitle,
-              statusText: isBusy ? progressText : null,
+              statusText: isBusy && _activeExportScope == null
+                  ? progressText
+                  : null,
               enabled: !isBusy,
-              trailing: isBusy ? const _TransferProgressIndicator() : null,
+              trailing: isBusy && _activeExportScope == null
+                  ? const _TransferProgressIndicator()
+                  : null,
               onTap: _importData,
             ),
             const SizedBox(height: AppLayoutTokens.settingsOptionGap),
@@ -52,7 +79,6 @@ extension _DataManagementSettings on _SettingsViewState {
               feedbackId: 'data-health-entry',
               icon: Icons.monitor_heart_outlined,
               title: localizations.settingsDataHealthTitle,
-              helpText: localizations.settingsDataHealthSubtitle,
               enabled: true,
               onTap: () => Navigator.of(context).push<void>(
                 MaterialPageRoute(
@@ -66,8 +92,19 @@ extension _DataManagementSettings on _SettingsViewState {
     );
   }
 
-  Future<void> _exportData() async {
-    final result = await dataTransferController.exportData();
+  Future<void> _exportData(DataTransferExportScope scope) async {
+    int? actressId;
+    if (scope == DataTransferExportScope.singleActressImages) {
+      actressId = await _chooseExportActress();
+      if (actressId == null) return;
+    }
+    if (!mounted || dataTransferController.isBusy) return;
+    _activeExportScope = scope;
+    final result = await dataTransferController.exportData(
+      scope: scope,
+      actressId: actressId,
+    );
+    _activeExportScope = null;
     if (!mounted || result.cancelled) return;
     final localizations = AppLocalizations.of(context);
     final skippedImages = result.summary?.skippedImages ?? 0;
@@ -79,6 +116,16 @@ extension _DataManagementSettings on _SettingsViewState {
           )
         : localizations.dataTransferExportSuccess;
     _showDataTransferMessage(message, isError: result.error != null);
+  }
+
+  Future<int?> _chooseExportActress() {
+    return showDialog<int>(
+      context: context,
+      animationStyle: AppMotion.instantIfReduced(context),
+      builder: (context) => _ExportActressPicker(
+        loadActresses: dataTransferController.listExportActresses,
+      ),
+    );
   }
 
   Future<void> _importData() async {
@@ -233,6 +280,7 @@ extension _DataManagementSettings on _SettingsViewState {
       'corrupt_archive' => localizations.dataTransferCorruptArchive,
       'file_unreadable' => localizations.dataTransferFileUnreadable,
       'actor_name_conflict' => localizations.dataTransferActorNameConflict,
+      'no_work_images' => localizations.dataTransferNoWorkImages,
       'busy' => localizations.dataTransferBusy,
       _ => localizations.dataTransferFailed,
     };
@@ -244,6 +292,82 @@ extension _DataManagementSettings on _SettingsViewState {
     } else {
       AppSnackBar.showSuccess(context, message);
     }
+  }
+}
+
+class _ExportActressPicker extends StatefulWidget {
+  const _ExportActressPicker({required this.loadActresses});
+
+  final Future<List<DataTransferActressChoice>> Function() loadActresses;
+
+  @override
+  State<_ExportActressPicker> createState() => _ExportActressPickerState();
+}
+
+class _ExportActressPickerState extends State<_ExportActressPicker> {
+  late final _actresses = widget.loadActresses();
+  String _query = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return appAlertDialog(
+      context,
+      title: Text(l10n.dataTransferExportSingleActressImages),
+      content: SizedBox(
+        width: 400,
+        height: 320,
+        child: Column(
+          children: [
+            TextField(
+              decoration: InputDecoration(
+                hintText: l10n.searchNameHint,
+                prefixIcon: const Icon(Icons.search),
+              ),
+              onChanged: (value) =>
+                  setState(() => _query = value.trim().toLowerCase()),
+            ),
+            const SizedBox(height: 8),
+            Expanded(
+              child: FutureBuilder<List<DataTransferActressChoice>>(
+                future: _actresses,
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return Center(child: Text(l10n.dataTransferFailed));
+                  }
+                  if (!snapshot.hasData) {
+                    return const Center(child: _TransferProgressIndicator());
+                  }
+                  final matches = snapshot.requireData
+                      .where((item) => item.name.toLowerCase().contains(_query))
+                      .toList(growable: false);
+                  if (matches.isEmpty) {
+                    return Center(child: Text(l10n.dataNotFound));
+                  }
+                  return ListView.builder(
+                    itemCount: matches.length,
+                    itemBuilder: (context, index) {
+                      final item = matches[index];
+                      return ListTile(
+                        key: ValueKey('data-transfer-actress-${item.id}'),
+                        title: Text(item.name),
+                        onTap: () => Navigator.of(context).pop(item.id),
+                      );
+                    },
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.cancel),
+        ),
+      ],
+    );
   }
 }
 

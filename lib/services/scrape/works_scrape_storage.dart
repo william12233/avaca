@@ -386,19 +386,224 @@ extension _WorksScrapeStorage on WorksScrapeService {
       });
       return _workImageSaveResult(details, images);
     } finally {
-      if (staging != null) {
-        try {
-          if (kept.isEmpty) {
-            await staging.delete(recursive: true);
-          } else {
-            await for (final entry in staging.list()) {
-              if (!kept.contains(entry.path)) await entry.delete();
-            }
-          }
-        } on FileSystemException {
-          // The managed-image scan can identify files left after I/O failure.
+      if (staging != null) await _discardUncommittedCovers(staging, kept);
+    }
+  }
+
+  bool _sameCoverWork(ScrapeWorkDetails expected, ScrapeWorkDetails candidate) {
+    if (WorksScrapeService._workCodeKey(expected.code) !=
+        WorksScrapeService._workCodeKey(candidate.rawCode ?? candidate.code)) {
+      return false;
+    }
+    final firstMaker = ScrapeProvenanceSemantics.normalize(
+      expected.studio ?? '',
+    );
+    final secondMaker = ScrapeProvenanceSemantics.normalize(
+      candidate.studio ?? '',
+    );
+    if (firstMaker.isNotEmpty && secondMaker.isNotEmpty) {
+      return firstMaker == secondMaker;
+    }
+    final firstTitle = ScrapeProvenanceSemantics.normalize(expected.title);
+    return firstTitle.isNotEmpty &&
+        firstTitle == ScrapeProvenanceSemantics.normalize(candidate.title);
+  }
+
+  Future<ScrapeWorkDetails?> _findExactCoverDetails(
+    ScrapeWorkDetails expected,
+    _WorkRequests requests,
+    WorksScrapeCancellationToken? token,
+  ) async {
+    for (final source in sources.values) {
+      if (_isCancelled(token)) break;
+      if (source is! ScrapeSourceWorkCodeLookup) continue;
+      try {
+        final detail = await requests.lookup(
+          source,
+          expected.code,
+          optional: true,
+        );
+        if (detail != null &&
+            _sameCoverWork(expected, detail) &&
+            officialCoverPair(
+                  expected.code,
+                  detail.originalImageEvidenceUris,
+                ) !=
+                null) {
+          return detail;
+        }
+      } on Exception {
+        // Optional cover evidence can come from the next configured source.
+      }
+    }
+    return null;
+  }
+
+  Future<Set<WorkImageVariant>> _repairWorkImages({
+    required int actressId,
+    required String code,
+    required Set<WorkImageVariant> variants,
+    required WorksScrapeCancellationToken cancellationToken,
+  }) async {
+    final collected = await db.getCollectedWork(code);
+    if (collected == null || cancellationToken.shouldStop) return variants;
+    final workId = collected['id']! as int;
+    final currentPaths = {
+      WorkImageVariant.card: collected['card_image_path']?.toString() ?? '',
+      WorkImageVariant.detail: collected['detail_image_path']?.toString() ?? '',
+    };
+    final missing = <WorkImageVariant>{};
+    for (final variant in variants) {
+      if (!await File(currentPaths[variant]!).exists()) missing.add(variant);
+    }
+    if (missing.isEmpty || cancellationToken.shouldStop) return missing;
+    final work = await db.getWorkById(workId);
+    if (work == null) return missing;
+    final provenance = (work['field_provenance'] as List<Object?>? ?? const [])
+        .whereType<Map<String, Object?>>();
+    final recordedSources = provenance
+        .map((field) => ScrapeSourceId.fromStorage(field['source']?.toString()))
+        .whereType<ScrapeSourceId>();
+    final sourceId = recordedSources.firstOrNull ?? sources.keys.firstOrNull;
+    if (sourceId == null) return missing;
+    final expected = ScrapeWorkDetails(
+      source: sourceId,
+      code: code,
+      title: work['title']?.toString() ?? '',
+      studio: work['studio']?.toString(),
+      publisher: work['publisher']?.toString(),
+    );
+    final requests = _WorkRequests(
+      delay: javBusDetailDelay,
+      isStopped: () => cancellationToken.shouldStop,
+    );
+    ScrapeWorkDetails? details;
+    final checked = <(ScrapeSourceId, Uri)>{};
+    for (final field in provenance) {
+      if (cancellationToken.shouldStop) return missing;
+      final source =
+          sources[ScrapeSourceId.fromStorage(field['source']?.toString())];
+      final uri = Uri.tryParse(field['source_uri']?.toString() ?? '');
+      if (source == null ||
+          uri == null ||
+          uri.scheme != 'https' ||
+          !checked.add((source.id, uri))) {
+        continue;
+      }
+      try {
+        final candidate = await requests.fetch(
+          _WorkCandidate(
+            source: source,
+            summary: ScrapeWorkSummary(
+              source: source.id,
+              code: code,
+              detailUri: uri,
+              title: expected.title,
+            ),
+          ),
+          optional: true,
+        );
+        if (_sameCoverWork(expected, candidate) &&
+            (candidate.source.usesConfirmedPerformer ||
+                officialCoverPair(code, candidate.originalImageEvidenceUris) !=
+                    null)) {
+          details = candidate;
+          break;
+        }
+      } on Exception {
+        // Continue from other recorded work pages.
+      }
+    }
+    details ??= await _findExactCoverDetails(
+      expected,
+      requests,
+      cancellationToken,
+    );
+    if (cancellationToken.shouldStop) return missing;
+    final selected = details ?? expected;
+    final resolved = _withScrapeCode(
+      selected,
+      code,
+      fallbackTitle: expected.title,
+      fallbackReleaseDate: null,
+    );
+    final staging = await _createCoverDirectory();
+    if (staging == null) return missing;
+    var kept = const <String>{};
+    try {
+      final catalogImage =
+          resolved.source.usesConfirmedPerformer && imageUriDownloader == null
+          ? await _imageSemaphore.withPermit(
+              () => bestCatalogImage(
+                resolved.imageUris.where(
+                  (uri) => _acceptsCatalogCover(resolved.source, uri),
+                ),
+                isCancelled: () => cancellationToken.shouldStop,
+              ),
+            )
+          : null;
+      final downloaded = <WorkImageVariant, _WorkImageResult>{};
+      await Future.wait(
+        missing.map((variant) async {
+          downloaded[variant] = await _downloadWorkImage(
+            details: resolved,
+            variant: variant,
+            targetPath: path.join(
+              staging.path,
+              workImageDownloader.fileNameFor(code: code, variant: variant),
+            ),
+            currentPath: currentPaths[variant]!,
+            missingOnly: true,
+            catalogImage: catalogImage,
+            cancellationToken: cancellationToken,
+          );
+        }),
+      );
+      if (cancellationToken.shouldStop) return missing;
+      String? newPath(WorkImageVariant variant) {
+        final result = downloaded[variant];
+        return result == null ||
+                result.failed ||
+                result.path == currentPaths[variant]
+            ? null
+            : result.path;
+      }
+
+      kept = await db.fillMissingWorkImages(
+        actressId: actressId,
+        workId: workId,
+        cardImagePath: newPath(WorkImageVariant.card),
+        detailImagePath: newPath(WorkImageVariant.detail),
+      );
+      final updated = await db.getCollectedWork(code);
+      for (final variant in missing.toList()) {
+        final field = variant == WorkImageVariant.card
+            ? 'card_image_path'
+            : 'detail_image_path';
+        if (await File(updated?[field]?.toString() ?? '').exists()) {
+          missing.remove(variant);
         }
       }
+      return missing;
+    } finally {
+      await _discardUncommittedCovers(staging, kept);
+    }
+  }
+
+  Future<void> _discardUncommittedCovers(
+    Directory staging,
+    Set<String> kept,
+  ) async {
+    try {
+      if (kept.isEmpty) {
+        await staging.delete(recursive: true);
+      } else {
+        await for (final entry in staging.list()) {
+          if (!kept.contains(entry.path)) await entry.delete();
+        }
+      }
+    } on FileSystemException {
+      // The managed-image scan can identify files left after I/O failure.
     }
   }
 

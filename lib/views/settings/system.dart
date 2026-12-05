@@ -15,7 +15,6 @@ extension _SystemSettings on _SettingsViewState {
           feedbackId: 'system-software-update',
           icon: Icons.system_update_alt_outlined,
           title: localizations.softwareUpdate,
-          helpText: localizations.softwareUpdateDescription,
           minVerticalPadding: 0,
           child: SoftwareUpdateView(
             controller: updateController,

@@ -7,6 +7,7 @@ import '../../models/work.dart';
 import '../safe_image.dart';
 import '../scrape/provenance_semantics.dart';
 import '../scrape/scrape_models.dart';
+import '../javbus/official_cover_evidence.dart';
 import '../scrape/work_identity.dart';
 import '../scrape/work_duration.dart';
 import 'avwiki_models.dart';
@@ -219,6 +220,10 @@ final class AvWikiHtmlParser {
       description: description,
       provenanceFacts: facts,
     );
+    final officialCover = officialCoverEvidenceFromPage(
+      code,
+      article.querySelectorAll('img, a'),
+    );
     return AvWikiWorkDetails(
       code: code,
       rawCode: makerCode ?? code,
@@ -239,6 +244,7 @@ final class AvWikiHtmlParser {
       provenanceFacts: facts,
       externalIdentity: externalIdentity.isEmpty ? null : externalIdentity,
       catalogEvidence: [catalogEvidence],
+      originalImageEvidenceUris: [?officialCover],
     );
   }
 

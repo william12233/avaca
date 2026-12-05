@@ -144,46 +144,58 @@ class DataTransferController extends ChangeNotifier {
 
   bool get isBusy => _busy;
 
-  Future<DataTransferOperationResult> exportData() async {
+  Future<List<DataTransferActressChoice>> listExportActresses() =>
+      _service.listExportActresses();
+
+  Future<DataTransferOperationResult> exportData({
+    DataTransferExportScope scope = DataTransferExportScope.collection,
+    int? actressId,
+  }) async {
     if (_busy) return _busyResult();
     _busy = true;
     _setProgress(
       const DataTransferProgress(phase: DataTransferPhase.preparing),
     );
     try {
-      final fileName = _suggestedFileName();
+      if (scope == DataTransferExportScope.singleActressImages &&
+          actressId == null) {
+        throw const DataTransferException(
+          'invalid_data',
+          'Select an actress before exporting her work images.',
+        );
+      }
+      final fileName = _suggestedFileName(scope);
+      Future<DataTransferExport> buildExport([String? outputPath]) =>
+          scope == DataTransferExportScope.collection
+          ? _service.buildExport(
+              onProgress: _setProgress,
+              outputPath: outputPath,
+            )
+          : _service.buildWorkImageExport(
+              actressId: scope == DataTransferExportScope.singleActressImages
+                  ? actressId
+                  : null,
+              onProgress: _setProgress,
+              outputPath: outputPath,
+            );
       final pathPicker = _picker is DataTransferExportPathPicker
           ? _picker as DataTransferExportPathPicker
           : null;
+      final DataTransferExport export;
+      final String? savedPath;
       if (pathPicker?.supportsFilePaths == true) {
-        final savedPath = await pathPicker!.chooseExportPath(
-          fileName: fileName,
-        );
+        savedPath = await pathPicker!.chooseExportPath(fileName: fileName);
         if (savedPath == null) {
           return _finish(const DataTransferOperationResult(cancelled: true));
         }
-        final export = await _service.buildExport(
-          onProgress: _setProgress,
-          outputPath: savedPath,
-        );
-        return _finish(
-          DataTransferOperationResult(
-            cancelled: false,
-            summary: DataTransferSummary(
-              actresses: export.summary.actresses,
-              works: export.summary.works,
-              images: export.summary.images,
-              skippedImages: export.summary.skippedImages,
-              destinationPath: savedPath,
-            ),
-          ),
+        export = await buildExport(savedPath);
+      } else {
+        export = await buildExport();
+        savedPath = await _picker.saveExport(
+          bytes: export.bytes,
+          fileName: fileName,
         );
       }
-      final export = await _service.buildExport(onProgress: _setProgress);
-      final savedPath = await _picker.saveExport(
-        bytes: export.bytes,
-        fileName: fileName,
-      );
       if (savedPath == null) {
         return _finish(const DataTransferOperationResult(cancelled: true));
       }
@@ -289,10 +301,15 @@ class DataTransferController extends ChangeNotifier {
     );
   }
 
-  String _suggestedFileName() {
+  String _suggestedFileName(DataTransferExportScope scope) {
     final now = DateTime.now();
     String two(int value) => value.toString().padLeft(2, '0');
-    return 'avaca-export-${now.year}${two(now.month)}${two(now.day)}-'
+    final prefix = switch (scope) {
+      DataTransferExportScope.collection => 'avaca-export',
+      DataTransferExportScope.singleActressImages => 'avaca-actress-images',
+      DataTransferExportScope.allActressImages => 'avaca-all-actress-images',
+    };
+    return '$prefix-${now.year}${two(now.month)}${two(now.day)}-'
         '${two(now.hour)}${two(now.minute)}${two(now.second)}.zip';
   }
 }

@@ -30,6 +30,7 @@ class AppGridGeometry {
 @immutable
 class AppLayoutTokens {
   static const double settingsOptionGap = 8;
+  static const settingsTilePadding = EdgeInsets.symmetric(horizontal: 16);
 
   const AppLayoutTokens({
     required this.layoutClass,

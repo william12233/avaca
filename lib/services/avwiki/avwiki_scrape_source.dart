@@ -159,7 +159,7 @@ final class AvWikiScrapeSource
       coPerformance: details.provenanceFacts.coPerformance,
       externalIdentity: details.externalIdentity,
       imageUris: const [],
-      originalImageEvidenceUris: const [],
+      originalImageEvidenceUris: details.originalImageEvidenceUris,
       catalogEvidence: catalogEvidence,
     );
   }

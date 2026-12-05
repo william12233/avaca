@@ -99,7 +99,23 @@ class _ScrapeJobDetailViewState extends State<ScrapeJobDetailView> {
 
   Future<void> _loadLatest(int generation) async {
     try {
-      final detail = await _load();
+      final job = await widget.coordinator.repository.get(widget.jobId);
+      if (!mounted || generation != _loadGeneration) return;
+      if (job != null) {
+        setState(() {
+          _detail = _JobDetailData(
+            job: job,
+            items: _detail.items,
+            events: _detail.events,
+            sourceProgress: _detail.sourceProgress,
+          );
+          _loading = false;
+          _loadError = null;
+        });
+      }
+      final detail = job == null
+          ? const _JobDetailData.empty()
+          : await _load(job);
       if (!mounted || generation != _loadGeneration) return;
       setState(() {
         _detail = detail;
@@ -115,16 +131,18 @@ class _ScrapeJobDetailViewState extends State<ScrapeJobDetailView> {
     }
   }
 
-  Future<_JobDetailData> _load() async {
-    final job = await widget.coordinator.repository.get(widget.jobId);
-    if (job == null) return const _JobDetailData.empty();
+  Future<_JobDetailData> _load(ScrapeJob job) async {
+    final repository = widget.coordinator.repository;
+    final (items, events, sources) = await (
+      repository.listItems(job.id),
+      repository.listEvents(job.id),
+      repository.listSourceProgress(job.id),
+    ).wait;
     return _JobDetailData(
       job: job,
-      items: await widget.coordinator.repository.listItems(widget.jobId),
-      events: await widget.coordinator.repository.listEvents(widget.jobId),
-      sourceProgress: await widget.coordinator.repository.listSourceProgress(
-        widget.jobId,
-      ),
+      items: items,
+      events: events,
+      sourceProgress: sources,
     );
   }
 
@@ -360,6 +378,9 @@ class _ScrapeJobDetailViewState extends State<ScrapeJobDetailView> {
         (job.state == ScrapeJobState.paused ||
             job.state == ScrapeJobState.waitingForVerification);
     final canCancel = job.isActive;
+    final imageRetryOnly =
+        _detail.items.any((item) => item.missingImageVariants.isNotEmpty) &&
+        !_detail.items.any((item) => item.state == ScrapeJobItemState.failed);
     final canRetry =
         !retiredSource &&
         (job.state == ScrapeJobState.failed ||
@@ -409,9 +430,11 @@ class _ScrapeJobDetailViewState extends State<ScrapeJobDetailView> {
                       _runAction(() => widget.coordinator.retryFailed(job.id)),
             icon: const Icon(Icons.replay),
             label: Text(
-              ScrapeSourceSettings.decode(
-                    job.sourceSettingsSnapshot,
-                  ).confirmedPerformers.isEmpty
+              imageRetryOnly
+                  ? AppLocalizations.of(context).scrapeJobRetryImages
+                  : ScrapeSourceSettings.decode(
+                      job.sourceSettingsSnapshot,
+                    ).confirmedPerformers.isEmpty
                   ? AppLocalizations.of(context).scrapeJobRetryFailed
                   : AppLocalizations.of(context).catalogRetrySources,
             ),
@@ -457,7 +480,8 @@ class _ScrapeJobDetailViewState extends State<ScrapeJobDetailView> {
       job.failedCount,
     );
     return switch (job.phase) {
-      ScrapeJobPhase.collectingSources => collection,
+      ScrapeJobPhase.collectingSources =>
+        '${l10n.scrapePhaseCollecting}\n${l10n.scrapeJobFoundCandidates(job.rawDiscoveredCount)}',
       ScrapeJobPhase.fetchingDetails || ScrapeJobPhase.resolvingWorks =>
         '$collection\n$details${supplemental == null ? '' : '\n$supplemental'}',
       _ =>
@@ -483,7 +507,12 @@ class _ScrapeJobDetailViewState extends State<ScrapeJobDetailView> {
     final pages = progress.totalKnown
         ? '${progress.current}/${progress.total}'
         : '${progress.current}';
-    return '$source · $pages · ${progress.discovered}';
+    final status = progress.phase == ScrapeJobPhase.collectingSources
+        ? progress.totalKnown
+              ? l10n.scrapeJobSourcePages(pages, progress.discovered)
+              : l10n.scrapeJobSearchingActress
+        : '$pages · ${progress.discovered}';
+    return '$source · $status';
   }
 
   Future<void> _runAction(Future<void> Function() action) async {

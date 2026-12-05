@@ -229,13 +229,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get motionEffects => '動態效果';
 
   @override
+  String get motionPreviewDisable => '關閉動態效果';
+
+  @override
+  String get motionPreviewEnable => '開啟動態效果';
+
+  @override
   String get motionEffectsSystemReduced => '系統已開啟減少動態效果';
-
-  @override
-  String get motionPreviewPlaying => '動效示意：收藏列表平滑切換至詳情';
-
-  @override
-  String get motionPreviewStill => '靜態示意：收藏列表和詳情的切換前後';
 
   @override
   String get actressLabelBorders => '女優卡標籤色線';
@@ -550,10 +550,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get scrapeCategoryVr => 'VR';
 
   @override
-  String get scrapeCategorySourceSupport =>
-      '來源支援：AVBase 和 AV-Wiki 使用目錄標籤；JavBus 讀取作品詳情。';
-
-  @override
   String get syncActressDetails => '同步詳細資料';
 
   @override
@@ -761,13 +757,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get dataTransferExportTitle => '匯出資料';
 
   @override
-  String get dataTransferExportSubtitle => '選擇位置儲存完整 ZIP 備份。';
+  String get dataTransferExportSingleActressImages => '單女優圖';
+
+  @override
+  String get dataTransferExportCollection => '完整收藏資料';
+
+  @override
+  String get dataTransferExportAllActressImages => '全部女優圖';
+
+  @override
+  String get dataTransferNoWorkImages => '沒有可匯出的已儲存作品圖片。';
 
   @override
   String get dataTransferImportTitle => '匯入資料';
-
-  @override
-  String get dataTransferImportSubtitle => '選擇 ZIP 備份並直接還原到目前資料庫。';
 
   @override
   String get dataTransferPreparing => '準備資料中…';
@@ -892,9 +894,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get scrapeSourceConnectionTitle => '網站連線狀態';
 
   @override
-  String get scrapeSourceConnectionSubtitle => '網站連線測試';
-
-  @override
   String get scrapeSourceRetest => '重新測試連線';
 
   @override
@@ -926,9 +925,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get softwareUpdate => '軟體更新';
-
-  @override
-  String get softwareUpdateDescription => '檢查並安裝 AVACA 的最新版本。';
 
   @override
   String get currentVersion => '目前版本';
@@ -1426,13 +1422,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsDataHealthTitle => '資料健康度';
 
   @override
-  String get settingsDataHealthSubtitle => '查看資料完整性與刮削可觀測性。';
-
-  @override
   String get settingsScrapeJobsTitle => '刮削工作';
-
-  @override
-  String get settingsScrapeJobsSubtitle => '查看佇列、恢復、暫停與失敗重試。';
 
   @override
   String get catalogFc2Lookup => 'FC2 番号查询';
@@ -1592,6 +1582,28 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get catalogFc2ReturnToProfile => '回到女優頁';
+
+  @override
+  String get copyActressName => '複製女優姓名';
+
+  @override
+  String get actressNameCopied => '已複製姓名';
+
+  @override
+  String get scrapeJobRetryImages => '重試缺少的圖片';
+
+  @override
+  String get scrapeJobSearchingActress => '正在搜尋女優';
+
+  @override
+  String scrapeJobSourcePages(String pages, int count) {
+    return '第 $pages 頁 · $count 個候選';
+  }
+
+  @override
+  String scrapeJobFoundCandidates(int count) {
+    return '已找到 $count 個候選';
+  }
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -1819,13 +1831,13 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get motionEffects => '动态效果';
 
   @override
+  String get motionPreviewDisable => '关闭动态效果';
+
+  @override
+  String get motionPreviewEnable => '开启动态效果';
+
+  @override
   String get motionEffectsSystemReduced => '系统已开启减少动态效果';
-
-  @override
-  String get motionPreviewPlaying => '动效示意：收藏列表平滑切换至详情';
-
-  @override
-  String get motionPreviewStill => '静态示意：收藏列表和详情的切换前后';
 
   @override
   String get actressLabelBorders => '女优卡标签色线';
@@ -2140,10 +2152,6 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get scrapeCategoryVr => 'VR';
 
   @override
-  String get scrapeCategorySourceSupport =>
-      '来源支持：AVBase 和 AV-Wiki 使用目录标签；JavBus 读取作品详情。';
-
-  @override
   String get syncActressDetails => '同步详细资料';
 
   @override
@@ -2351,13 +2359,19 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get dataTransferExportTitle => '导出数据';
 
   @override
-  String get dataTransferExportSubtitle => '选择位置保存完整 ZIP 备份。';
+  String get dataTransferExportSingleActressImages => '单女优图';
+
+  @override
+  String get dataTransferExportCollection => '完整收藏资料';
+
+  @override
+  String get dataTransferExportAllActressImages => '全部女优图';
+
+  @override
+  String get dataTransferNoWorkImages => '没有可导出的已保存作品图片。';
 
   @override
   String get dataTransferImportTitle => '导入数据';
-
-  @override
-  String get dataTransferImportSubtitle => '选择 ZIP 备份并直接还原到当前数据库。';
 
   @override
   String get dataTransferPreparing => '正在准备数据…';
@@ -2482,9 +2496,6 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get scrapeSourceConnectionTitle => '网站连接状态';
 
   @override
-  String get scrapeSourceConnectionSubtitle => '网站连接测试';
-
-  @override
   String get scrapeSourceRetest => '重新测试连接';
 
   @override
@@ -2516,9 +2527,6 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get softwareUpdate => '软件更新';
-
-  @override
-  String get softwareUpdateDescription => '检查并安装 AVACA 的最新版本。';
 
   @override
   String get currentVersion => '当前版本';
@@ -3016,13 +3024,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get settingsDataHealthTitle => '数据健康度';
 
   @override
-  String get settingsDataHealthSubtitle => '查看数据完整性与刮削可观测性。';
-
-  @override
   String get settingsScrapeJobsTitle => '刮削任务';
-
-  @override
-  String get settingsScrapeJobsSubtitle => '查看队列、恢复、暂停与失败重试。';
 
   @override
   String get catalogFc2Lookup => 'FC2 番号查询';
@@ -3182,6 +3184,28 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get catalogFc2ReturnToProfile => '返回女优页面';
+
+  @override
+  String get copyActressName => '复制女优姓名';
+
+  @override
+  String get actressNameCopied => '已复制姓名';
+
+  @override
+  String get scrapeJobRetryImages => '重试缺少的图片';
+
+  @override
+  String get scrapeJobSearchingActress => '正在搜索女优';
+
+  @override
+  String scrapeJobSourcePages(String pages, int count) {
+    return '第 $pages 页 · $count 个候选';
+  }
+
+  @override
+  String scrapeJobFoundCandidates(int count) {
+    return '已找到 $count 个候选';
+  }
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -3409,13 +3433,13 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get motionEffects => '動態效果';
 
   @override
+  String get motionPreviewDisable => '關閉動態效果';
+
+  @override
+  String get motionPreviewEnable => '開啟動態效果';
+
+  @override
   String get motionEffectsSystemReduced => '系統已開啟減少動態效果';
-
-  @override
-  String get motionPreviewPlaying => '動效示意：收藏列表平滑切換至詳情';
-
-  @override
-  String get motionPreviewStill => '靜態示意：收藏列表和詳情的切換前後';
 
   @override
   String get actressLabelBorders => '女優卡標籤色線';
@@ -3730,10 +3754,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get scrapeCategoryVr => 'VR';
 
   @override
-  String get scrapeCategorySourceSupport =>
-      '來源支援：AVBase 和 AV-Wiki 使用目錄標籤；JavBus 讀取作品詳情。';
-
-  @override
   String get syncActressDetails => '同步詳細資料';
 
   @override
@@ -3941,13 +3961,19 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get dataTransferExportTitle => '匯出資料';
 
   @override
-  String get dataTransferExportSubtitle => '選擇位置儲存完整 ZIP 備份。';
+  String get dataTransferExportSingleActressImages => '單女優圖';
+
+  @override
+  String get dataTransferExportCollection => '完整收藏資料';
+
+  @override
+  String get dataTransferExportAllActressImages => '全部女優圖';
+
+  @override
+  String get dataTransferNoWorkImages => '沒有可匯出的已儲存作品圖片。';
 
   @override
   String get dataTransferImportTitle => '匯入資料';
-
-  @override
-  String get dataTransferImportSubtitle => '選擇 ZIP 備份並直接還原到目前資料庫。';
 
   @override
   String get dataTransferPreparing => '準備資料中…';
@@ -4072,9 +4098,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get scrapeSourceConnectionTitle => '網站連線狀態';
 
   @override
-  String get scrapeSourceConnectionSubtitle => '網站連線測試';
-
-  @override
   String get scrapeSourceRetest => '重新測試連線';
 
   @override
@@ -4106,9 +4129,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get softwareUpdate => '軟體更新';
-
-  @override
-  String get softwareUpdateDescription => '檢查並安裝 AVACA 的最新版本。';
 
   @override
   String get currentVersion => '目前版本';
@@ -4606,13 +4626,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get settingsDataHealthTitle => '資料健康度';
 
   @override
-  String get settingsDataHealthSubtitle => '查看資料完整性與刮削可觀測性。';
-
-  @override
   String get settingsScrapeJobsTitle => '刮削工作';
-
-  @override
-  String get settingsScrapeJobsSubtitle => '查看佇列、恢復、暫停與失敗重試。';
 
   @override
   String get catalogFc2Lookup => 'FC2 番號查詢';
@@ -4772,4 +4786,26 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get catalogFc2ReturnToProfile => '回到女優頁';
+
+  @override
+  String get copyActressName => '複製女優姓名';
+
+  @override
+  String get actressNameCopied => '已複製姓名';
+
+  @override
+  String get scrapeJobRetryImages => '重試缺少的圖片';
+
+  @override
+  String get scrapeJobSearchingActress => '正在搜尋女優';
+
+  @override
+  String scrapeJobSourcePages(String pages, int count) {
+    return '第 $pages 頁 · $count 個候選';
+  }
+
+  @override
+  String scrapeJobFoundCandidates(int count) {
+    return '已找到 $count 個候選';
+  }
 }

@@ -10,6 +10,7 @@ import '../models/scrape_source_settings.dart';
 import '../models/work_scrape_options.dart';
 import 'javbus/javbus_client.dart';
 import 'javbus/javbus_verification.dart';
+import 'javbus/work_image_policy.dart';
 import 'scrape_event_sanitizer.dart';
 import 'scrape_run_observer.dart';
 import 'scrape_job_repository.dart';
@@ -243,7 +244,10 @@ ScrapeJobState resolveScrapeJobFinalState({
   return ScrapeJobState.succeeded;
 }
 
-String? buildScrapeJobResultDiagnostic(WorksScrapeResult result) {
+String? buildScrapeJobResultDiagnostic(
+  WorksScrapeResult result, {
+  Iterable<WorksScrapeImageFailure>? imageFailures,
+}) {
   final lines = <String>[];
   for (final entry in result.sourceResults.entries) {
     final sourceResult = entry.value;
@@ -269,9 +273,9 @@ String? buildScrapeJobResultDiagnostic(WorksScrapeResult result) {
           );
     lines.add('作品 ${failure.code}：$reason');
   }
-  for (final imageFailure in result.imageFailures) {
-    lines.add(scrapeJobImageFailureMessage(imageFailure));
-  }
+  lines.addAll(
+    (imageFailures ?? result.imageFailures).map(scrapeJobImageFailureMessage),
+  );
   switch (result.actressImageStatus) {
     case ActressImageSyncStatus.unavailable:
       lines.add('來源未提供可用的女優照');
@@ -287,6 +291,10 @@ String? buildScrapeJobResultDiagnostic(WorksScrapeResult result) {
   if (lines.isEmpty && result.partialSuccess) {
     lines.add('部分來源或作品有警告，請查看事件紀錄');
   }
+  return _formatDiagnostics(lines);
+}
+
+String? _formatDiagnostics(List<String> lines) {
   if (lines.isEmpty) return null;
   final limited = lines.take(12).toList(growable: true);
   if (lines.length > limited.length) {
@@ -453,6 +461,10 @@ class ScrapeJobCoordinator extends ChangeNotifier {
           .where((item) => item.state == ScrapeJobItemState.failed)
           .map((item) => item.canonicalCode)
           .toList(growable: false);
+      final coverCodes = items
+          .where((item) => item.missingImageVariants.isNotEmpty)
+          .map((item) => item.canonicalCode);
+      final targets = {...retryCodes, ...coverCodes};
       final job = await repository.get(jobId);
       if (job == null) return;
       final sourceSettings = ScrapeSourceSettings.decode(
@@ -460,12 +472,13 @@ class ScrapeJobCoordinator extends ChangeNotifier {
       );
       if (sourceSettings.onlyRetiredWorksSource) return;
       final retryCatalog =
+          coverCodes.isEmpty &&
           sourceSettings.worksSources.any(
             (source) => source.usesConfirmedPerformer,
           ) &&
           (job.state == ScrapeJobState.partial ||
               job.state == ScrapeJobState.failed);
-      if ((retryCodes.isEmpty && !retryCatalog) ||
+      if ((targets.isEmpty && !retryCatalog) ||
           job.state == ScrapeJobState.queued ||
           job.state == ScrapeJobState.running) {
         return;
@@ -474,7 +487,7 @@ class ScrapeJobCoordinator extends ChangeNotifier {
         jobId,
         state: ScrapeJobState.queued,
         phase: ScrapeJobPhase.queued,
-        retryTargetCodes: retryCatalog ? const [] : retryCodes,
+        retryTargetCodes: retryCatalog ? const [] : targets.toList(),
         clearError: true,
         clearFinishedAt: true,
       );
@@ -500,8 +513,12 @@ class ScrapeJobCoordinator extends ChangeNotifier {
         jobId,
         severity: ScrapeJobEventSeverity.info,
         stage: ScrapeJobPhase.queued,
-        message: retryCatalog ? '重新查詢作品來源' : '只重試失敗作品',
-        metadata: {'count': retryCodes.length},
+        message: retryCatalog
+            ? '重新查詢作品來源'
+            : coverCodes.isEmpty
+            ? '只重試失敗作品'
+            : '重試失敗項目與缺少的圖片',
+        metadata: {'count': targets.length},
       );
       _emitChanged();
       unawaited(_pump());
@@ -632,16 +649,43 @@ class ScrapeJobCoordinator extends ChangeNotifier {
           await _persistControlState(queued.id, token);
           return;
         }
+        final targets = queued.retryTargetCodes.toSet();
+        final imageItems = targets.isEmpty
+            ? <ScrapeJobItem>[]
+            : (await repository.listItems(queued.id))
+                  .where(
+                    (item) =>
+                        targets.contains(item.canonicalCode) &&
+                        (item.state == ScrapeJobItemState.succeeded ||
+                            item.state == ScrapeJobItemState.review),
+                  )
+                  .toList();
+        if (imageItems.isNotEmpty) {
+          targets.removeAll(imageItems.map((item) => item.canonicalCode));
+          workDataChanged = true;
+          await _repairCheckpointImages(
+            queued,
+            session.service,
+            imageItems,
+            token,
+          );
+          if (token.shouldStop) {
+            await _persistControlState(queued.id, token);
+            return;
+          }
+          if (targets.isEmpty) {
+            await _finishImageRetry(queued);
+            return;
+          }
+        }
         final settledWorks = await observer.settledWorks();
         final result = await session.service.scrape(
           actressId: queued.actressId,
           actressName: queued.actressNameSnapshot,
           aliases: await sessionFactory.aliasesFor(queued.actressId),
-          options: WorkScrapeOptions.decode(queued.optionsSnapshot).copyWith(
-            retryWorkCodes: queued.retryTargetCodes.isEmpty
-                ? null
-                : queued.retryTargetCodes,
-          ),
+          options: WorkScrapeOptions.decode(
+            queued.optionsSnapshot,
+          ).copyWith(retryWorkCodes: targets.isEmpty ? null : targets.toList()),
           sourceSettings: sourceSettings,
           cancellationToken: token,
           observer: observer,
@@ -655,18 +699,25 @@ class ScrapeJobCoordinator extends ChangeNotifier {
             error: failure.error ?? failure.reason.name,
           );
         }
+        observer.stopAccepting();
+        await observer.drain();
+        final pendingImages = await _pendingImageFailures(queued.id);
         final finalState = resolveScrapeJobFinalState(
           pauseRequested: token.isPauseRequested,
           cancelRequested: token.isCancelRequested,
           resultCancelled: result.cancelled,
-          partialSuccess: result.partialSuccess,
+          partialSuccess: result.partialSuccess || pendingImages.isNotEmpty,
         );
         final diagnostic = finalState == ScrapeJobState.partial
-            ? buildScrapeJobResultDiagnostic(result)
+            ? buildScrapeJobResultDiagnostic(
+                result,
+                imageFailures: {
+                  for (final image in pendingImages) image.code: image,
+                  for (final image in result.imageFailures) image.code: image,
+                }.values,
+              )
             : null;
         final counters = ScrapeJobTerminalCounters.fromResult(result);
-        observer.stopAccepting();
-        await observer.drain();
         await _queueWrite(() async {
           await observer!.completeRemaining(
             finalState == ScrapeJobState.cancelled
@@ -684,11 +735,13 @@ class ScrapeJobCoordinator extends ChangeNotifier {
             reviewCount: counters.review,
             excludedCount: counters.excluded,
             failedCount: counters.failed,
-            imageFailureCount: counters.imageFailures,
+            imageFailureCount: pendingImages.length,
             finishedAt: finalState == ScrapeJobState.paused
                 ? null
                 : DateTime.now().toUtc(),
-            retryTargetCodes: const [],
+            retryTargetCodes: finalState == ScrapeJobState.paused
+                ? null
+                : const [],
             lastError: diagnostic,
             clearError: diagnostic == null,
           );
@@ -704,7 +757,7 @@ class ScrapeJobCoordinator extends ChangeNotifier {
               'review': result.review,
               'excluded': result.excluded,
               'failed': result.failed,
-              'image_failures': result.imageFailures.length,
+              'image_failures': pendingImages.length,
             },
           );
           if (result.actressImageDimensions case final dimensions?) {
@@ -789,6 +842,108 @@ class ScrapeJobCoordinator extends ChangeNotifier {
       _tokens.remove(queued.id);
       _emitChanged(workDataChanged: workDataChanged);
     }
+  }
+
+  Future<void> _repairCheckpointImages(
+    ScrapeJob job,
+    WorksScrapeService service,
+    List<ScrapeJobItem> items,
+    WorksScrapeCancellationToken token,
+  ) async {
+    await repository.updateJob(job.id, phase: ScrapeJobPhase.downloadingImages);
+    _emitChanged();
+    for (final item in items) {
+      if (token.shouldStop) break;
+      final requested = WorkImageVariant.values
+          .where((variant) => item.missingImageVariants.contains(variant.name))
+          .toSet();
+      if (requested.isEmpty) continue;
+      Set<WorkImageVariant> remaining;
+      try {
+        remaining = await service.repairWorkImages(
+          actressId: job.actressId,
+          code: item.canonicalCode,
+          variants: requested,
+          cancellationToken: token,
+        );
+      } on Exception {
+        remaining = requested;
+      }
+      if (token.shouldStop) break;
+      final diagnostic = [
+        ?item.diagnosticWithoutImageFailure,
+        if (remaining.isNotEmpty)
+          '圖片下載失敗（${remaining.map((v) => v.name).join('、')}）',
+      ].join(' · ');
+      await repository.upsertItem(
+        ScrapeJobItem(
+          id: item.id,
+          jobId: item.jobId,
+          canonicalCode: item.canonicalCode,
+          observedRawCode: item.observedRawCode,
+          state: item.state,
+          stage: ScrapeJobPhase.completed,
+          attemptCount: item.attemptCount + 1,
+          lastError: diagnostic.isEmpty ? null : diagnostic,
+          createdAt: item.createdAt,
+          updatedAt: DateTime.now().toUtc(),
+        ),
+        existingId: item.id,
+      );
+      await repository.appendEvent(
+        job.id,
+        severity: remaining.isEmpty
+            ? ScrapeJobEventSeverity.info
+            : ScrapeJobEventSeverity.warning,
+        stage: ScrapeJobPhase.downloadingImages,
+        canonicalCode: item.canonicalCode,
+        message: remaining.isEmpty ? '已補齊作品圖片' : diagnostic,
+      );
+      _scheduleChanged();
+    }
+  }
+
+  Future<List<WorksScrapeImageFailure>> _pendingImageFailures(
+    String jobId,
+  ) async {
+    final items = await repository.listItems(jobId);
+    return [
+      for (final item in items)
+        if (item.missingImageVariants.isNotEmpty)
+          WorksScrapeImageFailure(
+            code: item.canonicalCode,
+            variants: [
+              for (final variant in WorkImageVariant.values)
+                if (item.missingImageVariants.contains(variant.name)) variant,
+            ],
+          ),
+    ];
+  }
+
+  Future<void> _finishImageRetry(ScrapeJob job) async {
+    final pending = await _pendingImageFailures(job.id);
+    final succeeded = pending.isEmpty && job.failedCount == 0;
+    final state = succeeded ? ScrapeJobState.succeeded : ScrapeJobState.partial;
+    await repository.updateJob(
+      job.id,
+      state: state,
+      phase: ScrapeJobPhase.completed,
+      imageFailureCount: pending.length,
+      retryTargetCodes: const [],
+      finishedAt: DateTime.now().toUtc(),
+      clearError: pending.isEmpty,
+      lastError: _formatDiagnostics(
+        pending.map(scrapeJobImageFailureMessage).toList(),
+      ),
+    );
+    await repository.appendEvent(
+      job.id,
+      severity: succeeded
+          ? ScrapeJobEventSeverity.info
+          : ScrapeJobEventSeverity.warning,
+      stage: ScrapeJobPhase.completed,
+      message: _resultMessage(state),
+    );
   }
 
   Future<void> _persistControlState(
@@ -904,10 +1059,10 @@ class _JobObserver extends ScrapeRunObserver {
         if (item.state == ScrapeJobItemState.excluded)
           item.canonicalCode: ScrapeWorkOutcomeState.excluded
         else if (item.state == ScrapeJobItemState.review &&
-            !(item.lastError?.contains('圖片下載失敗') ?? false))
+            item.missingImageVariants.isEmpty)
           item.canonicalCode: ScrapeWorkOutcomeState.review
         else if (item.state == ScrapeJobItemState.succeeded &&
-            !(item.lastError?.contains('圖片下載失敗') ?? false))
+            item.missingImageVariants.isEmpty)
           item.canonicalCode: ScrapeWorkOutcomeState.saved,
     };
   }

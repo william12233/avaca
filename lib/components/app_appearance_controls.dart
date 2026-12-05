@@ -244,21 +244,24 @@ class AppMotionControl extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SwitchListTile(
+            ListTile(
               key: const ValueKey('appearance-motion'),
+              contentPadding: AppLayoutTokens.settingsTilePadding,
               minTileHeight: tokens.controlHeight,
               title: Text(l10n.motionEffects),
               subtitle: systemReduced
                   ? Text(l10n.motionEffectsSystemReduced)
                   : null,
-              value: enabled,
-              onChanged: onChanged,
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
               child: AppMotionPreview(
-                animate: enabled && !systemReduced,
-                radius: radius,
+                play: !systemReduced,
+                motionEnabled: enabled,
+                radius: BorderRadius.circular(tokens.cardRadius - 2),
+                onChanged: (value) {
+                  if (value != enabled) onChanged(value);
+                },
               ),
             ),
           ],

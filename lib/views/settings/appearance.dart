@@ -321,15 +321,12 @@ extension _AppearanceSettings on _SettingsViewState {
   }
 
   Widget _pureBlackSwitch(BuildContext context, AppLayoutTokens tokens) {
+    final l10n = AppLocalizations.of(context);
     return SwitchListTile(
       contentPadding: EdgeInsets.zero,
       minTileHeight: tokens.controlHeight,
-      horizontalTitleGap: AppHelpTitleRow.gap,
-      title: _settingsTitle(
-        context,
-        title: AppLocalizations.of(context).pureBlackAmoled,
-        helpText: AppLocalizations.of(context).pureBlackOnlyDark,
-      ),
+      title: Text(l10n.pureBlackAmoled),
+      subtitle: Text(l10n.pureBlackOnlyDark),
       value: controller.isPureBlack,
       onChanged: (value) async {
         await controller.pureBlackChanged(value);

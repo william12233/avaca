@@ -418,7 +418,6 @@ extension _WorksScrapePipeline on WorksScrapeService {
       }
       final source = sources[id];
       if (source is ScrapeSourceWorkCodeLookup) {
-        _supplementalEvidenceTotal++;
         record(
           await _runDirectSecondaryEvidence(
             source: source!,
@@ -486,7 +485,6 @@ extension _WorksScrapePipeline on WorksScrapeService {
       ScrapeSource source,
       List<_GlobalWorkGroup> groups,
     ) {
-      _supplementalEvidenceTotal += groups.length;
       return _runDirectSecondaryEvidence(
         source: source,
         groups: groups,
@@ -545,6 +543,7 @@ extension _WorksScrapePipeline on WorksScrapeService {
           ? group.storageCode
           : candidateCode.trim();
       if (code.isEmpty) return;
+      _supplementalEvidenceTotal++;
       final progressCode = group.storageCode.isEmpty ? code : group.storageCode;
       try {
         if (sourceStop != null || (optionalLookup && verificationUnavailable)) {
