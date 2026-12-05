@@ -28,10 +28,205 @@ import 'package:avaca/services/scrape_run_observer.dart';
 import 'package:avaca/services/works_scrape_service.dart';
 import 'package:avaca/services/works_scrape_session_factory.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:image/image.dart' as image;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
   sqfliteFfiInit();
+
+  test(
+    'scrapes and repairs a known FC2 cover from a Japanese catalog',
+    () async {
+      final dir = await Directory.systemTemp.createTemp(
+        'avaca-fc2-cover-retry-',
+      );
+      final db = AppDatabase.forTesting(
+        baseDir: dir.path,
+        databaseFactory: databaseFactoryFfi,
+      );
+      addTearDown(() async {
+        await db.close();
+        await dir.delete(recursive: true);
+      });
+      await db.init();
+      await db.addActress(name: '測試出演者');
+      final actressId =
+          (await (await db.database).query('actresses')).single['id'] as int;
+      const code = 'FC2-PPV-2589532';
+      const cover = 'https://img.fc2db.net/2589532.png';
+      final bytes = image.encodePng(image.Image(width: 36, height: 30));
+      final source = _CategoryEvidenceSource(
+        id: ScrapeSourceId.avwiki,
+        works: [
+          ScrapeWorkSummary(
+            source: ScrapeSourceId.avwiki,
+            code: code,
+            title: '目錄作品',
+            detailUri: Uri.https('av-wiki.net', '/fc2-ppv-2589532/'),
+          ),
+        ],
+        detailsByCode: const {
+          code: ScrapeWorkDetails(
+            source: ScrapeSourceId.avwiki,
+            code: code,
+            title: '目錄作品',
+            genres: ['VR'],
+          ),
+        },
+      );
+      final japaneseImages = _FakeWorkImageDownloader();
+      final service = WorksScrapeService(
+        db: db,
+        sources: {source.id: source},
+        workImageDownloader: japaneseImages,
+      );
+      addTearDown(service.close);
+      var requestsForCover = 0;
+      await http.runWithClient(
+        () async {
+          final result = await service.scrape(
+            actressId: actressId,
+            actressName: '測試出演者',
+            options: const WorkScrapeOptions(
+              syncDetails: false,
+              selectedCategories: [ScrapeWorkCategory.single],
+            ),
+            sourceSettings: const ScrapeSourceSettings(
+              actressDetailsSource: ScrapeSourceId.avwiki,
+              worksSources: [ScrapeSourceId.avwiki],
+            ),
+          );
+          expect(result.saved, 1);
+          expect(result.imageFailures, isEmpty);
+          final work = (await db.getCollectedWork(code))!;
+          final card = File(work['card_image_path'] as String);
+          final detail = File(work['detail_image_path'] as String);
+          expect(await card.readAsBytes(), bytes);
+          expect(await detail.readAsBytes(), bytes);
+          await detail.delete();
+
+          final remaining = await service.repairWorkImages(
+            actressId: actressId,
+            code: code,
+            variants: WorkImageVariant.values.toSet(),
+            cancellationToken: WorksScrapeCancellationToken(),
+          );
+          expect(remaining, isEmpty);
+          final updated = (await db.getCollectedWork(code))!;
+          expect(updated['card_image_path'], card.path);
+          expect(updated['title'], '目錄作品');
+          expect(
+            await File(updated['detail_image_path'] as String).readAsBytes(),
+            bytes,
+          );
+          expect(requestsForCover, 2);
+          expect(japaneseImages.variants, isEmpty);
+        },
+        () => MockClient((request) async {
+          if (request.url.toString() == 'https://fc2db.net/work/2589532/') {
+            return http.Response(
+              '<script type="application/ld+json">'
+              '{"@type":"VideoObject","url":"https://fc2db.net/work/2589532/",'
+              '"thumbnailUrl":"$cover"}</script>',
+              200,
+            );
+          }
+          if (request.url.toString() == cover) {
+            requestsForCover++;
+            return http.Response.bytes(bytes, 200);
+          }
+          return http.Response('', 404);
+        }),
+      );
+    },
+  );
+
+  test(
+    'missing-only mode classifies a complete existing work when filtering',
+    () async {
+      final dir = await Directory.systemTemp.createTemp(
+        'avaca-existing-category-',
+      );
+      final db = AppDatabase.forTesting(
+        baseDir: dir.path,
+        databaseFactory: databaseFactoryFfi,
+      );
+      addTearDown(() async {
+        await db.close();
+        await dir.delete(recursive: true);
+      });
+      await db.init();
+      await db.addActress(name: '測試出演者');
+      final actressId =
+          (await (await db.database).query('actresses')).single['id'] as int;
+      const code = 'SIVR-316';
+      final card = await File('${dir.path}/card.jpg').writeAsBytes([1]);
+      final detail = await File('${dir.path}/detail.jpg').writeAsBytes([2]);
+      await db.upsertActressWork(
+        actressId: actressId,
+        work: Work(
+          code: code,
+          title: '本地標題',
+          releaseDate: '2024-01-27',
+          durationMinutes: 90,
+          studio: '片商',
+          publisher: '發行',
+          series: '系列',
+          cardImagePath: card.path,
+          detailImagePath: detail.path,
+        ),
+      );
+      final source = _CategoryEvidenceSource(
+        id: ScrapeSourceId.avwiki,
+        works: [
+          ScrapeWorkSummary(
+            source: ScrapeSourceId.avwiki,
+            code: code,
+            title: '目錄作品',
+            detailUri: Uri.https('av-wiki.net', '/sivr-316/'),
+          ),
+        ],
+        detailsByCode: const {
+          code: ScrapeWorkDetails(
+            source: ScrapeSourceId.avwiki,
+            code: code,
+            title: '目錄作品',
+            genres: ['單體', 'VR'],
+          ),
+        },
+      );
+      final images = _FakeWorkImageDownloader();
+      final service = WorksScrapeService(
+        db: db,
+        sources: {source.id: source},
+        workImageDownloader: images,
+      );
+      addTearDown(service.close);
+      final result = await service.scrape(
+        actressId: actressId,
+        actressName: '測試出演者',
+        options: const WorkScrapeOptions(
+          syncDetails: false,
+          fillMissingOnly: true,
+          selectedCategories: [ScrapeWorkCategory.single],
+        ),
+        sourceSettings: const ScrapeSourceSettings(
+          actressDetailsSource: ScrapeSourceId.avwiki,
+          worksSources: [ScrapeSourceId.avwiki],
+        ),
+      );
+      expect(source.detailRequests, [code]);
+      expect(result.excluded, 1);
+      expect(result.saved, 0);
+      expect(images.variants, isEmpty);
+      final existing = (await db.getCollectedWork(code))!;
+      expect(existing['title'], '本地標題');
+      expect(existing['card_image_path'], card.path);
+      expect(existing['detail_image_path'], detail.path);
+    },
+  );
 
   test(
     'checks both catalogs concurrently and classifies the verified SONE co-productions',

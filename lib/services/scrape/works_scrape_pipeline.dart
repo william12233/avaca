@@ -177,6 +177,11 @@ extension _WorksScrapePipeline on WorksScrapeService {
       }
       if (code != null &&
           existingWorkStates[code]?.needsScrape == false &&
+          !_checksJapaneseCategories(
+            group.storageCode,
+            group.candidates.first.source.id,
+            selectedCategories,
+          ) &&
           !retryKeys.contains(code)) {
         _skippedExistingCount++;
       } else {
@@ -318,8 +323,11 @@ extension _WorksScrapePipeline on WorksScrapeService {
               !details.any((detail) => detail.source == candidate.source.id),
         );
       }
-      return selectedCategories.isNotEmpty &&
-          !details.first.source.usesConfirmedPerformer &&
+      return _checksJapaneseCategories(
+            group.storageCode,
+            details.first.source,
+            selectedCategories,
+          ) &&
           ScrapeCategoryClassifier.shouldCheckOtherSources(
             _categoryDecision(
               selectedCategories: selectedCategories,

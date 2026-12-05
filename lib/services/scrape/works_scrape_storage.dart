@@ -477,9 +477,12 @@ extension _WorksScrapeStorage on WorksScrapeService {
       delay: javBusDetailDelay,
       isStopped: () => cancellationToken.shouldStop,
     );
-    ScrapeWorkDetails? details;
+    final isFc2 = fc2ProductId(code) != null;
+    ScrapeWorkDetails? details = isFc2
+        ? await _withFc2CoverCandidates(expected)
+        : null;
     final checked = <(ScrapeSourceId, Uri)>{};
-    for (final field in provenance) {
+    for (final field in isFc2 ? const <Map<String, Object?>>[] : provenance) {
       if (cancellationToken.shouldStop) return missing;
       final source =
           sources[ScrapeSourceId.fromStorage(field['source']?.toString())];
@@ -532,11 +535,11 @@ extension _WorksScrapeStorage on WorksScrapeService {
     var kept = const <String>{};
     try {
       final catalogImage =
-          resolved.source.usesConfirmedPerformer && imageUriDownloader == null
+          _usesCatalogWorkImages(resolved) && imageUriDownloader == null
           ? await _imageSemaphore.withPermit(
               () => bestCatalogImage(
                 resolved.imageUris.where(
-                  (uri) => _acceptsCatalogCover(resolved.source, uri),
+                  (uri) => _acceptsCatalogCover(resolved, uri),
                 ),
                 isCancelled: () => cancellationToken.shouldStop,
               ),
@@ -728,19 +731,24 @@ extension _WorksScrapeStorage on WorksScrapeService {
   }) async {
     if (_isCancelled(cancellationToken)) throw const _ScrapeCancelled();
     CatalogImage? catalogImage;
-    if (details.source.usesConfirmedPerformer &&
-        imageUriDownloader == null &&
-        (!missingOnly ||
-            !File(currentCard).existsSync() ||
-            !File(currentDetail).existsSync())) {
-      catalogImage = await _imageSemaphore.withPermit(
-        () => bestCatalogImage(
-          details.imageUris.where(
-            (uri) => _acceptsCatalogCover(details.source, uri),
+    final needsImages =
+        !missingOnly ||
+        !File(currentCard).existsSync() ||
+        !File(currentDetail).existsSync();
+    if (needsImages && _usesCatalogWorkImages(details)) {
+      if (!details.source.isFc2) {
+        details = await _withFc2CoverCandidates(details);
+      }
+      if (imageUriDownloader == null) {
+        catalogImage = await _imageSemaphore.withPermit(
+          () => bestCatalogImage(
+            details.imageUris.where(
+              (uri) => _acceptsCatalogCover(details, uri),
+            ),
+            isCancelled: () => _isCancelled(cancellationToken),
           ),
-          isCancelled: () => _isCancelled(cancellationToken),
-        ),
-      );
+        );
+      }
     }
     if (_isCancelled(cancellationToken)) throw const _ScrapeCancelled();
     final imageResults = await Future.wait<_WorkImageResult>([
@@ -810,13 +818,15 @@ extension _WorksScrapeStorage on WorksScrapeService {
         File(currentPath).existsSync()) {
       return _WorkImageResult(path: currentPath);
     }
-    if (details.source.usesConfirmedPerformer) {
+    if (_usesCatalogWorkImages(details)) {
       final urls = details.imageUris.where(
-        (uri) => _acceptsCatalogCover(details.source, uri),
+        (uri) => _acceptsCatalogCover(details, uri),
       );
       final failed =
           urls.isNotEmpty ||
-          (details.source == perverzijaSource &&
+          ((details.source == perverzijaSource ||
+                  (!details.source.isFc2 &&
+                      fc2ProductId(details.code) != null)) &&
               !File(currentPath).existsSync());
       if (imageUriDownloader == null) {
         if (catalogImage != null) {
@@ -882,9 +892,41 @@ extension _WorksScrapeStorage on WorksScrapeService {
     }
   }
 
-  bool _acceptsCatalogCover(ScrapeSourceId source, Uri uri) {
-    if (source.isFc2) return acceptsFc2Cover(uri);
-    return sources[source]?.acceptsImageUri(uri) == true &&
+  Future<ScrapeWorkDetails> _withFc2CoverCandidates(
+    ScrapeWorkDetails details,
+  ) async {
+    final productId = fc2ProductId(details.code);
+    if (productId == null || details.imageUris.any(acceptsFc2Cover)) {
+      return details;
+    }
+    final existingClient = sources.values
+        .whereType<Fc2Source>()
+        .firstOrNull
+        ?.client;
+    final client =
+        existingClient ??
+        Fc2CatalogClient(
+          websiteAccess: WebsiteSessionManager.forDatabase(db).forSite,
+        );
+    try {
+      final lookup = await ScrapeHttpQueue.withoutVerification(
+        () => client.lookup(productId),
+      );
+      return details.copyWith(imageUris: lookup.work?.imageUris);
+    } finally {
+      if (existingClient == null) client.close();
+    }
+  }
+
+  bool _usesCatalogWorkImages(ScrapeWorkDetails details) =>
+      details.source.usesConfirmedPerformer ||
+      fc2ProductId(details.code) != null;
+
+  bool _acceptsCatalogCover(ScrapeWorkDetails details, Uri uri) {
+    if (details.source.isFc2 || fc2ProductId(details.code) != null) {
+      return acceptsFc2Cover(uri);
+    }
+    return sources[details.source]?.acceptsImageUri(uri) == true &&
         uri.userInfo.isEmpty &&
         (!uri.hasPort || uri.port == 443);
   }

@@ -7,6 +7,7 @@ import 'package:path/path.dart' as path;
 import '../components/frame_image.dart';
 import '../core/database.dart';
 import '../core/resource_policy.dart';
+import '../models/catalog_identity.dart';
 import '../models/scrape_source_settings.dart';
 import '../models/scrape_exclusion_policy.dart' show ScrapeFinalAction;
 import '../models/scrape_work_category.dart';
@@ -37,6 +38,7 @@ import 'scrape_run_observer.dart';
 import 'scrape/scrape_source.dart';
 import 'scrape/scrape_source_registry.dart';
 import 'scrape/work_identity.dart';
+import 'website_session_manager.dart';
 import 'website_verification.dart';
 
 part 'scrape/works_scrape_catalog.dart';
@@ -514,7 +516,12 @@ class WorksScrapeService {
             settled.containsKey(_workCodeKey(code)) ||
             (retryKeys.isNotEmpty && !retryKeys.contains(_workCodeKey(code))) ||
             (existingWorkStates[_workCodeKey(code)]?.needsScrape == false &&
-                !retryKeys.contains(_workCodeKey(code))) ||
+                !retryKeys.contains(_workCodeKey(code)) &&
+                !_checksJapaneseCategories(
+                  code,
+                  source.id,
+                  options.selectedCategories,
+                )) ||
             !prefetched.add((source.id, _workCodeKey(code)))) {
           continue;
         }
@@ -985,9 +992,14 @@ class WorksScrapeService {
               ).copyWith(sourceUri: preferred.sourceUri),
             );
       final decision = _categoryDecision(
-        selectedCategories: selectedDetails.source.usesConfirmedPerformer
-            ? const []
-            : options.selectedCategories,
+        selectedCategories:
+            _checksJapaneseCategories(
+              code,
+              selectedDetails.source,
+              options.selectedCategories,
+            )
+            ? options.selectedCategories
+            : const [],
         details: resolved.details,
         context: classificationContext,
         evidenceUnavailable: evidenceUnavailable,
@@ -1023,7 +1035,10 @@ class WorksScrapeService {
       } else {
         try {
           final detailsToSave =
-              ScrapeWorksGroup.japanese.sources.contains(selectedDetails.source)
+              fc2ProductId(code) == null &&
+                  ScrapeWorksGroup.japanese.sources.contains(
+                    selectedDetails.source,
+                  )
               ? await _enrichJapaneseMetadata(
                   resolved,
                   selectedDetails,
@@ -1422,6 +1437,15 @@ class WorksScrapeService {
   }
 
   static String _workCodeKey(String value) => value.trim().toUpperCase();
+
+  bool _checksJapaneseCategories(
+    String code,
+    ScrapeSourceId source,
+    List<ScrapeWorkCategory> selectedCategories,
+  ) =>
+      selectedCategories.isNotEmpty &&
+      ScrapeWorksGroup.japanese.sources.contains(source) &&
+      fc2ProductId(code) == null;
 
   String? _workGroupCodeKey(_GlobalWorkGroup group) {
     final code = group.storageCode.trim();

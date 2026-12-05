@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.7.10 - 2026-12-05
+
+- Apply the active Japanese category filter to existing works in missing-only
+  scrapes. Record exclusions in the job while preserving the collection.
+- Route FC2 covers by product ID and look up missing images directly during
+  repair, even when a Japanese catalog supplied the original work metadata.
+
 ## 1.7.9 - 2026-12-05
 
 - Require every confirmed Japanese work category to be selected before saving.
