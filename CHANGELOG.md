@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.7.5 - 2026-12-05
+
+- Brightened the default gallery label colors. The first segment follows the
+  upper-left corner, and the remaining segments join along the top edge.
+- Increased the standard segment length from 14 to 21 logical pixels and
+  matched the segment order to the card's editing page.
+
 ## 1.7.4 - 2026-12-05
 
 - Added customizable label colors along the top-left edge of home gallery cards.
