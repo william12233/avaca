@@ -2347,6 +2347,54 @@ abstract class AppLocalizations {
   /// **'取消'**
   String get scrapeJobCancel;
 
+  /// No description provided for @scrapeJobRecheckReview.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'重新判定待檢視'**
+  String get scrapeJobRecheckReview;
+
+  /// No description provided for @scrapeCategoryMatch.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'符合所選類型'**
+  String get scrapeCategoryMatch;
+
+  /// No description provided for @scrapeCategoryMissingEvidence.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'分類資料不足'**
+  String get scrapeCategoryMissingEvidence;
+
+  /// No description provided for @scrapeCategoryReuseSuspected.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'疑似重用舊作內容'**
+  String get scrapeCategoryReuseSuspected;
+
+  /// No description provided for @scrapeCategoryEvidenceConflict.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'分類證據互相矛盾'**
+  String get scrapeCategoryEvidenceConflict;
+
+  /// No description provided for @scrapeCategorySourceUnavailable.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'部分分類來源無法查詢'**
+  String get scrapeCategorySourceUnavailable;
+
+  /// No description provided for @scrapeCategoryRetrospectiveNotSelected.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'屬於未選取的回顧或舊作重用類型'**
+  String get scrapeCategoryRetrospectiveNotSelected;
+
+  /// No description provided for @scrapeCategoryNotSelected.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'不符合所選類型'**
+  String get scrapeCategoryNotSelected;
+
   /// No description provided for @scrapeJobRetryFailed.
   ///
   /// In zh_TW, this message translates to:

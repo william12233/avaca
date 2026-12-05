@@ -1,7 +1,12 @@
 import '../../models/scrape_work_category.dart';
 import '../../models/scrape_exclusion_policy.dart';
+import '../../models/scrape_rules.dart';
 import '../../models/scrape_source_settings.dart';
+import '../scrape_exclusion_policy_evaluator.dart';
+import 'provenance_semantics.dart';
+import 'scrape_classification_context.dart';
 import 'scrape_models.dart';
+import 'work_identity.dart';
 
 enum ScrapeCategoryEvidenceState { matched, knownOther, unknown }
 
@@ -10,6 +15,7 @@ final class ScrapeCategoryClassification {
     required Set<ScrapeWorkCategory> categories,
     required List<String> observedTokens,
     required Set<ScrapeSourceId> sources,
+    this.reviewReason = 'category_unresolved',
   }) : categories = Set.unmodifiable(categories),
        observedTokens = List.unmodifiable(observedTokens),
        sources = Set.unmodifiable(sources);
@@ -17,6 +23,7 @@ final class ScrapeCategoryClassification {
   final Set<ScrapeWorkCategory> categories;
   final List<String> observedTokens;
   final Set<ScrapeSourceId> sources;
+  final String reviewReason;
 
   ScrapeCategoryEvidenceState stateFor(Iterable<ScrapeWorkCategory> selected) {
     final selectedSet = selected.toSet();
@@ -24,7 +31,13 @@ final class ScrapeCategoryClassification {
     if (categories.any(selectedSet.contains)) {
       return ScrapeCategoryEvidenceState.matched;
     }
-    return categories.isEmpty
+    final castUnresolved =
+        selectedSet.any(ScrapeCategoryClassifier._castCategories.contains) &&
+        !categories.any(ScrapeCategoryClassifier._castCategories.contains) &&
+        !categories.contains(ScrapeWorkCategory.retrospective);
+    return categories.isEmpty ||
+            castUnresolved ||
+            reviewReason != 'category_unresolved'
         ? ScrapeCategoryEvidenceState.unknown
         : ScrapeCategoryEvidenceState.knownOther;
   }
@@ -67,13 +80,24 @@ final class ScrapeCategoryDecision {
   };
 }
 
-/// Maps source-declared tags and metadata to the small, stable set of user
-/// facing scrape categories. It deliberately does not infer categories from
-/// performer counts, work-code prefixes, or free-form titles.
+/// Maps source-declared metadata and corroborated production facts to the
+/// user-facing scrape categories.
 final class ScrapeCategoryClassifier {
   const ScrapeCategoryClassifier._();
 
-  static const version = 'category-v1';
+  static const version = 'category-v2';
+
+  static const _castCategories = {
+    ScrapeWorkCategory.single,
+    ScrapeWorkCategory.multi,
+  };
+
+  static final _provenance = ScrapeExclusionPolicyEvaluator(
+    ScrapePolicySnapshot.current(
+      rules: ScrapeRules.builtin,
+      exactAllows: const [],
+    ),
+  );
 
   static const catalogSources = <ScrapeSourceId>{
     ScrapeSourceId.avbase,
@@ -127,7 +151,10 @@ final class ScrapeCategoryClassifier {
   static ScrapeCategoryClassification classify({
     Iterable<ScrapeCatalogWorkEvidence> catalogEvidence = const [],
     Iterable<ScrapeWorkDetails> details = const [],
+    ScrapeClassificationContext? context,
   }) {
+    final workDetails = details.toList(growable: false);
+    final catalog = catalogEvidence.toSet();
     final categories = <ScrapeWorkCategory>{};
     final observedTokens = <String>[];
     final observedTokenKeys = <String>{};
@@ -153,44 +180,151 @@ final class ScrapeCategoryClassifier {
       }
     }
 
-    for (final evidence in catalogEvidence) {
-      inspect(evidence.source, [
-        ...evidence.tags,
-        ...evidence.provenanceHints,
-        ?evidence.series,
-        ?evidence.label,
-      ]);
-    }
-
-    for (final detail in details) {
+    for (final detail in workDetails) {
+      catalog.addAll(detail.catalogEvidence);
       final facts = detail.provenanceFacts;
       inspect(detail.source, [
         ...detail.genres,
         ...facts.genres,
         ...facts.tags,
-        ?detail.series,
-        ?detail.publisher,
       ]);
-      for (final evidence in detail.catalogEvidence) {
-        inspect(evidence.source, [
-          ...evidence.tags,
-          ...evidence.provenanceHints,
-          ?evidence.series,
-          ?evidence.label,
-        ]);
+    }
+    for (final evidence in catalog) {
+      inspect(evidence.source, [...evidence.tags]);
+    }
+
+    final detailCatalog = workDetails
+        .expand((detail) => detail.catalogEvidence)
+        .toSet();
+    final provenance = _provenance
+        .evaluate(
+          code:
+              workDetails.firstOrNull?.code ?? catalog.firstOrNull?.code ?? '',
+          details: workDetails,
+          catalogEvidence: catalog.difference(detailCatalog),
+          classificationContext: context,
+        )
+        .evidence;
+    final reuse = provenance.where(
+      (item) =>
+          item.polarity == ScrapeEvidencePolarity.supportsCompilation &&
+          item.strength != ScrapeEvidenceStrength.weak &&
+          item.field != 'product_identity',
+    );
+    final derived =
+        reuse.any((item) => item.strength == ScrapeEvidenceStrength.strong) ||
+        categories.contains(ScrapeWorkCategory.retrospective);
+    final original = provenance.where(
+      (item) =>
+          item.polarity == ScrapeEvidencePolarity.supportsOriginalWork &&
+          item.strength == ScrapeEvidenceStrength.strong,
+    );
+    sources.addAll(reuse.map((item) => item.source));
+    sources.addAll(original.map((item) => item.source));
+    final inferred = derived || reuse.isNotEmpty
+        ? <ScrapeWorkCategory>{}
+        : _classifyCast(workDetails, original.isNotEmpty, sources);
+    final conflictingCast =
+        {...categories.where(_castCategories.contains), ...inferred}.length > 1;
+    var reviewReason = 'category_unresolved';
+    if (derived || reuse.isNotEmpty || conflictingCast) {
+      categories.removeAll(_castCategories);
+      if (derived && original.isEmpty) {
+        categories.add(ScrapeWorkCategory.retrospective);
+      } else {
+        categories.remove(ScrapeWorkCategory.retrospective);
+        reviewReason = derived || conflictingCast
+            ? 'category_evidence_conflict'
+            : 'category_reuse_suspected';
       }
+    } else {
+      categories.addAll(inferred);
     }
 
     return ScrapeCategoryClassification(
       categories: categories,
       observedTokens: observedTokens,
       sources: sources,
+      reviewReason: reviewReason,
     );
   }
+
+  static Set<ScrapeWorkCategory> _classifyCast(
+    List<ScrapeWorkDetails> details,
+    bool hasOriginalProduction,
+    Set<ScrapeSourceId> sources,
+  ) {
+    final categories = <ScrapeWorkCategory>{};
+    final rosters = [
+      for (final detail in details)
+        (
+          detail: detail,
+          names: (detail.performers ?? const [])
+              .map(
+                (person) => ScrapeProvenanceSemantics.normalize(
+                  person.name,
+                ).replaceAll(' ', ''),
+              )
+              .where(
+                (name) =>
+                    name.isNotEmpty &&
+                    !const {
+                      'n/a',
+                      'unknown',
+                      '不明',
+                      '素人',
+                      '未公開',
+                      '非公開',
+                    }.contains(name),
+              )
+              .toSet(),
+        ),
+    ];
+    for (final (index, left) in rosters.indexed) {
+      for (final right in rosters.skip(index + 1)) {
+        if (left.detail.source == right.detail.source ||
+            scrapeWorkIdentityKeyForDetails(left.detail) !=
+                scrapeWorkIdentityKeyForDetails(right.detail)) {
+          continue;
+        }
+        final shared = left.names.intersection(right.names);
+        if (shared.length >= 2 &&
+            (hasOriginalProduction ||
+                (_isVerifiedCoPerformanceSeries(left.detail) &&
+                    _isVerifiedCoPerformanceSeries(right.detail)))) {
+          categories.add(ScrapeWorkCategory.multi);
+        } else if (hasOriginalProduction &&
+            shared.length == 1 &&
+            left.names.length == 1 &&
+            right.names.length == 1) {
+          categories.add(ScrapeWorkCategory.single);
+        } else {
+          continue;
+        }
+        sources.addAll([left.detail.source, right.detail.source]);
+      }
+    }
+    return categories;
+  }
+
+  static bool _isVerifiedCoPerformanceSeries(ScrapeWorkDetails detail) =>
+      (detail.source == ScrapeSourceId.avbase ||
+          detail.source == ScrapeSourceId.avwiki) &&
+      ScrapeProvenanceSemantics.normalize(detail.series ?? '') ==
+          'エスワン20周年記念豪華タッグ作品' &&
+      [detail.studio, detail.publisher].whereType<String>().any(
+        (value) => const {
+          'エスワン ナンバーワンスタイル',
+          'エスワン',
+          's1 no.1 style',
+          's1 no. 1 style',
+        }.contains(ScrapeProvenanceSemantics.normalize(value)),
+      );
 
   static ScrapeCategoryDecision decide({
     required Iterable<ScrapeWorkCategory> selectedCategories,
     required ScrapeCategoryClassification classification,
+    bool evidenceUnavailable = false,
   }) {
     final selected = selectedCategories.toSet();
     if (selected.isEmpty) {
@@ -215,8 +349,15 @@ final class ScrapeCategoryClassifier {
     };
     final reason = switch (state) {
       ScrapeCategoryEvidenceState.matched => 'category_match',
-      ScrapeCategoryEvidenceState.knownOther => 'category_not_selected',
-      ScrapeCategoryEvidenceState.unknown => 'category_unresolved',
+      ScrapeCategoryEvidenceState.knownOther =>
+        classification.categories.contains(ScrapeWorkCategory.retrospective)
+            ? 'category_retrospective_not_selected'
+            : 'category_not_selected',
+      ScrapeCategoryEvidenceState.unknown =>
+        evidenceUnavailable &&
+                classification.reviewReason == 'category_unresolved'
+            ? 'category_source_unavailable'
+            : classification.reviewReason,
     };
     return ScrapeCategoryDecision(
       finalAction: action,
@@ -243,7 +384,7 @@ final class ScrapeCategoryClassifier {
         }
         continue;
       }
-      if (value == aliasKey || value.contains(aliasKey)) return true;
+      if (value == aliasKey) return true;
     }
     return false;
   }

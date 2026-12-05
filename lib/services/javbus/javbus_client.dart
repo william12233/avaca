@@ -62,6 +62,11 @@ class HttpJavBusTransport implements JavBusTransport, JavBusBinarySession {
     return utf8.decode(response.bodyBytes, allowMalformed: true);
   }
 
+  Future<String> getWithoutVerification(Uri uri) async {
+    final response = await _getResponse(uri, allowVerification: false);
+    return utf8.decode(response.bodyBytes, allowMalformed: true);
+  }
+
   @override
   Future<BinaryResponse> getBinary(Uri uri) async {
     final response = await _getResponse(
@@ -74,14 +79,20 @@ class HttpJavBusTransport implements JavBusTransport, JavBusBinarySession {
     );
   }
 
-  Future<SafeHttpResponse> _getResponse(Uri uri, {Uri? referer}) async {
+  Future<SafeHttpResponse> _getResponse(
+    Uri uri, {
+    Uri? referer,
+    bool allowVerification = true,
+  }) async {
     for (var attempt = 1; attempt <= maxAttempts; attempt++) {
       var attemptDelay = retryDelay;
       try {
         var response = await _fetcher.get(uri, referer: referer);
         for (
           var verificationRound = 0;
-          _isVerificationPage(response.finalUri) && verificationRound < 3;
+          allowVerification &&
+              _isVerificationPage(response.finalUri) &&
+              verificationRound < 3;
           verificationRound++
         ) {
           final source = utf8.decode(response.bodyBytes, allowMalformed: true);
@@ -278,7 +289,10 @@ class JavBusClient {
     return _parser.parseWorkPage(source, pageUri: uri);
   }
 
-  Future<JavBusWorkDetails> fetchWorkDetailsByCode(String code) {
+  Future<JavBusWorkDetails> fetchWorkDetailsByCode(
+    String code, {
+    bool allowVerification = true,
+  }) async {
     final trimmed = code.trim();
     if (trimmed.isEmpty) {
       throw ArgumentError.value(code, 'code', 'Must not be empty.');
@@ -289,6 +303,12 @@ class JavBusClient {
         trimmed,
       ],
     );
+    final transport = _transport;
+    if (!allowVerification && transport is HttpJavBusTransport) {
+      _validateNavigationUri(uri);
+      final source = await transport.getWithoutVerification(uri);
+      return _parser.parseWorkPage(source, pageUri: uri);
+    }
     return fetchWorkDetails(uri);
   }
 

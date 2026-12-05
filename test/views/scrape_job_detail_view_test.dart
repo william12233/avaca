@@ -23,7 +23,7 @@ void main() {
         actressNameSnapshot: '測試女優',
         state: ScrapeJobState.partial,
         phase: ScrapeJobPhase.completed,
-        optionsSnapshot: '{}',
+        optionsSnapshot: '{"categoryWhitelist":["multi"]}',
         sourceSettingsSnapshot: '{}',
         rulesVersionSnapshot: 'builtin-1',
         rulesSnapshot: '{}',
@@ -61,7 +61,7 @@ void main() {
           lastError: failed
               ? 'detailsUnavailable'
               : review
-              ? 'review_evidence · 已檢查來源：JavBus、AV-Wiki'
+              ? 'category_reuse_suspected · 已檢查來源：JavBus、AV-Wiki'
               : null,
           createdAt: now,
           updatedAt: now,
@@ -98,6 +98,7 @@ void main() {
       expect(find.textContaining('候選作品 179'), findsOneWidget);
       expect(find.textContaining('補充證據 42/69'), findsOneWidget);
       expect(find.textContaining('待檢視 3'), findsOneWidget);
+      expect(find.text('重新判定待檢視'), findsOneWidget);
       expect(find.textContaining('取得 251'), findsNothing);
       expect(find.byKey(const Key('scrape-job-items-list')), findsOneWidget);
       final viewport = tester.getSize(
@@ -109,6 +110,7 @@ void main() {
       );
       await tester.pump();
       expect(find.text('REVIEW-030'), findsOneWidget);
+      expect(find.textContaining('疑似重用舊作內容'), findsOneWidget);
       expect(find.textContaining('已檢查來源：JavBus'), findsOneWidget);
       expect(find.text('OK-1'), findsNothing);
       await tester.tap(

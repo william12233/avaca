@@ -1201,6 +1201,30 @@ class AppLocalizationsJa extends AppLocalizations {
   String get scrapeJobCancel => 'キャンセル';
 
   @override
+  String get scrapeJobRecheckReview => '要確認の作品を再判定';
+
+  @override
+  String get scrapeCategoryMatch => '選択したカテゴリに該当';
+
+  @override
+  String get scrapeCategoryMissingEvidence => '分類の根拠が不足';
+
+  @override
+  String get scrapeCategoryReuseSuspected => '過去作品の再利用の可能性';
+
+  @override
+  String get scrapeCategoryEvidenceConflict => '分類の根拠が矛盾';
+
+  @override
+  String get scrapeCategorySourceUnavailable => '一部の分類ソースにアクセスできませんでした';
+
+  @override
+  String get scrapeCategoryRetrospectiveNotSelected => '選択外の総集編または旧作の再利用';
+
+  @override
+  String get scrapeCategoryNotSelected => '選択したカテゴリの対象外';
+
+  @override
   String get scrapeJobRetryFailed => '失敗した作品だけ再試行';
 
   @override
@@ -2522,6 +2546,30 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get scrapeJobCancel => 'キャンセル';
+
+  @override
+  String get scrapeJobRecheckReview => '要確認の作品を再判定';
+
+  @override
+  String get scrapeCategoryMatch => '選択したカテゴリに該当';
+
+  @override
+  String get scrapeCategoryMissingEvidence => '分類の根拠が不足';
+
+  @override
+  String get scrapeCategoryReuseSuspected => '過去作品の再利用の可能性';
+
+  @override
+  String get scrapeCategoryEvidenceConflict => '分類の根拠が矛盾';
+
+  @override
+  String get scrapeCategorySourceUnavailable => '一部の分類ソースにアクセスできませんでした';
+
+  @override
+  String get scrapeCategoryRetrospectiveNotSelected => '選択外の総集編または旧作の再利用';
+
+  @override
+  String get scrapeCategoryNotSelected => '選択したカテゴリの対象外';
 
   @override
   String get scrapeJobRetryFailed => '失敗した作品だけ再試行';

@@ -453,6 +453,40 @@ void main() {
   );
 
   test(
+    'category lookup reports verification without calling the handler',
+    () async {
+      final requests = <String>[];
+      final client = JavBusClient(
+        transport: HttpJavBusTransport(
+          verificationHandler: (_) async =>
+              throw StateError('Unexpected verification prompt'),
+          client: MockClient((request) async {
+            requests.add(request.url.path);
+            if (request.url.path == '/ABF-183') {
+              return http.Response(
+                '',
+                302,
+                headers: {'location': '/doc/driver-verify'},
+              );
+            }
+            return http.Response.bytes(
+              utf8.encode(_driverVerificationHtml),
+              200,
+            );
+          }),
+        ),
+      );
+      addTearDown(client.close);
+
+      await expectLater(
+        client.fetchWorkDetailsByCode('ABF-183', allowVerification: false),
+        throwsA(isA<JavBusVerificationRequiredException>()),
+      );
+      expect(requests, ['/ABF-183', '/doc/driver-verify']);
+    },
+  );
+
+  test(
     'binary requests reuse cookies from the verified JavBus session',
     () async {
       var requestNumber = 0;

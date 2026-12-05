@@ -69,14 +69,22 @@ final class AvWikiHtmlParser {
     );
   }
 
-  AvWikiWorkDetails parseWorkPage(String source, {required Uri pageUri}) {
+  AvWikiWorkDetails parseWorkPage(
+    String source, {
+    required Uri pageUri,
+    bool requireDeclaredCode = false,
+  }) {
     final document = html.parse(source);
     final article =
         document.querySelector('main article') ??
         document.querySelector('article') ??
         document.body ??
         Element.tag('article');
-    final fields = _detailFields(article);
+    final fieldElements = _detailFieldElements(article);
+    final fields = <String, String>{
+      for (final entry in fieldElements.entries)
+        if (_clean(entry.value.text) case final String value) entry.key: value,
+    };
     final heading = article.querySelector('h1');
     final subtitle = _clean(heading?.querySelector('.entry-subtitle')?.text);
     final headingText = _clean(heading?.text) ?? '';
@@ -90,7 +98,7 @@ final class AvWikiHtmlParser {
         _clean(makerCode) ??
         _extractCode(subtitle) ??
         _extractCode(headingText) ??
-        _codeFromPath(pageUri) ??
+        (requireDeclaredCode ? null : _codeFromPath(pageUri)) ??
         '';
     final title = _titleWithoutCode(headingText, subtitle, code);
     final manufacturer = _firstField(fields, const ['メーカー', '製作メーカー']);
@@ -100,7 +108,9 @@ final class AvWikiHtmlParser {
       ..._platformFields(fields),
       ..._platformIdsFromLinks(article),
     };
-    final performers = _performers(_firstField(fields, const ['AV女優名', '出演者']));
+    final performers = _performers(
+      fieldElements['AV女優名'] ?? fieldElements['出演者'],
+    );
     final description = _description(article);
     final tags = _tags(article);
     final genres = <String>{
@@ -276,8 +286,8 @@ final class AvWikiHtmlParser {
     return List.unmodifiable(values);
   }
 
-  Map<String, String> _detailFields(Element article) {
-    final fields = <String, String>{};
+  Map<String, Element> _detailFieldElements(Element article) {
+    final fields = <String, Element>{};
     for (final table in article.querySelectorAll('dl.dltable')) {
       final children = table.children;
       for (var index = 0; index + 1 < children.length; index++) {
@@ -285,8 +295,7 @@ final class AvWikiHtmlParser {
         final value = children[index + 1];
         if (label.localName != 'dt' || value.localName != 'dd') continue;
         final key = _fieldKey(label.text);
-        final cleaned = _clean(value.text);
-        if (key != null && cleaned != null) fields[key] = cleaned;
+        if (key != null && _clean(value.text) != null) fields[key] = value;
       }
     }
     return fields;
@@ -338,17 +347,26 @@ final class AvWikiHtmlParser {
     return ids;
   }
 
-  List<WorkPerformer>? _performers(String? raw) {
-    final value = _clean(raw);
-    if (value == null) return null;
-    final names = value
-        .split(RegExp(r'[,、，/／|]'))
-        .map((item) => item.trim())
-        .where((item) => item.isNotEmpty)
-        .toSet()
-        .map((item) => WorkPerformer(name: item))
-        .toList(growable: false);
-    return names.isEmpty ? null : names;
+  List<WorkPerformer>? _performers(Element? field) {
+    if (field == null) return null;
+    final names = <String>{};
+    void visit(Node node) {
+      if (node is Element && node.localName != 'a') {
+        node.nodes.forEach(visit);
+        return;
+      }
+      if (node is Element || node is Text) {
+        for (final raw in (node.text ?? '').split(RegExp(r'[,、，/／|]'))) {
+          final name = _clean(raw);
+          if (name != null) names.add(name);
+        }
+      }
+    }
+
+    visit(field);
+    return names.isEmpty
+        ? null
+        : List.unmodifiable(names.map((name) => WorkPerformer(name: name)));
   }
 
   ScrapeWorkProvenanceFacts _provenanceFacts({

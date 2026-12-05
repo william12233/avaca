@@ -127,35 +127,42 @@ class ScrapeExclusionPolicyEvaluator {
   ScrapePolicyDecision evaluate({
     required String code,
     required List<ScrapeWorkDetails> details,
+    Iterable<ScrapeCatalogWorkEvidence> catalogEvidence = const [],
     ScrapeClassificationContext? classificationContext,
     bool evidenceExhausted = true,
   }) {
-    final surfaces = details.isEmpty
-        ? <_PolicySurface>[
-            _PolicySurface(
-              id: 'unknown:$code',
-              source: ScrapeSourceId.javbus,
-              code: code,
-              details: null,
-            ),
-          ]
-        : [
-            for (var index = 0; index < details.length; index++) ...[
-              _PolicySurface.fromDetails(details[index], index),
-              for (
-                var evidenceIndex = 0;
-                evidenceIndex < details[index].catalogEvidence.length;
-                evidenceIndex++
-              )
-                _PolicySurface.fromCatalogEvidence(
-                  details[index].catalogEvidence[evidenceIndex],
-                  code: details[index].rawCode ?? details[index].code,
-                  title: details[index].title,
-                  index: index,
-                  evidenceIndex: evidenceIndex,
-                ),
-            ],
-          ];
+    final surfaces = <_PolicySurface>[
+      if (details.isEmpty)
+        _PolicySurface(
+          id: 'unknown:$code',
+          source: ScrapeSourceId.javbus,
+          code: code,
+          details: null,
+        ),
+      for (var index = 0; index < details.length; index++) ...[
+        _PolicySurface.fromDetails(details[index], index),
+        for (
+          var evidenceIndex = 0;
+          evidenceIndex < details[index].catalogEvidence.length;
+          evidenceIndex++
+        )
+          _PolicySurface.fromCatalogEvidence(
+            details[index].catalogEvidence[evidenceIndex],
+            code: details[index].rawCode ?? details[index].code,
+            title: details[index].title,
+            index: index,
+            evidenceIndex: evidenceIndex,
+          ),
+      ],
+      for (final (index, evidence) in catalogEvidence.indexed)
+        _PolicySurface.fromCatalogEvidence(
+          evidence,
+          code: code,
+          title: evidence.title ?? '',
+          index: details.length,
+          evidenceIndex: index,
+        ),
+    ];
     final evidence = <ScrapeEvidenceAtom>[];
     final policyMatches = <ScrapePolicyMatch>[];
     var evidenceOrdinal = 0;

@@ -108,10 +108,16 @@ final class JavBusScrapeSource
 
   @override
   Future<ScrapeWorkDetails?> fetchWorkDetailsByCode(
-    String canonicalCode,
-  ) async {
+    String canonicalCode, {
+    bool allowVerification = true,
+  }) async {
     try {
-      return _mapDetails(await client.fetchWorkDetailsByCode(canonicalCode));
+      return _mapDetails(
+        await client.fetchWorkDetailsByCode(
+          canonicalCode,
+          allowVerification: allowVerification,
+        ),
+      );
     } on JavBusRequestException catch (error) {
       if (error.kind == JavBusFailureKind.notFound) return null;
       rethrow;

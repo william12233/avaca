@@ -39,11 +39,41 @@ final class AvBaseHtmlParser {
     );
   }
 
-  AvBaseWorkDetails parseWorkPage(String source, {required Uri pageUri}) {
+  AvBaseWorkDetails parseWorkPage(
+    String source, {
+    required Uri pageUri,
+    bool requireDeclaredCode = false,
+  }) {
     final document = html.parse(source);
     final fields = _detailFields(document);
-    final rawCode = _codeFromUri(pageUri);
     final title = _clean(document.querySelector('h1')?.text) ?? '';
+    final requestedCode = _codeFromUri(pageUri);
+    final declaredCode =
+        _field(fields, const ['品番', 'メーカー品番']) ??
+        RegExp(
+          r'^[A-Z0-9]+-\d+[A-Z]*(?=\s|$)',
+          caseSensitive: false,
+        ).stringMatch(title);
+    final canonicalHref = Uri.tryParse(
+      document.querySelector('link[rel="canonical"]')?.attributes['href'] ?? '',
+    );
+    final canonicalUri = canonicalHref == null || canonicalHref.path.isEmpty
+        ? null
+        : pageUri.resolveUri(canonicalHref);
+    final canonicalCode =
+        canonicalUri != null &&
+            canonicalUri.scheme == pageUri.scheme &&
+            canonicalUri.host == pageUri.host &&
+            canonicalUri.port == pageUri.port &&
+            canonicalUri.pathSegments.length == 2 &&
+            canonicalUri.pathSegments.first == 'works'
+        ? _codeFromUri(canonicalUri)
+        : null;
+    final rawCode =
+        requireDeclaredCode &&
+            (declaredCode?.toUpperCase() ?? canonicalCode) != requestedCode
+        ? ''
+        : requestedCode;
     final strippedTitle = _stripCode(title, rawCode);
     final performers = _performers(document, pageUri);
     final releaseDate = _normalizeDate(_field(fields, const ['発売日', '発売日']));

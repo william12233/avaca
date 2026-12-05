@@ -14,6 +14,7 @@ import 'scrape_event_sanitizer.dart';
 import 'scrape_run_observer.dart';
 import 'scrape_job_repository.dart';
 import 'scrape_rules_repository.dart';
+import 'scrape/scrape_classification_context.dart';
 import 'scrape/scrape_models.dart';
 import 'works_scrape_service.dart';
 import 'works_scrape_session_factory.dart';
@@ -477,6 +478,41 @@ class ScrapeJobCoordinator extends ChangeNotifier {
 
   Future<ScrapeJob?> latestForActress(int actressId) =>
       repository.findActiveForActress(actressId);
+
+  Future<void> recheckReview(String jobId) async {
+    if (!_retryingJobIds.add(jobId)) return;
+    try {
+      final job = await repository.get(jobId);
+      if (job == null || job.isActive) return;
+      final categories = WorkScrapeOptions.decode(
+        job.optionsSnapshot,
+      ).selectedCategories;
+      if (categories.isEmpty) return;
+      final items = await repository.listItems(jobId);
+      final codes = items
+          .where((item) => item.state == ScrapeJobItemState.review)
+          .map((item) => item.canonicalCode)
+          .toList(growable: false);
+      if (codes.isEmpty) return;
+      final session = await sessionFactory.create(job);
+      try {
+        final decisions = await session.service.recheckCategories(
+          codes: codes,
+          selectedCategories: categories,
+          context: ScrapeClassificationContext(
+            targetActressName: job.actressNameSnapshot,
+            targetAliases: await sessionFactory.aliasesFor(job.actressId),
+          ),
+        );
+        await repository.recordCategoryRecheck(jobId, decisions);
+        _emitChanged();
+      } finally {
+        session.service.close();
+      }
+    } finally {
+      _retryingJobIds.remove(jobId);
+    }
+  }
 
   Future<List<ScrapeJob>> listJobs() => repository.list();
 

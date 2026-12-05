@@ -1,24 +1,213 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:avaca/core/database.dart';
+import 'package:avaca/models/scrape_exclusion_policy.dart';
+import 'package:avaca/models/scrape_job.dart';
+import 'package:avaca/models/scrape_rules.dart';
 import 'package:avaca/models/scrape_source_settings.dart';
 import 'package:avaca/models/scrape_work_category.dart';
 import 'package:avaca/models/scraped_actress_details.dart';
+import 'package:avaca/models/work.dart';
 import 'package:avaca/models/work_scrape_options.dart';
+import 'package:avaca/services/avbase/avbase_client.dart';
+import 'package:avaca/services/avbase/avbase_scrape_source.dart';
+import 'package:avaca/services/avbase/avbase_transport.dart';
+import 'package:avaca/services/avwiki/avwiki_client.dart';
+import 'package:avaca/services/avwiki/avwiki_scrape_source.dart';
+import 'package:avaca/services/avwiki/avwiki_transport.dart';
 import 'package:avaca/services/javbus/javbus_client.dart';
+import 'package:avaca/services/javbus/javbus_verification.dart';
 import 'package:avaca/services/javbus/work_image_downloader.dart';
 import 'package:avaca/services/javbus/work_image_policy.dart';
 import 'package:avaca/services/javbus/work_image_route_resolver.dart';
 import 'package:avaca/services/avwiki/avwiki_models.dart';
 import 'package:avaca/services/scrape/scrape_models.dart';
 import 'package:avaca/services/scrape/scrape_source.dart';
+import 'package:avaca/services/scrape_job_coordinator.dart';
 import 'package:avaca/services/works_scrape_service.dart';
+import 'package:avaca/services/works_scrape_session_factory.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
   sqfliteFfiInit();
+
+  test(
+    'checks both catalogs concurrently and classifies the verified SONE co-productions',
+    () async {
+      final directory = await Directory.systemTemp.createTemp(
+        'avaca-sone-category-',
+      );
+      final db = AppDatabase.forTesting(
+        baseDir: directory.path,
+        databaseFactory: databaseFactoryFfi,
+      );
+      addTearDown(() async {
+        await db.close();
+        await directory.delete(recursive: true);
+      });
+      await db.init();
+      await db.addActress(name: '出演者1');
+      final actressId =
+          (await (await db.database).query('actresses')).single['id'] as int;
+      const counts = {'SONE-561': 9, 'SONE-563': 10, 'SONE-565': 16};
+      const taggedCode = 'TAG-010';
+      final primary = _CategoryEvidenceSource(
+        id: ScrapeSourceId.javbus,
+        works: [
+          for (final code in [...counts.keys, taggedCode])
+            ScrapeWorkSummary(
+              source: ScrapeSourceId.javbus,
+              code: code,
+              title: '作品',
+              detailUri: Uri.https('www.javbus.com', '/$code'),
+            ),
+        ],
+        detailsByCode: {
+          for (final code in counts.keys)
+            code: ScrapeWorkDetails(
+              source: ScrapeSourceId.javbus,
+              code: code,
+              title: '作品',
+            ),
+          taggedCode: const ScrapeWorkDetails(
+            source: ScrapeSourceId.javbus,
+            code: taggedCode,
+            title: '作品',
+            genres: ['共演'],
+          ),
+        },
+      );
+      final transport = _SoneDetailTransport(counts);
+      final avBase = AvBaseScrapeSource(AvBaseClient(transport: transport));
+      final avWiki = AvWikiScrapeSource(AvWikiClient(transport: transport));
+      final service = WorksScrapeService(
+        db: db,
+        sources: {primary.id: primary, avBase.id: avBase, avWiki.id: avWiki},
+        categoryEvidenceSources: [avBase.id, avWiki.id],
+        workImageDownloader: _FakeWorkImageDownloader(),
+        javBusDetailDelay: Duration.zero,
+        imageDirectory: directory.path,
+      );
+      final result = await service.scrape(
+        actressId: actressId,
+        actressName: '出演者1',
+        options: const WorkScrapeOptions(
+          syncDetails: false,
+          selectedCategories: [ScrapeWorkCategory.multi],
+        ),
+      );
+
+      expect(result.saved, 4);
+      expect(result.review, 0);
+      expect(result.failed, 0);
+      expect(transport.requests, hasLength(6));
+      expect(transport.requests.map((uri) => uri.host).toSet(), {
+        'www.avbase.net',
+        'av-wiki.net',
+      });
+      expect(transport.requests.every((uri) => !uri.hasQuery), isTrue);
+    },
+  );
+
+  test(
+    'recheck only updates review items and preserves the existing collection',
+    () async {
+      final directory = await Directory.systemTemp.createTemp(
+        'avaca-category-recheck-',
+      );
+      final db = AppDatabase.forTesting(
+        baseDir: directory.path,
+        databaseFactory: databaseFactoryFfi,
+      );
+      addTearDown(() async {
+        await db.close();
+        await directory.delete(recursive: true);
+      });
+      await db.init();
+      await db.addActress(name: '出演者');
+      final actressId =
+          (await (await db.database).query('actresses')).single['id'] as int;
+      final workId = await db.upsertActressWork(
+        actressId: actressId,
+        work: const Work(code: 'CHECK-002', title: '收藏用標題'),
+      );
+      final evidence = _CategoryEvidenceSource(
+        id: ScrapeSourceId.avbase,
+        detailsByCode: {
+          'CHECK-001': const ScrapeWorkDetails(
+            source: ScrapeSourceId.avbase,
+            code: 'CHECK-001',
+            title: '作品',
+            genres: ['共演'],
+          ),
+          'CHECK-002': const ScrapeWorkDetails(
+            source: ScrapeSourceId.avbase,
+            code: 'CHECK-002',
+            title: '作品',
+            genres: ['共演', '総集編'],
+          ),
+        },
+      );
+      final coordinator = ScrapeJobCoordinator(
+        db: db,
+        sessionFactory: _RecheckSessionFactory(db, evidence),
+      );
+      addTearDown(coordinator.dispose);
+      final repo = coordinator.repository;
+      final job = await repo.create(
+        actressId: actressId,
+        actressName: '出演者',
+        optionsSnapshot: const WorkScrapeOptions(
+          selectedCategories: [ScrapeWorkCategory.multi],
+        ).encode(),
+        sourceSettingsSnapshot: '{}',
+        rulesVersionSnapshot: 'builtin',
+        rulesSnapshot: '{}',
+      );
+      await repo.updateJob(
+        job.id,
+        state: ScrapeJobState.succeeded,
+        phase: ScrapeJobPhase.completed,
+        savedCount: 3,
+        reviewCount: 2,
+        processedCount: 3,
+      );
+      final now = DateTime.now().toUtc();
+      for (final code in ['CHECK-001', 'CHECK-002', 'CHECK-003']) {
+        await repo.upsertItem(
+          ScrapeJobItem(
+            id: null,
+            jobId: job.id,
+            canonicalCode: code,
+            createdAt: now,
+            updatedAt: now,
+            state: code == 'CHECK-003'
+                ? ScrapeJobItemState.succeeded
+                : ScrapeJobItemState.review,
+          ),
+        );
+      }
+      await coordinator.recheckReview(job.id);
+      await coordinator.recheckReview(job.id);
+
+      expect(evidence.searchRequests, 0);
+      expect(evidence.detailRequests, ['CHECK-001', 'CHECK-002']);
+      expect((await repo.get(job.id))?.reviewCount, 0);
+      expect((await repo.get(job.id))?.savedCount, 2);
+      expect((await repo.get(job.id))?.excludedCount, 1);
+      final items = await repo.listItems(job.id);
+      expect(items.map((item) => item.state), [
+        ScrapeJobItemState.succeeded,
+        ScrapeJobItemState.excluded,
+        ScrapeJobItemState.succeeded,
+      ]);
+      expect(items[1].lastError, 'category_retrospective_not_selected');
+      expect((await db.getWorkById(workId))?['title'], '收藏用標題');
+    },
+  );
 
   test(
     'supplements unknown category evidence with direct code lookups',
@@ -342,6 +531,69 @@ final class _CategoryEvidenceSource
 
   @override
   void close() {}
+}
+
+// The two recorded page shapes use anonymized names and only the metadata the
+// classifier consumes. Both requests must start before either page is released.
+final class _SoneDetailTransport implements AvBaseTransport, AvWikiTransport {
+  _SoneDetailTransport(this.counts);
+
+  final Map<String, int> counts;
+  final requests = <Uri>[];
+  final _bothSitesStarted = Completer<void>();
+
+  @override
+  Future<String> get(Uri uri) async {
+    requests.add(uri);
+    if (requests.length == 2 && requests.first.host != uri.host) {
+      _bothSitesStarted.complete();
+    }
+    await _bothSitesStarted.future.timeout(const Duration(seconds: 2));
+    final code = uri.pathSegments
+        .where((segment) => segment.isNotEmpty)
+        .last
+        .toUpperCase();
+    final count = counts[code]!;
+    const fields =
+        '<dt>メーカー</dt><dd>エスワン ナンバーワンスタイル</dd>'
+        '<dt>シリーズ</dt><dd>エスワン20周年記念豪華タッグ作品</dd>';
+    if (uri.host == 'www.avbase.net') {
+      return '<link rel="canonical" href="$uri"><h1>作品</h1><dl>$fields</dl>'
+          '<section><h2>出演者</h2>'
+          '${List.generate(count, (index) => '<a href="/talents/$index">出演者${index + 1}</a>').join()}'
+          '</section><section><h2>収録作品</h2></section>';
+    }
+    return '<main><article><h1>作品</h1><dl class="dltable">$fields'
+        '<dt>メーカー品番</dt><dd>$code</dd><dt>AV女優名</dt><dd>'
+        '${List.generate(count, (index) => '<a href="/talent/$index">出演者${index == count - 1 ? 99 : index + 1}</a>').join()}'
+        '</dd></dl></article></main>';
+  }
+}
+
+final class _RecheckSessionFactory extends WorksScrapeSessionFactory {
+  _RecheckSessionFactory(AppDatabase db, this.source) : super(db: db);
+
+  final ScrapeSource source;
+
+  @override
+  Future<WorksScrapeSession> create(
+    ScrapeJob job, {
+    JavBusVerificationHandler? verificationHandler,
+  }) async {
+    return WorksScrapeSession(
+      service: WorksScrapeService(
+        db: db,
+        sources: {source.id: source},
+        categoryEvidenceSources: [source.id],
+        javBusDetailDelay: Duration.zero,
+      ),
+      javBusTransport: null,
+      policySnapshot: ScrapePolicySnapshot.current(
+        rules: ScrapeRules.builtin,
+        exactAllows: const [],
+      ),
+    );
+  }
 }
 
 final class _FakeWorkImageDownloader extends WorkImageDownloader {

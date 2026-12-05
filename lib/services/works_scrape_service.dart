@@ -21,6 +21,7 @@ import 'javbus/work_image_downloader.dart';
 import 'javbus/work_image_policy.dart';
 import 'safe_image.dart';
 import 'scrape/scrape_category_classifier.dart';
+import 'scrape/scrape_classification_context.dart';
 import 'scrape/scrape_image_downloader.dart';
 import 'scrape/scrape_models.dart';
 import 'scrape_run_observer.dart';
@@ -383,6 +384,10 @@ class WorksScrapeService {
     );
     final settings = sourceSettings ?? const ScrapeSourceSettings();
     final queries = _queries(name, aliases);
+    final classificationContext = ScrapeClassificationContext(
+      targetActressName: name,
+      targetAliases: aliases,
+    );
     final existingWorkStates = options.fillMissingOnly
         ? _indexExistingWorks(await db.getWorksForActress(actressId))
         : const <String, _ExistingWorkState>{};
@@ -508,6 +513,7 @@ class WorksScrapeService {
       collectedById: collectedById,
       retryWorkCodes: options.retryWorkCodes,
       selectedCategories: options.selectedCategories,
+      classificationContext: classificationContext,
       existingWorkStates: existingWorkStates,
       ensureCollection: ensureCollection,
       cancellationToken: cancellationToken,
@@ -613,6 +619,7 @@ class WorksScrapeService {
 
     final pipelineResults = await sourcePipelines;
     for (final pipeline in pipelineResults) {
+      if (pipeline.optionalCategoryEvidence) continue;
       recordCollectionOutcome(
         pipeline.sourceId,
         _SourceCollectionOutcome(
@@ -664,6 +671,16 @@ class WorksScrapeService {
     final failedCandidates = pipelineResults
         .expand((pipeline) => pipeline.failedCandidates)
         .toList(growable: false);
+    final unavailableCategoryEvidence = {
+      for (final pipeline in pipelineResults)
+        ...pipeline.unavailableCategoryEvidence,
+    };
+    final categoryAttempts = <String, Set<ScrapeSourceId>>{};
+    for (final pipeline in pipelineResults) {
+      for (final identity in pipeline.categoryAttempts) {
+        (categoryAttempts[identity] ??= {}).add(pipeline.sourceId);
+      }
+    }
     final resolvedGroups = _resolveAcrossSources(fetched, failedCandidates);
     if (_isCancelled(cancellationToken)) {
       return WorksScrapeResult(
@@ -844,12 +861,13 @@ class WorksScrapeService {
         );
       } else {
         final selectedDetails = resolved.details.first;
-        final classification = ScrapeCategoryClassifier.classify(
-          details: resolved.details,
-        );
-        final decision = ScrapeCategoryClassifier.decide(
+        final decision = _categoryDecision(
           selectedCategories: options.selectedCategories,
-          classification: classification,
+          details: resolved.details,
+          context: classificationContext,
+          evidenceUnavailable: unavailableCategoryEvidence.contains(
+            resolved.identityKey,
+          ),
         );
         final decisionMetadata = <String, Object?>{
           'canonicalCode': code,
@@ -862,6 +880,9 @@ class WorksScrapeService {
             ...resolved.details
                 .expand((item) => item.catalogEvidence)
                 .map((item) => item.source.storageValue),
+            ...?categoryAttempts[resolved.identityKey]?.map(
+              (source) => source.storageValue,
+            ),
           }.toList(),
           'primarySource': selectedDetails.source.storageValue,
           'secondaryEscalated': resolved.details.length > 1,
@@ -1022,6 +1043,72 @@ class WorksScrapeService {
       }
     }
     return queries;
+  }
+
+  /// Rechecks collection eligibility without fetching a catalog or saving works.
+  Future<Map<String, ScrapeCategoryDecision>> recheckCategories({
+    required Iterable<String> codes,
+    required List<ScrapeWorkCategory> selectedCategories,
+    required ScrapeClassificationContext context,
+  }) async {
+    final sourceIds = categoryEvidenceSources
+        .where((id) => sources[id] is ScrapeSourceWorkCodeLookup)
+        .toList();
+    final firstSource = sourceIds.isEmpty ? null : sources[sourceIds.first];
+    final groups = <_GlobalWorkGroup>[];
+    final seenIdentities = <String>{};
+    final identityByCode = <String, String>{};
+    for (final code in codes.toSet()) {
+      final identity = parseScrapeWorkCodeIdentity(code);
+      if (identity == null || firstSource == null) continue;
+      final key = 'code:${identity.key}';
+      identityByCode[code] = key;
+      if (!seenIdentities.add(key)) continue;
+      groups.add(
+        _GlobalWorkGroup(
+          identityKey: key,
+          identityCodeKey: identity.key,
+          storageCode: code,
+          catalogEvidence: const [],
+          candidates: [
+            _WorkCandidate(
+              source: firstSource,
+              summary: ScrapeWorkSummary(
+                source: firstSource.id,
+                code: code,
+                title: '',
+                detailUri: Uri(path: '/works/$code'),
+              ),
+            ),
+          ],
+          ordinal: groups.length,
+        ),
+      );
+    }
+
+    final details = <String, List<ScrapeWorkDetails>>{};
+    final unavailable = <String>{};
+    ScrapeCategoryDecision decide(String? identity) => _categoryDecision(
+      selectedCategories: selectedCategories,
+      details: details[identity] ?? const [],
+      context: context,
+      evidenceUnavailable:
+          firstSource == null || unavailable.contains(identity),
+    );
+    await _runCategoryEvidence(
+      sourceIds: sourceIds,
+      unresolved: groups,
+      record: (result) {
+        for (final work in result.fetched) {
+          (details[work.identityKey] ??= []).add(work.details);
+        }
+        unavailable.addAll(result.unavailableCategoryEvidence);
+      },
+      remainingGroups: (groups) => groups
+          .where((group) => decide(group.identityKey).reviewRequired)
+          .toList(),
+    );
+    return {for (final code in codes) code: decide(identityByCode[code])};
   }
 
   Future<_CollectedSource> _collectSource({
@@ -1388,6 +1475,7 @@ class WorksScrapeService {
     required Map<ScrapeSourceId, _CollectedSource> collectedById,
     required List<String> retryWorkCodes,
     required List<ScrapeWorkCategory> selectedCategories,
+    required ScrapeClassificationContext classificationContext,
     required Map<String, _ExistingWorkState> existingWorkStates,
     required Future<_SourceCollectionOutcome> Function(ScrapeSourceId)
     ensureCollection,
@@ -1450,9 +1538,11 @@ class WorksScrapeService {
     _detailTotal = activeGroups.length;
     _uniqueTotal = selected.uniqueCount;
 
-    final fetched = <_FetchedWorkDetail>[];
-    final failedCandidates = <_FailedWorkCandidate>[];
+    final detailsByIdentity = <String, List<ScrapeWorkDetails>>{};
     final pipelineResults = <_SourcePipelineOutcome>[];
+    final optionalSources = categoryEvidenceSources
+        .where((id) => !requestedWorkIds.contains(id))
+        .toList();
     var unresolved = activeGroups;
 
     bool needsSecondaryEvidence(
@@ -1461,16 +1551,31 @@ class WorksScrapeService {
     ) {
       if (groupDetails.isEmpty) return true;
       if (selectedCategories.isEmpty) return false;
-      final classification = ScrapeCategoryClassifier.classify(
+      final decision = _categoryDecision(
+        selectedCategories: selectedCategories,
         catalogEvidence: group.catalogEvidence,
         details: groupDetails,
+        context: classificationContext,
       );
-      final decision = ScrapeCategoryClassifier.decide(
-        selectedCategories: selectedCategories,
-        classification: classification,
-      );
-      return decision.evidenceState == ScrapeCategoryEvidenceState.unknown;
+      return decision.reviewRequired;
     }
+
+    void addPipelineResult(_SourcePipelineOutcome result) {
+      pipelineResults.add(result);
+      for (final item in result.fetched) {
+        (detailsByIdentity[item.identityKey] ??= []).add(item.details);
+      }
+    }
+
+    List<_GlobalWorkGroup> remainingGroups(Iterable<_GlobalWorkGroup> groups) =>
+        [
+          for (final group in groups)
+            if (needsSecondaryEvidence(
+              group,
+              detailsByIdentity[group.identityKey] ?? const [],
+            ))
+              group,
+        ];
 
     final selectedSourceIndex = unresolved.isEmpty
         ? 0
@@ -1510,6 +1615,34 @@ class WorksScrapeService {
       }
 
       if (sourceIndex > firstStageIndex) {
+        final remainingSources = requestedWorkIds.skip(sourceIndex);
+        final evidenceSources = {...remainingSources, ...optionalSources};
+        final canOverlapCatalogs =
+            evidenceSources.containsAll(
+              ScrapeCategoryClassifier.catalogSources,
+            ) &&
+            ScrapeCategoryClassifier.catalogSources.every(
+              (id) => sources[id] is ScrapeSourceWorkCodeLookup,
+            );
+        if (selectedCategories.isNotEmpty &&
+            canOverlapCatalogs &&
+            unresolved.every(
+              (group) => detailsByIdentity.containsKey(group.identityKey),
+            ) &&
+            remainingSources.every(
+              (id) => sources[id] is ScrapeSourceWorkCodeLookup,
+            )) {
+          await _runCategoryEvidence(
+            sourceIds: evidenceSources,
+            unresolved: unresolved,
+            record: addPipelineResult,
+            remainingGroups: remainingGroups,
+            cancellationToken: cancellationToken,
+            onProgress: onProgress,
+          );
+          unresolved = const [];
+          break;
+        }
         final source = sources[sourceId];
         final directLookup = source is ScrapeSourceWorkCodeLookup
             ? source as ScrapeSourceWorkCodeLookup
@@ -1520,23 +1653,12 @@ class WorksScrapeService {
             source: source,
             lookup: directLookup,
             groups: unresolved,
+            evidenceOnly: detailsByIdentity.keys.toSet(),
             cancellationToken: cancellationToken,
             onProgress: onProgress,
           );
-          pipelineResults.add(directStage);
-          fetched.addAll(directStage.fetched);
-          failedCandidates.addAll(directStage.failedCandidates);
-          final nextUnresolved = <_GlobalWorkGroup>[];
-          for (final group in unresolved) {
-            final groupDetails = fetched
-                .where((item) => item.identityKey == group.identityKey)
-                .map((item) => item.details)
-                .toList(growable: false);
-            if (needsSecondaryEvidence(group, groupDetails)) {
-              nextUnresolved.add(group);
-            }
-          }
-          unresolved = nextUnresolved;
+          addPipelineResult(directStage);
+          unresolved = remainingGroups(unresolved);
           continue;
         }
         final outcome = await ensureCollection(sourceId);
@@ -1589,63 +1711,24 @@ class WorksScrapeService {
         supplementalEvidence: sourceIndex > firstStageIndex,
         onProgress: onProgress,
       );
-      pipelineResults.addAll(stageResult);
       for (final pipeline in stageResult) {
-        fetched.addAll(pipeline.fetched);
-        failedCandidates.addAll(pipeline.failedCandidates);
+        addPipelineResult(pipeline);
       }
-
-      final nextUnresolved = <_GlobalWorkGroup>[];
-      for (final group in unresolved) {
-        final groupDetails = fetched
-            .where((item) => item.identityKey == group.identityKey)
-            .map((item) => item.details)
-            .toList(growable: false);
-        if (needsSecondaryEvidence(group, groupDetails)) {
-          nextUnresolved.add(group);
-        }
-      }
-      unresolved = nextUnresolved;
+      unresolved = remainingGroups(unresolved);
     }
 
     // Category filtering can request evidence sources that are not part of
     // the user's catalog union. Query those sources by exact work code only;
     // never collect another actress catalog just to classify one work.
     if (selectedCategories.isNotEmpty && unresolved.isNotEmpty) {
-      for (final sourceId in categoryEvidenceSources) {
-        if (_isCancelled(cancellationToken) || unresolved.isEmpty) break;
-        if (requestedWorkIds.contains(sourceId)) continue;
-        final source = sources[sourceId];
-        if (source == null || source is! ScrapeSourceWorkCodeLookup) {
-          continue;
-        }
-        final directLookup = source as ScrapeSourceWorkCodeLookup;
-
-        _supplementalEvidenceTotal += unresolved.length;
-        final directStage = await _runDirectSecondaryEvidence(
-          source: source,
-          lookup: directLookup,
-          groups: unresolved,
-          cancellationToken: cancellationToken,
-          onProgress: onProgress,
-          optional: true,
-        );
-        pipelineResults.add(directStage);
-        fetched.addAll(directStage.fetched);
-        failedCandidates.addAll(directStage.failedCandidates);
-
-        final nextUnresolved = <_GlobalWorkGroup>[];
-        for (final group in unresolved) {
-          final groupDetails = fetched
-              .where((item) => item.identityKey == group.identityKey)
-              .map((item) => item.details)
-              .toList(growable: false);
-          if (needsSecondaryEvidence(group, groupDetails)) {
-            nextUnresolved.add(group);
-          }
-        }
-        unresolved = nextUnresolved;
-      }
+      await _runCategoryEvidence(
+        sourceIds: optionalSources,
+        unresolved: unresolved,
+        record: addPipelineResult,
+        remainingGroups: remainingGroups,
+        cancellationToken: cancellationToken,
+        onProgress: onProgress,
+      );
     }
 
     // A source may have been used for coverage but not for detail fetching
@@ -1670,6 +1753,74 @@ class WorksScrapeService {
     return List.unmodifiable(pipelineResults);
   }
 
+  ScrapeCategoryDecision _categoryDecision({
+    required List<ScrapeWorkCategory> selectedCategories,
+    required List<ScrapeWorkDetails> details,
+    required ScrapeClassificationContext context,
+    Iterable<ScrapeCatalogWorkEvidence> catalogEvidence = const [],
+    bool evidenceUnavailable = false,
+  }) => ScrapeCategoryClassifier.decide(
+    selectedCategories: selectedCategories,
+    classification: selectedCategories.isEmpty
+        ? ScrapeCategoryClassification(
+            categories: {},
+            observedTokens: [],
+            sources: {},
+          )
+        : ScrapeCategoryClassifier.classify(
+            catalogEvidence: catalogEvidence,
+            details: details,
+            context: context,
+          ),
+    evidenceUnavailable: evidenceUnavailable,
+  );
+
+  Future<void> _runCategoryEvidence({
+    required Iterable<ScrapeSourceId> sourceIds,
+    required List<_GlobalWorkGroup> unresolved,
+    required void Function(_SourcePipelineOutcome) record,
+    required List<_GlobalWorkGroup> Function(List<_GlobalWorkGroup>)
+    remainingGroups,
+    WorksScrapeCancellationToken? cancellationToken,
+    void Function(WorksScrapeProgress progress)? onProgress,
+  }) async {
+    final lookupSources = sourceIds
+        .toSet()
+        .where((id) => sources[id] is ScrapeSourceWorkCodeLookup)
+        .map((id) => sources[id]!)
+        .toList();
+    Future<_SourcePipelineOutcome> run(
+      ScrapeSource source,
+      List<_GlobalWorkGroup> groups,
+    ) {
+      _supplementalEvidenceTotal += groups.length;
+      return _runDirectSecondaryEvidence(
+        source: source,
+        lookup: source as ScrapeSourceWorkCodeLookup,
+        groups: groups,
+        cancellationToken: cancellationToken,
+        onProgress: onProgress,
+        optional: true,
+      );
+    }
+
+    if (_isCancelled(cancellationToken) || unresolved.isEmpty) return;
+    final catalogResults = await Future.wait([
+      for (final source in lookupSources)
+        if (source.id != ScrapeSourceId.javbus) run(source, unresolved),
+    ]);
+    for (final result in catalogResults) {
+      record(result);
+    }
+    final remaining = remainingGroups(unresolved);
+    if (_isCancelled(cancellationToken) || remaining.isEmpty) return;
+    for (final source in lookupSources) {
+      if (source.id == ScrapeSourceId.javbus) {
+        record(await run(source, remaining));
+      }
+    }
+  }
+
   Future<_SourcePipelineOutcome> _runDirectSecondaryEvidence({
     required ScrapeSource source,
     required ScrapeSourceWorkCodeLookup lookup,
@@ -1677,6 +1828,7 @@ class WorksScrapeService {
     required WorksScrapeCancellationToken? cancellationToken,
     void Function(WorksScrapeProgress progress)? onProgress,
     bool optional = false,
+    Set<String> evidenceOnly = const {},
   }) async {
     final scheduler = _SourceDetailScheduler(
       delay:
@@ -1686,23 +1838,17 @@ class WorksScrapeService {
           : Duration.zero,
     );
     final fetched = <_FetchedWorkDetail>[];
+    final unavailable = <String>{};
+    final attempted = <String>{};
     final sourceCurrent = <ScrapeSourceId, int>{};
     Object? sourceError;
-    var sourceErrorReported = false;
-
-    void reportSourceError(Object error, String code) {
-      sourceError ??= error;
-      if (sourceErrorReported) return;
-      sourceErrorReported = true;
-      _observer?.onError(
-        stage: WorksScrapePhase.fetchingDetails.name,
-        code: code,
-        error: error,
-      );
-    }
+    Object? sourceStop;
+    var verificationUnavailable = false;
 
     Future<void> lookupGroup(_GlobalWorkGroup group) async {
-      if (_isCancelled(cancellationToken) || sourceError != null) return;
+      if (_isCancelled(cancellationToken)) return;
+      final optionalLookup =
+          optional || evidenceOnly.contains(group.identityKey);
       final primaryCandidate = group.candidates.first;
       final sourceCandidate = group.candidates.firstWhere(
         (candidate) => candidate.source.id == source.id,
@@ -1714,11 +1860,29 @@ class WorksScrapeService {
           ? group.storageCode
           : candidateCode.trim();
       if (code.isEmpty) return;
-      _observer?.onWorkAttemptStarted(code: code, source: source.id);
       try {
-        final details = await scheduler.add(
-          () => lookup.fetchWorkDetailsByCode(code),
-        );
+        if (sourceStop != null || (optionalLookup && verificationUnavailable)) {
+          unavailable.add(group.identityKey);
+          return;
+        }
+        attempted.add(group.identityKey);
+        _observer?.onWorkAttemptStarted(code: code, source: source.id);
+        final details = await scheduler.add(() {
+          if (_isCancelled(cancellationToken)) {
+            return Future<ScrapeWorkDetails?>.value();
+          }
+          if (optionalLookup && source is JavBusScrapeSource) {
+            return source.fetchWorkDetailsByCode(
+              code,
+              allowVerification: false,
+            );
+          }
+          if (sourceCandidate.source.id == source.id &&
+              sourceCandidate.summary.detailUri.scheme == 'https') {
+            return source.fetchWorkDetails(sourceCandidate.summary);
+          }
+          return lookup.fetchWorkDetailsByCode(code);
+        });
         if (details == null) return;
         if (!_detailsMatchGroup(group, details)) {
           _observer?.onError(
@@ -1728,14 +1892,16 @@ class WorksScrapeService {
           );
           return;
         }
-        final summary = ScrapeWorkSummary(
-          source: source.id,
-          code: code,
-          rawCode: code,
-          title: primaryCandidate.summary.title,
-          detailUri: Uri(path: '/works/$code'),
-          releaseDate: primaryCandidate.summary.releaseDate,
-        );
+        final summary = sourceCandidate.source.id == source.id
+            ? sourceCandidate.summary
+            : ScrapeWorkSummary(
+                source: source.id,
+                code: code,
+                rawCode: code,
+                title: primaryCandidate.summary.title,
+                detailUri: details.sourceUri ?? Uri(path: '/works/$code'),
+                releaseDate: primaryCandidate.summary.releaseDate,
+              );
         final evidenced = details.copyWith(
           sourceUri: summary.detailUri,
           catalogEvidence: _mergeCatalogEvidence(details, group),
@@ -1758,13 +1924,26 @@ class WorksScrapeService {
           source: source.id,
           state: 'details_ready',
         );
-      } on JavBusVerificationRequiredException catch (error) {
-        if (!optional) rethrow;
-        reportSourceError(error, code);
-      } on JavBusVerificationCancelledException catch (error) {
-        reportSourceError(error, code);
       } on Object catch (error) {
-        reportSourceError(error, code);
+        if (error is JavBusVerificationRequiredException) {
+          if (!optionalLookup) rethrow;
+          verificationUnavailable = true;
+        }
+        unavailable.add(group.identityKey);
+        final state = _sourceStateForError(error);
+        if (state == ScrapeSourceRunState.blocked ||
+            state == ScrapeSourceRunState.rateLimited ||
+            error is JavBusVerificationCancelledException) {
+          sourceStop = error;
+        }
+        if (sourceError == null || identical(sourceStop, error)) {
+          sourceError = error;
+          _observer?.onError(
+            stage: WorksScrapePhase.fetchingDetails.name,
+            code: code,
+            error: error,
+          );
+        }
       } finally {
         if (!_isCancelled(cancellationToken)) {
           _supplementalEvidenceCompleted++;
@@ -1792,19 +1971,10 @@ class WorksScrapeService {
       }
     }
 
-    var nextIndex = 0;
-    Future<void> worker() async {
-      while (true) {
-        final index = nextIndex++;
-        if (index >= groups.length) return;
-        await lookupGroup(groups[index]);
-      }
+    for (final group in groups) {
+      if (_isCancelled(cancellationToken)) break;
+      await lookupGroup(group);
     }
-
-    final workerCount = optional
-        ? (groups.isEmpty ? 0 : 1)
-        : (groups.length < 4 ? groups.length : 4);
-    await Future.wait(List.generate(workerCount, (_) => worker()));
     return _SourcePipelineOutcome(
       sourceId: source.id,
       result: ScrapeSourceRunResult(
@@ -1818,6 +1988,9 @@ class WorksScrapeService {
         error: sourceError,
       ),
       fetched: List.unmodifiable(fetched),
+      unavailableCategoryEvidence: unavailable,
+      categoryAttempts: attempted,
+      optionalCategoryEvidence: optional,
     );
   }
 
@@ -2969,6 +3142,9 @@ final class _SourcePipelineOutcome {
     this.collected,
     this.fetched = const [],
     this.failedCandidates = const [],
+    this.unavailableCategoryEvidence = const {},
+    this.categoryAttempts = const {},
+    this.optionalCategoryEvidence = false,
   });
 
   final ScrapeSourceId sourceId;
@@ -2976,6 +3152,9 @@ final class _SourcePipelineOutcome {
   final ScrapeSourceRunResult result;
   final List<_FetchedWorkDetail> fetched;
   final List<_FailedWorkCandidate> failedCandidates;
+  final Set<String> unavailableCategoryEvidence;
+  final Set<String> categoryAttempts;
+  final bool optionalCategoryEvidence;
 }
 
 final class _FetchedWorkDetail {

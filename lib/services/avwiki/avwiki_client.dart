@@ -72,10 +72,19 @@ final class AvWikiClient {
     return page;
   }
 
-  Future<AvWikiWorkDetails> fetchWorkDetails(Uri uri) async {
+  Future<AvWikiWorkDetails> fetchWorkDetails(Uri uri) => _fetchWorkDetails(uri);
+
+  Future<AvWikiWorkDetails> _fetchWorkDetails(
+    Uri uri, {
+    bool requireDeclaredCode = false,
+  }) async {
     _validateNavigationUri(uri);
     final source = await _get(uri);
-    final details = _parser.parseWorkPage(source, pageUri: uri);
+    final details = _parser.parseWorkPage(
+      source,
+      pageUri: uri,
+      requireDeclaredCode: requireDeclaredCode,
+    );
     if (details.code.trim().isEmpty) {
       throw AvWikiRequestException(
         uri,
@@ -93,7 +102,10 @@ final class AvWikiClient {
     }
     final directUri = _directWorkUri(trimmed);
     try {
-      final direct = await fetchWorkDetails(directUri);
+      final direct = await _fetchWorkDetails(
+        directUri,
+        requireDeclaredCode: true,
+      );
       if (_codesMatch(trimmed, direct)) return direct;
     } on AvWikiRequestException catch (error) {
       if (error.kind == AvWikiFailureKind.blocked ||
@@ -122,7 +134,7 @@ final class AvWikiClient {
         kind: AvWikiFailureKind.notFound,
       );
     }
-    final details = await fetchWorkDetails(uri);
+    final details = await _fetchWorkDetails(uri, requireDeclaredCode: true);
     if (!_codesMatch(code, details)) {
       throw AvWikiRequestException(
         uri,

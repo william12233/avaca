@@ -4,7 +4,9 @@ import 'dart:math';
 import 'package:sqflite/sqflite.dart';
 
 import '../core/database.dart';
+import '../models/scrape_exclusion_policy.dart';
 import '../models/scrape_job.dart';
+import 'scrape/scrape_category_classifier.dart';
 import 'scrape_event_sanitizer.dart';
 
 class ScrapeJobRepository {
@@ -268,6 +270,72 @@ class ScrapeJobRepository {
     return rows.map(ScrapeJobItem.fromRow).toList(growable: false);
   }
 
+  Future<void> recordCategoryRecheck(
+    String jobId,
+    Map<String, ScrapeCategoryDecision> decisions,
+  ) async {
+    final database = await db.database;
+    await database.transaction((txn) async {
+      final rows = await txn.query(
+        'scrape_jobs',
+        where: 'id = ?',
+        whereArgs: [jobId],
+      );
+      if (rows.isEmpty) return;
+      final job = ScrapeJob.fromRow(rows.single);
+      if (job.isActive) return;
+
+      final now = DateTime.now().toUtc().toIso8601String();
+      var confirmed = 0;
+      var excluded = 0;
+      for (final MapEntry(key: code, value: decision) in decisions.entries) {
+        final state = switch (decision.finalAction) {
+          ScrapeFinalAction.keep => ScrapeJobItemState.succeeded,
+          ScrapeFinalAction.exclude => ScrapeJobItemState.excluded,
+          ScrapeFinalAction.keepReview => ScrapeJobItemState.review,
+        };
+        final updated = await txn.rawUpdate(
+          '''
+          UPDATE scrape_job_items
+          SET state = ?, last_error = ?, updated_at = ?, attempt_count = attempt_count + 1
+          WHERE job_id = ? AND canonical_code = ? AND state = ?
+          ''',
+          [
+            state.storageValue,
+            state == ScrapeJobItemState.succeeded ? null : decision.reason,
+            now,
+            jobId,
+            code,
+            ScrapeJobItemState.review.storageValue,
+          ],
+        );
+        if (updated == 0) continue;
+        if (state == ScrapeJobItemState.succeeded) confirmed += updated;
+        if (state == ScrapeJobItemState.excluded) excluded += updated;
+        await _insertEvent(
+          txn,
+          jobId,
+          severity: ScrapeJobEventSeverity.info,
+          stage: ScrapeJobPhase.completed,
+          canonicalCode: code,
+          message: decision.reason,
+          metadata: {'categoryRecheck': true, ...decision.toMetadata()},
+        );
+      }
+      await txn.update(
+        'scrape_jobs',
+        {
+          'review_count': max(0, job.reviewCount - confirmed - excluded),
+          'saved_count': max(0, job.savedCount - excluded),
+          'excluded_count': job.excludedCount + excluded,
+          'updated_at': now,
+        },
+        where: 'id = ?',
+        whereArgs: [jobId],
+      );
+    });
+  }
+
   Future<void> upsertSourceProgress(ScrapeJobSourceProgress progress) async {
     final database = await db.database;
     await database.insert(
@@ -299,18 +367,40 @@ class ScrapeJobRepository {
     Map<String, Object?> metadata = const {},
   }) async {
     final database = await db.database;
-    return database.insert('scrape_job_events', {
-      'job_id': jobId,
-      'item_id': itemId,
-      'canonical_code': canonicalCode,
-      'source': source,
-      'severity': severity.storageValue,
-      'stage': stage.storageValue,
-      'message': ScrapeEventSanitizer.message(message),
-      'metadata_json': jsonEncode(ScrapeEventSanitizer.metadata(metadata)),
-      'created_at': DateTime.now().toUtc().toIso8601String(),
-    });
+    return _insertEvent(
+      database,
+      jobId,
+      severity: severity,
+      stage: stage,
+      message: message,
+      itemId: itemId,
+      canonicalCode: canonicalCode,
+      source: source,
+      metadata: metadata,
+    );
   }
+
+  Future<int> _insertEvent(
+    DatabaseExecutor database,
+    String jobId, {
+    required ScrapeJobEventSeverity severity,
+    required ScrapeJobPhase stage,
+    required String message,
+    int? itemId,
+    String? canonicalCode,
+    String? source,
+    required Map<String, Object?> metadata,
+  }) => database.insert('scrape_job_events', {
+    'job_id': jobId,
+    'item_id': itemId,
+    'canonical_code': canonicalCode,
+    'source': source,
+    'severity': severity.storageValue,
+    'stage': stage.storageValue,
+    'message': ScrapeEventSanitizer.message(message),
+    'metadata_json': jsonEncode(ScrapeEventSanitizer.metadata(metadata)),
+    'created_at': DateTime.now().toUtc().toIso8601String(),
+  });
 
   Future<List<ScrapeJobEvent>> listEvents(
     String jobId, {

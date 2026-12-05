@@ -1190,6 +1190,30 @@ class AppLocalizationsZh extends AppLocalizations {
   String get scrapeJobCancel => '取消';
 
   @override
+  String get scrapeJobRecheckReview => '重新判定待檢視';
+
+  @override
+  String get scrapeCategoryMatch => '符合所選類型';
+
+  @override
+  String get scrapeCategoryMissingEvidence => '分類資料不足';
+
+  @override
+  String get scrapeCategoryReuseSuspected => '疑似重用舊作內容';
+
+  @override
+  String get scrapeCategoryEvidenceConflict => '分類證據互相矛盾';
+
+  @override
+  String get scrapeCategorySourceUnavailable => '部分分類來源無法查詢';
+
+  @override
+  String get scrapeCategoryRetrospectiveNotSelected => '屬於未選取的回顧或舊作重用類型';
+
+  @override
+  String get scrapeCategoryNotSelected => '不符合所選類型';
+
+  @override
   String get scrapeJobRetryFailed => '只重試失敗作品';
 
   @override
@@ -2502,6 +2526,30 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get scrapeJobCancel => '取消';
 
   @override
+  String get scrapeJobRecheckReview => '重新判定待检查';
+
+  @override
+  String get scrapeCategoryMatch => '符合所选类型';
+
+  @override
+  String get scrapeCategoryMissingEvidence => '分类资料不足';
+
+  @override
+  String get scrapeCategoryReuseSuspected => '疑似重用旧作内容';
+
+  @override
+  String get scrapeCategoryEvidenceConflict => '分类证据互相矛盾';
+
+  @override
+  String get scrapeCategorySourceUnavailable => '部分分类来源无法查询';
+
+  @override
+  String get scrapeCategoryRetrospectiveNotSelected => '属于未选取的回顾或旧作重用类型';
+
+  @override
+  String get scrapeCategoryNotSelected => '不符合所选类型';
+
+  @override
   String get scrapeJobRetryFailed => '只重试失败作品';
 
   @override
@@ -3812,6 +3860,30 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get scrapeJobCancel => '取消';
+
+  @override
+  String get scrapeJobRecheckReview => '重新判定待檢視';
+
+  @override
+  String get scrapeCategoryMatch => '符合所選類型';
+
+  @override
+  String get scrapeCategoryMissingEvidence => '分類資料不足';
+
+  @override
+  String get scrapeCategoryReuseSuspected => '疑似重用舊作內容';
+
+  @override
+  String get scrapeCategoryEvidenceConflict => '分類證據互相矛盾';
+
+  @override
+  String get scrapeCategorySourceUnavailable => '部分分類來源無法查詢';
+
+  @override
+  String get scrapeCategoryRetrospectiveNotSelected => '屬於未選取的回顧或舊作重用類型';
+
+  @override
+  String get scrapeCategoryNotSelected => '不符合所選類型';
 
   @override
   String get scrapeJobRetryFailed => '只重試失敗作品';

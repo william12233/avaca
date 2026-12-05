@@ -10,6 +10,7 @@ import '../core/layout.dart';
 import '../l10n/app_localizations.dart';
 import '../models/scrape_job.dart';
 import '../models/scrape_source_settings.dart';
+import '../models/work_scrape_options.dart';
 import '../services/javbus/javbus_verification.dart';
 import '../services/scrape_job_coordinator.dart';
 
@@ -351,6 +352,12 @@ class _ScrapeJobDetailViewState extends State<ScrapeJobDetailView> {
     final canRetry =
         job.state == ScrapeJobState.failed ||
         job.state == ScrapeJobState.partial;
+    final canRecheck =
+        !job.isActive &&
+        _detail.items.any((item) => item.state == ScrapeJobItemState.review) &&
+        WorkScrapeOptions.decode(
+          job.optionsSnapshot,
+        ).selectedCategories.isNotEmpty;
     return Wrap(
       spacing: 8,
       runSpacing: 8,
@@ -387,6 +394,16 @@ class _ScrapeJobDetailViewState extends State<ScrapeJobDetailView> {
                       _runAction(() => widget.coordinator.retryFailed(job.id)),
             icon: const Icon(Icons.replay),
             label: Text(AppLocalizations.of(context).scrapeJobRetryFailed),
+          ),
+        if (canRecheck)
+          OutlinedButton.icon(
+            onPressed: _actionBusy
+                ? null
+                : () => _runAction(
+                    () => widget.coordinator.recheckReview(job.id),
+                  ),
+            icon: const Icon(Icons.rule),
+            label: Text(AppLocalizations.of(context).scrapeJobRecheckReview),
           ),
       ],
     );
@@ -489,7 +506,11 @@ class _ScrapeJobDetailViewState extends State<ScrapeJobDetailView> {
       title: Text(item.canonicalCode),
       subtitle: item.lastError == null
           ? null
-          : Text(item.lastError!, maxLines: 2, overflow: TextOverflow.ellipsis),
+          : Text(
+              _categoryDiagnostic(context, item.lastError!),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
       trailing: Text(_itemStateLabel(context, item.state)),
     );
   }
@@ -503,11 +524,28 @@ class _ScrapeJobDetailViewState extends State<ScrapeJobDetailView> {
             ? Icons.error_outline
             : Icons.info_outline,
       ),
-      title: Text(event.message),
+      title: Text(_categoryDiagnostic(context, event.message)),
       subtitle: Text(
         '${_phaseLabel(context, event.stage)} · ${event.createdAt.toLocal()}',
       ),
     );
+  }
+
+  String _categoryDiagnostic(BuildContext context, String diagnostic) {
+    final parts = diagnostic.split(' · ');
+    final l10n = AppLocalizations.of(context);
+    final reason = switch (parts.first) {
+      'category_match' => l10n.scrapeCategoryMatch,
+      'category_unresolved' => l10n.scrapeCategoryMissingEvidence,
+      'category_reuse_suspected' => l10n.scrapeCategoryReuseSuspected,
+      'category_evidence_conflict' => l10n.scrapeCategoryEvidenceConflict,
+      'category_source_unavailable' => l10n.scrapeCategorySourceUnavailable,
+      'category_retrospective_not_selected' =>
+        l10n.scrapeCategoryRetrospectiveNotSelected,
+      'category_not_selected' => l10n.scrapeCategoryNotSelected,
+      _ => parts.first,
+    };
+    return [reason, ...parts.skip(1)].join(' · ');
   }
 
   String _stateLabel(BuildContext context, ScrapeJobState state) {

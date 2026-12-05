@@ -81,18 +81,38 @@ final class AvBaseClient {
     return details;
   }
 
-  Future<AvBaseWorkDetails> fetchWorkDetailsByCode(String code) {
+  Future<AvBaseWorkDetails> fetchWorkDetailsByCode(String code) async {
     final trimmed = code.trim();
     if (trimmed.isEmpty) {
       throw ArgumentError.value(code, 'code', 'Must not be empty.');
     }
+    final worksPath = [
+      ..._baseUri.pathSegments.where((part) => part.isNotEmpty),
+      'works',
+    ];
     final searchUri = _baseUri.replace(
-      pathSegments: [
-        ..._baseUri.pathSegments.where((part) => part.isNotEmpty),
-        'works',
-      ],
+      pathSegments: worksPath,
       queryParameters: {'q': trimmed},
     );
+    if (RegExp(
+      r'^[A-Z0-9]+-\d+[A-Z]*$',
+      caseSensitive: false,
+    ).hasMatch(trimmed)) {
+      final uri = _baseUri.replace(
+        pathSegments: [...worksPath, trimmed.toUpperCase()],
+      );
+      try {
+        final page = await _transport.get(uri);
+        final details = _parser.parseWorkPage(
+          page,
+          pageUri: uri,
+          requireDeclaredCode: true,
+        );
+        if (details.code.isNotEmpty && details.title.isNotEmpty) return details;
+      } on AvBaseRequestException catch (error) {
+        if (error.kind != AvBaseFailureKind.notFound) rethrow;
+      }
+    }
     return _fetchWorkDetailsBySearch(searchUri, trimmed);
   }
 

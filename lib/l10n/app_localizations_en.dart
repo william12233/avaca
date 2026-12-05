@@ -1234,6 +1234,33 @@ class AppLocalizationsEn extends AppLocalizations {
   String get scrapeJobCancel => 'Cancel';
 
   @override
+  String get scrapeJobRecheckReview => 'Recheck works for review';
+
+  @override
+  String get scrapeCategoryMatch => 'Matches the selected category';
+
+  @override
+  String get scrapeCategoryMissingEvidence => 'Insufficient category evidence';
+
+  @override
+  String get scrapeCategoryReuseSuspected =>
+      'Possible reuse of earlier material';
+
+  @override
+  String get scrapeCategoryEvidenceConflict => 'Conflicting category evidence';
+
+  @override
+  String get scrapeCategorySourceUnavailable =>
+      'A category source was unavailable';
+
+  @override
+  String get scrapeCategoryRetrospectiveNotSelected =>
+      'Retrospective or reused work outside the selected categories';
+
+  @override
+  String get scrapeCategoryNotSelected => 'Outside the selected categories';
+
+  @override
   String get scrapeJobRetryFailed => 'Retry failed works only';
 
   @override

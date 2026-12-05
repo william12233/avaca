@@ -33,17 +33,33 @@ void main() {
     },
   );
 
-  test('resolves an exact work code through the source search route', () async {
-    final transport = _FakeAvBaseTransport();
-    final client = AvBaseClient(transport: transport);
+  test(
+    'falls back to an exact search when the direct page does not match',
+    () async {
+      final transport = _FakeAvBaseTransport();
+      final client = AvBaseClient(transport: transport);
 
-    final details = await client.fetchWorkDetailsByCode('SETH-012');
+      final details = await client.fetchWorkDetailsByCode('SETH-012');
 
-    expect(details.code, 'SETH-012');
-    expect(transport.requests[0].path, '/works');
-    expect(transport.requests[0].queryParameters['q'], 'SETH-012');
-    expect(transport.requests[1].path, '/works/sodcreate:SETH-012');
-  });
+      expect(details.code, 'SETH-012');
+      expect(transport.requests[0].path, '/works/SETH-012');
+      expect(transport.requests[1].path, '/works');
+      expect(transport.requests[1].queryParameters['q'], 'SETH-012');
+      expect(transport.requests[2].path, '/works/sodcreate:SETH-012');
+    },
+  );
+
+  test(
+    'uses one request for a direct work page with matching canonical metadata',
+    () async {
+      final transport = _FakeAvBaseTransport();
+      final client = AvBaseClient(transport: transport);
+      final details = await client.fetchWorkDetailsByCode('SONE-561');
+
+      expect(details.code, 'SONE-561');
+      expect(transport.requests.single.path, '/works/SONE-561');
+    },
+  );
 }
 
 final class _FakeAvBaseTransport implements AvBaseTransport {
@@ -52,6 +68,9 @@ final class _FakeAvBaseTransport implements AvBaseTransport {
   @override
   Future<String> get(Uri uri) async {
     requests.add(uri);
+    if (uri.path == '/works/SONE-561') {
+      return '<link rel="canonical" href="https://www.avbase.net/works/SONE-561"><h1>作品名</h1>';
+    }
     if (uri.path == '/works' && uri.queryParameters['q'] == 'SETH-012') {
       return '<a href="/works/sodcreate:SETH-012">SETH-012</a>';
     }
