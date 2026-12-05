@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.7.8 - 2026-12-05
+
+- Corroborate single and shared cast across catalog sources using the same
+  verified FANZA product and matching catalog metadata.
+- Recognize verified photo series with sparse genre tags and check the
+  credited performer against the current collection.
+- Distinguish later collections that contain a work from older works included
+  in it. Preserve VR classification on the original work.
+- Distinguish manga adaptations from reissues of a previously released video.
+
 ## 1.7.7 - 2026-12-05
 
 - Split export into a single actress's work images, a complete collection

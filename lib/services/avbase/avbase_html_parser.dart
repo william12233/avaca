@@ -8,6 +8,7 @@ import '../scrape/scrape_models.dart';
 import '../javbus/official_cover_evidence.dart';
 import '../scrape/provenance_semantics.dart';
 import '../scrape/work_duration.dart';
+import '../scrape/work_identity.dart';
 import 'avbase_models.dart';
 
 final class AvBaseHtmlParser {
@@ -140,7 +141,9 @@ final class AvBaseHtmlParser {
               _field(fields, const ['説明', '概要', '内容']),
         );
     final includedWorks = <String>{
-      ..._sectionWorkCodes(document, pageUri, const ['収録作品']),
+      ..._sectionWorkCodes(document, pageUri, const [
+        '収録作品',
+      ], skipContainingWorks: true),
       ..._fieldValues(fields, const ['収録作品', '収録タイトル', '収録内容', '収録作品名']),
     }.toList(growable: false);
     final parentWorks = <String>{
@@ -275,17 +278,41 @@ final class AvBaseHtmlParser {
   List<String> _sectionWorkCodes(
     Document document,
     Uri pageUri,
-    List<String> headings,
-  ) {
+    List<String> headings, {
+    bool skipContainingWorks = false,
+  }) {
     final section = _sectionForHeading(document, headings);
     if (section == null) return const [];
+    const workLinks = 'a[href*="/works/"]';
+    final containingWorkLinks = skipContainingWorks
+        ? section
+              .querySelectorAll('h2, h3, h4')
+              .where((heading) {
+                final text = _clean(heading.text);
+                return text == 'この作品が収録されている作品' || text == 'この作品を収録している作品';
+              })
+              .expand(
+                (heading) =>
+                    heading.parent?.querySelectorAll(workLinks) ?? const [],
+              )
+              .toSet()
+        : const <Element>{};
     final values = <String>[];
     final seen = <String>{};
-    for (final anchor in section.querySelectorAll('a[href*="/works/"]')) {
+    for (final anchor in section.querySelectorAll(workLinks)) {
+      if (containingWorkLinks.contains(anchor)) continue;
       final href = _clean(anchor.attributes['href']);
       if (href == null) continue;
-      final code = _codeFromUri(pageUri.resolve(href));
-      if (code.isNotEmpty && seen.add(code)) values.add(code);
+      final uri = pageUri.resolve(href);
+      if (uri.host != pageUri.host ||
+          uri.pathSegments.length != 2 ||
+          uri.pathSegments.first != 'works') {
+        continue;
+      }
+      final code = _codeFromUri(uri);
+      if (parseScrapeWorkCodeIdentity(code) != null && seen.add(code)) {
+        values.add(code);
+      }
     }
     return List.unmodifiable(values);
   }

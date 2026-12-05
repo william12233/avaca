@@ -34,6 +34,11 @@ final class ScrapeProvenanceSemantics {
     caseSensitive: false,
   );
 
+  static final RegExp _explicitVideoRevival = RegExp(
+    r'(?:旧作|過去(?:の)?(?:作品|映像|動画)|既存(?:の)?(?:作品|映像|動画)|dvd(?:版)?|blu[ -]?ray(?:版)?)\s*(?:を|の)?\s*復刻',
+    caseSensitive: false,
+  );
+
   static final RegExp _premiumRepackagePattern = RegExp(
     r'(?:未公開映像\s*(?:を\s*)?(?:追加\s*)?収録)[^\n]{0,12}(?:プレミアム\s*エディション|premium\s*edition)|(?:プレミアム\s*エディション|premium\s*edition)[^\n]{0,24}(?:未公開映像\s*(?:を\s*)?(?:追加\s*)?収録)',
     caseSensitive: false,
@@ -334,7 +339,17 @@ final class ScrapeProvenanceSemantics {
   }
 
   static ScrapeSemanticProposition? strongReissueProposition(String value) {
-    final match = _strongReissuePattern.firstMatch(normalize(value));
+    final text = normalize(value);
+    final adaptation =
+        RegExp(r'原作\s*コラボ|実写化|実写版').hasMatch(text) &&
+        RegExp(r'漫画|マンガ|コミック|同人').hasMatch(text);
+    final match = _strongReissuePattern.allMatches(text).where((match) {
+      // A manga adaptation may describe reviving the story rather than
+      // republishing a previously released video.
+      return match[0] != '復刻' ||
+          !adaptation ||
+          _explicitVideoRevival.hasMatch(text);
+    }).firstOrNull;
     return match == null
         ? null
         : ScrapeSemanticProposition(

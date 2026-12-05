@@ -2,6 +2,7 @@ import '../../models/scrape_work_category.dart';
 import '../../models/scrape_exclusion_policy.dart';
 import '../../models/scrape_rules.dart';
 import '../../models/scrape_source_settings.dart';
+import '../javbus/official_cover_evidence.dart';
 import '../scrape_exclusion_policy_evaluator.dart';
 import 'provenance_semantics.dart';
 import 'scrape_classification_context.dart';
@@ -85,7 +86,7 @@ final class ScrapeCategoryDecision {
 final class ScrapeCategoryClassifier {
   const ScrapeCategoryClassifier._();
 
-  static const version = 'category-v3';
+  static const version = 'category-v4';
 
   static const _castCategories = {
     ScrapeWorkCategory.single,
@@ -158,6 +159,9 @@ final class ScrapeCategoryClassifier {
     final observedTokens = <String>[];
     final observedTokenKeys = <String>{};
     final sources = <ScrapeSourceId>{};
+    final photoProductSources = <ScrapeSourceId>{};
+    final targetNames =
+        context?.normalizedTargetNames.toSet() ?? const <String>{};
 
     void inspect(ScrapeSourceId source, Iterable<String> values) {
       final tokens = values
@@ -182,6 +186,11 @@ final class ScrapeCategoryClassifier {
     for (final detail in workDetails) {
       catalog.addAll(detail.catalogEvidence);
       final facts = detail.provenanceFacts;
+      if (_isVerifiedPhotoProduct(detail, targetNames)) {
+        photoProductSources.add(detail.source);
+        sources.add(detail.source);
+        categories.add(ScrapeWorkCategory.photo);
+      }
       inspect(detail.source, [
         ...detail.genres,
         ...facts.genres,
@@ -208,7 +217,9 @@ final class ScrapeCategoryClassifier {
       (item) =>
           item.polarity == ScrapeEvidencePolarity.supportsCompilation &&
           item.strength != ScrapeEvidenceStrength.weak &&
-          item.field != 'product_identity',
+          item.field != 'product_identity' &&
+          !(item.ruleId == 'semantic_target_actress_best' &&
+              photoProductSources.contains(item.source)),
     );
     final derived =
         reuse.any((item) => item.strength == ScrapeEvidenceStrength.strong) ||
@@ -253,11 +264,16 @@ final class ScrapeCategoryClassifier {
     bool hasOriginalProduction,
     Set<ScrapeSourceId> sources,
   ) {
+    if (details.length < 2) return {};
     final categories = <ScrapeWorkCategory>{};
     final rosters = [
       for (final detail in details)
         (
           detail: detail,
+          product: officialCoverPair(
+            detail.code,
+            detail.originalImageEvidenceUris,
+          )?.detail,
           names: (detail.performers ?? const [])
               .map(
                 (person) => ScrapeProvenanceSemantics.normalize(
@@ -283,16 +299,36 @@ final class ScrapeCategoryClassifier {
       for (final right in rosters.skip(index + 1)) {
         if (left.detail.source == right.detail.source ||
             scrapeWorkIdentityKeyForDetails(left.detail) !=
-                scrapeWorkIdentityKeyForDetails(right.detail)) {
+                scrapeWorkIdentityKeyForDetails(right.detail) ||
+            (left.product != null &&
+                right.product != null &&
+                left.product != right.product)) {
           continue;
         }
         final shared = left.names.intersection(right.names);
-        if (shared.length >= 2 &&
+        final smallerRoster = left.names.length < right.names.length
+            ? left.names
+            : right.names;
+        final corroboratedCatalog =
+            left.product != null &&
+            left.product == right.product &&
+            catalogSources.contains(left.detail.source) &&
+            catalogSources.contains(right.detail.source) &&
+            shared.isNotEmpty &&
+            _haveMatchingCatalogMetadata(left.detail, right.detail);
+        final verifiedMulti =
+            shared.length >= 2 &&
             (hasOriginalProduction ||
                 (_isVerifiedCoPerformanceSeries(left.detail) &&
-                    _isVerifiedCoPerformanceSeries(right.detail)))) {
+                    _isVerifiedCoPerformanceSeries(right.detail)));
+        final corroboratedMulti =
+            corroboratedCatalog &&
+            (smallerRoster.length >= 2 ||
+                (shared.length == smallerRoster.length &&
+                    left.names.length != right.names.length));
+        if (verifiedMulti || corroboratedMulti) {
           categories.add(ScrapeWorkCategory.multi);
-        } else if (hasOriginalProduction &&
+        } else if ((hasOriginalProduction || corroboratedCatalog) &&
             shared.length == 1 &&
             left.names.length == 1 &&
             right.names.length == 1) {
@@ -304,6 +340,56 @@ final class ScrapeCategoryClassifier {
       }
     }
     return categories;
+  }
+
+  static bool _haveMatchingCatalogMetadata(
+    ScrapeWorkDetails left,
+    ScrapeWorkDetails right,
+  ) {
+    final maker = ScrapeProvenanceSemantics.normalize(left.studio ?? '');
+    if (maker.isEmpty ||
+        maker != ScrapeProvenanceSemantics.normalize(right.studio ?? '')) {
+      return false;
+    }
+    final series = ScrapeProvenanceSemantics.normalize(left.series ?? '');
+    return (series.isNotEmpty &&
+            series ==
+                ScrapeProvenanceSemantics.normalize(right.series ?? '')) ||
+        (left.releaseDate?.isNotEmpty == true &&
+            left.releaseDate == right.releaseDate) ||
+        (scrapeTitleIdentity(left.title).isUsable &&
+            scrapeTitleIdentity(left.title).key ==
+                scrapeTitleIdentity(right.title).key);
+  }
+
+  static bool _isVerifiedPhotoProduct(
+    ScrapeWorkDetails detail,
+    Set<String> targetNames,
+  ) {
+    if (!catalogSources.contains(detail.source)) return false;
+    final maker = ScrapeProvenanceSemantics.normalize(detail.studio ?? '');
+    final label = ScrapeProvenanceSemantics.normalize(
+      detail.publisher ?? '',
+    ).split('(').first.trim();
+    final series = ScrapeProvenanceSemantics.normalize(detail.series ?? '');
+    final photoLine = switch ((maker, label, series)) {
+      ('intec inc', 'naked actress', 'best naked') => true,
+      ('ファインピクチャーズ' || 'fine pictures', 'shooting star', 'etoile') => true,
+      _ => false,
+    };
+    if (!photoLine ||
+        officialCoverPair(detail.code, detail.originalImageEvidenceUris) ==
+            null) {
+      return false;
+    }
+    // Some catalog works use the same printed code for different products.
+    return targetNames.isEmpty ||
+        (detail.performers?.any(
+              (person) => targetNames.contains(
+                ScrapeProvenanceSemantics.normalize(person.name),
+              ),
+            ) ??
+            false);
   }
 
   static bool _isVerifiedCoPerformanceSeries(ScrapeWorkDetails detail) =>

@@ -3,6 +3,7 @@ import 'package:avaca/models/scrape_exclusion_policy.dart';
 import 'package:avaca/models/scrape_work_category.dart';
 import 'package:avaca/models/work.dart';
 import 'package:avaca/services/scrape/scrape_category_classifier.dart';
+import 'package:avaca/services/scrape/scrape_classification_context.dart';
 import 'package:avaca/services/scrape/scrape_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -165,7 +166,7 @@ void main() {
       expect(classification.categories, isEmpty);
       expect(decision.finalAction, ScrapeFinalAction.keepReview);
       expect(decision.reason, 'category_unresolved');
-      expect(decision.toMetadata()['categoryPolicyVersion'], 'category-v3');
+      expect(decision.toMetadata()['categoryPolicyVersion'], 'category-v4');
     },
   );
 
@@ -286,6 +287,102 @@ void main() {
       }
     },
   );
+
+  test(
+    'checks matching product metadata before reconciling catalog rosters',
+    () {
+      const target = WorkPerformer(name: '出演者 A');
+      const other = WorkPerformer(name: '出演者 B');
+      const stageName = WorkPerformer(name: '別名 B');
+      ScrapeWorkDetails detail(
+        ScrapeSourceId source,
+        List<WorkPerformer> cast, {
+        String token = 'cast001',
+        List<String> olderWorks = const [],
+      }) => ScrapeWorkDetails(
+        source: source,
+        code: 'CAST-001',
+        title: '作品',
+        studio: '制作会社',
+        releaseDate: '2026-01-01',
+        performers: cast,
+        originalImageEvidenceUris: [
+          Uri.https('pics.dmm.co.jp', '/digital/video/$token/${token}pl.jpg'),
+        ],
+        provenanceFacts: ScrapeWorkProvenanceFacts(includedWorks: olderWorks),
+      );
+
+      for (final (left, right, category) in [
+        ([target], [target], ScrapeWorkCategory.single),
+        ([target, other], [target], ScrapeWorkCategory.multi),
+        ([target, other], [target, stageName], ScrapeWorkCategory.multi),
+      ]) {
+        final classification = ScrapeCategoryClassifier.classify(
+          details: [
+            detail(ScrapeSourceId.avbase, left),
+            detail(ScrapeSourceId.avwiki, right),
+          ],
+        );
+        expect(classification.categories, {category});
+      }
+
+      expect(
+        ScrapeCategoryClassifier.classify(
+          details: [
+            detail(ScrapeSourceId.avbase, [target, other]),
+            detail(ScrapeSourceId.avwiki, [target, other], token: 'h_1cast001'),
+          ],
+        ).categories,
+        isEmpty,
+      );
+      expect(
+        ScrapeCategoryClassifier.classify(
+          details: [
+            detail(
+              ScrapeSourceId.avbase,
+              [target, other],
+              olderWorks: ['OLD-001'],
+            ),
+            detail(ScrapeSourceId.avwiki, [target, other]),
+          ],
+        ).categories,
+        {ScrapeWorkCategory.retrospective},
+      );
+    },
+  );
+
+  test('recognizes a verified photo product line with sparse catalog tags', () {
+    final cover = Uri.https(
+      'pics.dmm.co.jp',
+      '/digital/video/h_706naac00011b/h_706naac00011bpl.jpg',
+    );
+    final album = ScrapeWorkDetails(
+      source: ScrapeSourceId.avwiki,
+      code: 'NAAC-011B',
+      title: 'Best naked 01',
+      studio: 'INTEC Inc',
+      publisher: 'Naked Actress（INTEC Inc）',
+      series: 'Best naked',
+      performers: const [WorkPerformer(name: '出演者 A')],
+      originalImageEvidenceUris: [cover],
+    );
+    expect(ScrapeCategoryClassifier.classify(details: [album]).categories, {
+      ScrapeWorkCategory.photo,
+    });
+    expect(
+      ScrapeCategoryClassifier.classify(
+        details: [album.copyWith(originalImageEvidenceUris: const [])],
+      ).categories,
+      isEmpty,
+    );
+    expect(
+      ScrapeCategoryClassifier.classify(
+        details: [album],
+        context: const ScrapeClassificationContext(targetActressName: '別の出演者'),
+      ).categories,
+      isEmpty,
+    );
+  });
 
   test('no selected category disables the whitelist', () {
     final classification = ScrapeCategoryClassifier.classify(

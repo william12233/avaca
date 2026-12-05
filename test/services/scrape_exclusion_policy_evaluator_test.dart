@@ -52,6 +52,22 @@ void main() {
     expect(decision.reasonCodes, contains('strong_compilation_evidence'));
   });
 
+  test('distinguishes adapting a manga from reissuing a video', () {
+    final evaluator = _evaluator();
+    for (final (title, expected) in const [
+      ('同人コミックの原作コラボでドラマを復刻', ScrapeFinalAction.keep),
+      ('過去の映像を復刻', ScrapeFinalAction.exclude),
+      ('同人コミックを実写化した過去の映像を復刻', ScrapeFinalAction.exclude),
+      ('同人コミックの実写版をDVDで再発売', ScrapeFinalAction.exclude),
+    ]) {
+      final decision = evaluator.evaluate(
+        code: 'MIMK-201',
+        details: [_details('MIMK-201', title)],
+      );
+      expect(decision.finalAction, expected, reason: title);
+    }
+  });
+
   test(
     'does not assign a family-specific verdict to OFJE or unknown families',
     () {

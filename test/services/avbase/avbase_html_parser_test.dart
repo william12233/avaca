@@ -152,6 +152,30 @@ void main() {
     expect(details.provenanceFacts.packageOfIndependentWorks, isNull);
   });
 
+  test(
+    'collects included works and ignores collections containing this work',
+    () {
+      final details = parser.parseWorkPage('''
+      <h1>SIVR-316 作品</h1>
+      <section>
+        <h2>収録作品</h2>
+        <div>
+          <h3>この作品に収録されている作品</h3>
+          <div><a href="/works/OLD-001">過去の作品</a></div>
+        </div>
+        <div>
+          <h3>この作品が収録されている作品</h3>
+          <div><a href="/works/SIVR-379">後日発売の作品</a></div>
+        </div>
+        <a href="/works/date/2024-11-05">発売日</a>
+      </section>
+      ''', pageUri: Uri.https('www.avbase.net', '/works/SIVR-316'));
+
+      expect(details.provenanceFacts.includedWorks, ['OLD-001']);
+      expect(details.provenanceFacts.parentWorks, isEmpty);
+    },
+  );
+
   test('supports controlled non-section AvBase heading containers', () {
     final details = parser.parseWorkPage(
       '''
