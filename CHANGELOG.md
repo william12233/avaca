@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.7.4 - 2026-12-05
+
+- Added customizable label colors along the top-left edge of home gallery cards.
+  The colors use the existing gallery query and are enabled by default.
+- Updated the random work dialog to show the large image over a muted cover
+  background, with the work code and name below it.
+- Corrected Japanese work filtering so scene-size tags do not conflict with
+  a work's single-performer category. Checkpoint filters now indicate selection
+  through color alone.
+
 ## 1.7.3 - 2026-12-05
 
 - Improved Japanese work classification with corroborated cast and production
