@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.7.6 - 2026-12-05
+
+- Process work details, category evidence, and cover downloads concurrently
+  within an actress scrape. Ready works are saved individually, with per-site
+  request limits and checkpoints for resuming a paused job.
+- Decode previews to the physical size of their frames. Run crop previews in
+  a background isolate and export crops from the full-resolution original.
+- Split settings, database, and scraping code into focused modules and retire
+  obsolete tests and generated failure screenshots.
+
 ## 1.7.5 - 2026-12-05
 
 - Brightened the default gallery label colors. The first segment follows the
