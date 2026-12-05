@@ -511,8 +511,9 @@ class ScrapeJobCoordinator extends ChangeNotifier {
       if (job == null || job.isActive) return;
       if (ScrapeSourceSettings.decode(
         job.sourceSettingsSnapshot,
-      ).onlyRetiredWorksSource)
+      ).onlyRetiredWorksSource) {
         return;
+      }
       final categories = WorkScrapeOptions.decode(
         job.optionsSnapshot,
       ).selectedCategories;

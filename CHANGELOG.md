@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.7.3 - 2026-12-05
+
+- Improved Japanese work classification with corroborated cast and production
+  evidence. Confirmed compilations take precedence over cast size.
+- Look up unresolved codes directly and check AVBase and AV-Wiki concurrently.
+- Added a job action to recheck review items while preserving existing library
+  entries.
+
 ## 1.7.2 - 2026-12-04
 
 - Standardized settings spacing and opened source websites and collection rules

@@ -579,6 +579,7 @@ final class _RecheckSessionFactory extends WorksScrapeSessionFactory {
   Future<WorksScrapeSession> create(
     ScrapeJob job, {
     JavBusVerificationHandler? verificationHandler,
+    bool Function()? isCancelled,
   }) async {
     return WorksScrapeSession(
       service: WorksScrapeService(
