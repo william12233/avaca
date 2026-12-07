@@ -63,6 +63,40 @@ void main() {
       });
     });
 
+    test(
+      'draws only saved works and uses the current storage status',
+      () async {
+        expect(await database.getRandomWork(storedOnly: true), isNull);
+        final savedId = await database.upsertWork(
+          const Work(code: 'TEST-001', title: 'Saved candidate'),
+        );
+        await database.upsertWork(
+          const Work(code: 'TEST-002', title: 'Unsaved candidate'),
+        );
+        expect(await database.getRandomWork(storedOnly: true), isNull);
+
+        await database.updateWorkStorage(
+          workId: savedId,
+          record: const WorkStorageRecord(
+            storageOptions: {WorkStorageOption.original},
+          ),
+        );
+        for (var draw = 0; draw < 8; draw++) {
+          expect(
+            await database.getRandomWork(storedOnly: true),
+            containsPair('code', 'TEST-001'),
+          );
+        }
+
+        await database.updateWorkStorage(
+          workId: savedId,
+          record: const WorkStorageRecord(),
+        );
+        expect(await database.getRandomWork(storedOnly: true), isNull);
+        expect(await database.getRandomWork(), isNotNull);
+      },
+    );
+
     test('creates work tables and round-trips rows for an actress', () async {
       final workId = await database.upsertActressWork(
         actressId: actressId,

@@ -582,6 +582,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get randomWork => 'Random Work';
 
   @override
+  String get randomWorkScope => 'Home screen random work';
+
+  @override
+  String get randomWorkScopeAll => 'All works';
+
+  @override
+  String get randomWorkScopeSavedOnly => 'Saved works only';
+
+  @override
+  String get randomWorkNoSavedWorks => 'No saved works yet';
+
+  @override
+  String get randomWorkScopeSaveFailed =>
+      'Could not save the random work setting';
+
+  @override
   String durationMinutes(int minutes) {
     return '$minutes min';
   }

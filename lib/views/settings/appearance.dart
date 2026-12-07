@@ -35,7 +35,7 @@ extension _AppearanceSettings on _SettingsViewState {
             selected: appearance.visualTheme,
             standardPalette: standardPalette,
             tokens: tokens,
-            onChanged: (theme) => _saveAppearancePreference(
+            onChanged: (theme) => _savePreference(
               context,
               () => controller.visualThemeChanged(theme),
             ),
@@ -65,7 +65,7 @@ extension _AppearanceSettings on _SettingsViewState {
         AppMotionControl(
           enabled: appearance.motionEnabled,
           tokens: tokens,
-          onChanged: (enabled) => _saveAppearancePreference(
+          onChanged: (enabled) => _savePreference(
             context,
             () => controller.motionEnabledChanged(enabled),
           ),
@@ -91,7 +91,7 @@ extension _AppearanceSettings on _SettingsViewState {
             minTileHeight: tokens.controlHeight,
             title: Text(l10n.actressLabelBorders),
             value: controller.actressLabelBorders,
-            onChanged: (enabled) => _saveAppearancePreference(
+            onChanged: (enabled) => _savePreference(
               context,
               () => controller.actressLabelBordersChanged(enabled),
             ),
@@ -117,24 +117,25 @@ extension _AppearanceSettings on _SettingsViewState {
     );
   }
 
-  Future<void> _saveAppearancePreference(
+  Future<void> _savePreference(
     BuildContext context,
-    Future<bool> Function() save,
-  ) async {
-    if (_savingAppearancePreference) return;
-    _savingAppearancePreference = true;
+    Future<bool> Function() save, {
+    String? failureMessage,
+  }) async {
+    if (_savingPreference) return;
+    _savingPreference = true;
     var saved = false;
     try {
       saved = await save();
     } on Exception catch (error) {
-      debugPrint('Appearance preference save failed: $error');
+      debugPrint('Preference save failed: $error');
     } finally {
-      _savingAppearancePreference = false;
+      _savingPreference = false;
     }
     if (!saved && context.mounted) {
       AppSnackBar.showError(
         context,
-        AppLocalizations.of(context).appearanceSaveFailed,
+        failureMessage ?? AppLocalizations.of(context).appearanceSaveFailed,
       );
     }
   }
@@ -146,6 +147,8 @@ extension _AppearanceSettings on _SettingsViewState {
         _languageSelector(context, tokens),
         const SizedBox(height: AppLayoutTokens.settingsOptionGap),
         _worksPageSizeSelector(context, tokens),
+        const SizedBox(height: AppLayoutTokens.settingsOptionGap),
+        _randomWorkScopeSelector(context, tokens),
       ],
     );
   }
@@ -319,6 +322,51 @@ extension _AppearanceSettings on _SettingsViewState {
               title: Text(AppLocalizations.of(context).worksPageSizeLarge),
               value: WorksPageSize.large,
             ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _randomWorkScopeSelector(
+    BuildContext context,
+    AppLayoutTokens tokens,
+  ) {
+    final l10n = AppLocalizations.of(context);
+
+    Widget option({required bool storedOnly, required String title}) {
+      return RadioListTile<bool>(
+        contentPadding: const EdgeInsetsDirectional.only(
+          end: AppLayoutTokens.settingsRadioInset,
+        ),
+        controlAffinity: ListTileControlAffinity.trailing,
+        materialTapTargetSize: MaterialTapTargetSize.padded,
+        minTileHeight: tokens.controlHeight,
+        title: Text(title),
+        value: storedOnly,
+      );
+    }
+
+    return _settingsExpansionCard(
+      context: context,
+      tokens: tokens,
+      feedbackId: 'random-work-scope',
+      title: l10n.randomWorkScope,
+      child: RadioGroup<bool>(
+        groupValue: controller.randomWorkStoredOnly,
+        onChanged: (storedOnly) async {
+          if (storedOnly == null) return;
+          await _savePreference(
+            context,
+            () => controller.randomWorkStoredOnlyChanged(storedOnly),
+            failureMessage: l10n.randomWorkScopeSaveFailed,
+          );
+        },
+        child: Column(
+          spacing: AppLayoutTokens.settingsOptionGap,
+          children: [
+            option(storedOnly: false, title: l10n.randomWorkScopeAll),
+            option(storedOnly: true, title: l10n.randomWorkScopeSavedOnly),
           ],
         ),
       ),

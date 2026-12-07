@@ -79,11 +79,13 @@ class _HomeViewState extends State<HomeView> {
 
   Future<void> _openRandomWork() async {
     _dismissKeyboard();
-    final workFuture = widget.db.getRandomWork();
+    final storedOnly = widget.settingsController?.randomWorkStoredOnly ?? false;
+    final workFuture = widget.db.getRandomWork(storedOnly: storedOnly);
     await showDialog<void>(
       context: context,
       animationStyle: AppMotion.instantIfReduced(context),
-      builder: (_) => RandomWorkDialog(work: workFuture),
+      builder: (_) =>
+          RandomWorkDialog(work: workFuture, storedOnly: storedOnly),
     );
   }
 

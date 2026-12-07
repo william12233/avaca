@@ -574,6 +574,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get randomWork => '隨機作品';
 
   @override
+  String get randomWorkScope => '首頁隨機作品';
+
+  @override
+  String get randomWorkScopeAll => '全部作品';
+
+  @override
+  String get randomWorkScopeSavedOnly => '僅已收藏作品';
+
+  @override
+  String get randomWorkNoSavedWorks => '目前沒有已收藏的作品';
+
+  @override
+  String get randomWorkScopeSaveFailed => '無法儲存隨機作品設定';
+
+  @override
   String durationMinutes(int minutes) {
     return '$minutes 分鐘';
   }
@@ -2176,6 +2191,21 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get randomWork => '随机作品';
 
   @override
+  String get randomWorkScope => '首页随机作品';
+
+  @override
+  String get randomWorkScopeAll => '全部作品';
+
+  @override
+  String get randomWorkScopeSavedOnly => '仅已收藏作品';
+
+  @override
+  String get randomWorkNoSavedWorks => '目前没有已收藏的作品';
+
+  @override
+  String get randomWorkScopeSaveFailed => '无法保存随机作品设置';
+
+  @override
   String durationMinutes(int minutes) {
     return '$minutes 分钟';
   }
@@ -3776,6 +3806,21 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get randomWork => '隨機作品';
+
+  @override
+  String get randomWorkScope => '首頁隨機作品';
+
+  @override
+  String get randomWorkScopeAll => '全部作品';
+
+  @override
+  String get randomWorkScopeSavedOnly => '僅已收藏作品';
+
+  @override
+  String get randomWorkNoSavedWorks => '目前沒有已收藏的作品';
+
+  @override
+  String get randomWorkScopeSaveFailed => '無法儲存隨機作品設定';
 
   @override
   String durationMinutes(int minutes) {

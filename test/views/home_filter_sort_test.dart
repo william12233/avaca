@@ -9,6 +9,7 @@ import 'package:avaca/core/app_appearance.dart';
 import 'package:avaca/core/config.dart';
 import 'package:avaca/core/database.dart';
 import 'package:avaca/l10n/app_localizations.dart';
+import 'package:avaca/main.dart';
 import 'package:avaca/models/actress_label.dart';
 import 'package:avaca/views/home_view.dart';
 import 'package:flutter/material.dart';
@@ -18,8 +19,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class _RecordingHomeDatabase extends AppDatabase {
   final List<({String filter, String sort})> queries = [];
+  final randomWorkQueries = <bool>[];
   Future<Map<String, Object?>?> Function()? randomWork;
-  int randomWorkQueries = 0;
   List<Map<String, Object?>> cards = const [
     {'id': 1, 'name': '測試女優', 'img_path': null},
   ];
@@ -36,10 +37,13 @@ class _RecordingHomeDatabase extends AppDatabase {
   }
 
   @override
-  Future<Map<String, Object?>?> getRandomWork() async {
-    randomWorkQueries++;
+  Future<Map<String, Object?>?> getRandomWork({bool storedOnly = false}) async {
+    randomWorkQueries.add(storedOnly);
     return randomWork?.call();
   }
+
+  @override
+  Future<String?> getSetting(String key) async => null;
 }
 
 void main() {
@@ -311,7 +315,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('測試女優'), findsNothing);
     expect(database.queries.last.filter, '有碼');
-    expect(database.randomWorkQueries, 0);
+    expect(database.randomWorkQueries, isEmpty);
 
     await tester.tap(appTitle);
     await tester.pumpAndSettle();
@@ -357,7 +361,7 @@ void main() {
       tester.state<ScrollableState>(scrollable).position.maxScrollExtent,
       greaterThan(0),
     );
-    expect(database.randomWorkQueries, 1);
+    expect(database.randomWorkQueries, [false]);
 
     await tester.tap(find.text('關閉'));
     await tester.pumpAndSettle();
@@ -394,7 +398,7 @@ void main() {
     final placeholder = find.byIcon(Icons.movie_outlined);
     await _waitForImage(tester, placeholder);
     expect(placeholder, findsOneWidget);
-    expect(database.randomWorkQueries, 3);
+    expect(database.randomWorkQueries, [false, false, false]);
     expect(tester.takeException(), isNull);
 
     await tester.tapAt(const Offset(5, 5));
@@ -426,6 +430,55 @@ void main() {
     expect(find.textContaining('載入失敗'), findsOneWidget);
     expect(find.textContaining('測試錯誤'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('home title uses the chosen random work scope after restart', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'app_locale': 'zh_TW',
+      'motion_enabled': false,
+    });
+    final database = _RecordingHomeDatabase();
+    final appTitle = find.text('AVACA');
+
+    Future<void> chooseScope(String label) async {
+      await tester.tap(find.byTooltip('設定'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('介面'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('首頁隨機作品'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+      for (var page = 0; page < 2; page++) {
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+      }
+    }
+
+    Future<void> expectEmptyDraw(String message) async {
+      await tester.tap(appTitle);
+      await tester.pumpAndSettle();
+      expect(find.text(message), findsOneWidget);
+      await tester.tap(find.text('關閉'));
+      await tester.pumpAndSettle();
+    }
+
+    await tester.pumpWidget(AvacaApp(db: database));
+    await tester.pumpAndSettle();
+    await expectEmptyDraw('尚無作品');
+    await chooseScope('僅已收藏作品');
+    await expectEmptyDraw('目前沒有已收藏的作品');
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpWidget(AvacaApp(db: database));
+    await tester.pumpAndSettle();
+    await expectEmptyDraw('目前沒有已收藏的作品');
+    await chooseScope('全部作品');
+    await expectEmptyDraw('尚無作品');
+
+    expect(database.randomWorkQueries, [false, true, true, false]);
   });
 }
 

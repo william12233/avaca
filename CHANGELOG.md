@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.12 - 2026-12-07
+
+- Choose whether tapping the home screen title draws from all works or only
+  saved works under Settings → Interface.
+
 ## 1.7.11 - 2026-12-05
 
 - Show a searchable grid of portrait cards when choosing an actress for a

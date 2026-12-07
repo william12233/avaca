@@ -7,9 +7,14 @@ import 'local_work_image.dart';
 import 'perverzija_credit.dart';
 
 class RandomWorkDialog extends StatelessWidget {
-  const RandomWorkDialog({super.key, required this.work});
+  const RandomWorkDialog({
+    super.key,
+    required this.work,
+    this.storedOnly = false,
+  });
 
   final Future<Map<String, Object?>?> work;
+  final bool storedOnly;
 
   @override
   Widget build(BuildContext context) {
@@ -99,7 +104,9 @@ class RandomWorkDialog extends StatelessWidget {
       return Text(l10n.loadFailed(snapshot.error.toString()));
     }
     final result = snapshot.data;
-    if (result == null) return Text(l10n.noWorks);
+    if (result == null) {
+      return Text(storedOnly ? l10n.randomWorkNoSavedWorks : l10n.noWorks);
+    }
 
     final code = result['code']?.toString() ?? '';
     return Column(

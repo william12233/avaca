@@ -217,6 +217,11 @@
   "cancel": "取消",
   "noWorks": "尚無作品",
   "randomWork": "隨機作品",
+  "randomWorkScope": "首頁隨機作品",
+  "randomWorkScopeAll": "全部作品",
+  "randomWorkScopeSavedOnly": "僅已收藏作品",
+  "randomWorkNoSavedWorks": "目前沒有已收藏的作品",
+  "randomWorkScopeSaveFailed": "無法儲存隨機作品設定",
   "durationMinutes": "{minutes} 分鐘",
   "@durationMinutes": {
     "placeholders": {

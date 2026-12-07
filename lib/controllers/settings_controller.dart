@@ -17,6 +17,7 @@ class SettingsController extends ChangeNotifier {
   static const String _customThemeKey = 'custom_theme';
   static const String _localeKey = 'app_locale';
   static const String _worksPageSizeKey = 'works_page_size';
+  static const String _randomWorkStoredOnlyKey = 'random_work_stored_only';
   static const String _visualThemeKey = 'visual_theme';
   static const String _motionEnabledKey = 'motion_enabled';
   static const String _actressLabelBordersKey = 'actress_card_label_borders';
@@ -24,6 +25,7 @@ class SettingsController extends ChangeNotifier {
   ThemeMode themeMode = ThemeMode.system;
   bool isPureBlack = false;
   WorksPageSize _worksPageSize = WorksPageSize.small;
+  bool _randomWorkStoredOnly = false;
   AppAppearance _appearance = defaultAppearance;
   bool _disposed = false;
   bool _preferencesLoaded = false;
@@ -41,6 +43,7 @@ class SettingsController extends ChangeNotifier {
   Locale? get appLocale => _localeFromString(_localeString);
 
   WorksPageSize get worksPageSize => _worksPageSize;
+  bool get randomWorkStoredOnly => _randomWorkStoredOnly;
 
   AppAppearance get appearance => _appearance;
   bool get preferencesLoaded => _preferencesLoaded;
@@ -89,6 +92,7 @@ class SettingsController extends ChangeNotifier {
     isPureBlack = pure;
     _localeString = locale;
     _worksPageSize = _worksPageSizeFromString(worksPageSize);
+    _randomWorkStoredOnly = prefs.get(_randomWorkStoredOnlyKey) == true;
     _appearance = _appearanceFromPrefs(prefs);
     _actressLabelBorders = prefs.get(_actressLabelBordersKey) != false;
     _actressLabelColors
@@ -104,7 +108,7 @@ class SettingsController extends ChangeNotifier {
   }
 
   Future<bool> visualThemeChanged(AppVisualTheme theme) async {
-    final saved = await _writeAppearance(
+    final saved = await _writePreference(
       (prefs) => prefs.setString(_visualThemeKey, theme.name),
     );
     if (!saved) return false;
@@ -117,7 +121,7 @@ class SettingsController extends ChangeNotifier {
   }
 
   Future<bool> motionEnabledChanged(bool enabled) async {
-    final saved = await _writeAppearance(
+    final saved = await _writePreference(
       (prefs) => prefs.setBool(_motionEnabledKey, enabled),
     );
     if (!saved) return false;
@@ -130,7 +134,7 @@ class SettingsController extends ChangeNotifier {
   }
 
   Future<bool> actressLabelBordersChanged(bool enabled) async {
-    final saved = await _writeAppearance(
+    final saved = await _writePreference(
       (prefs) => prefs.setBool(_actressLabelBordersKey, enabled),
     );
     if (!saved) return false;
@@ -140,7 +144,7 @@ class SettingsController extends ChangeNotifier {
   }
 
   Future<bool> actressLabelColorChanged(ActressLabel label, Color color) async {
-    final saved = await _writeAppearance(
+    final saved = await _writePreference(
       (prefs) => prefs.setInt(_actressLabelColorKey(label), color.toARGB32()),
     );
     if (!saved) return false;
@@ -149,7 +153,17 @@ class SettingsController extends ChangeNotifier {
     return true;
   }
 
-  Future<bool> _writeAppearance(
+  Future<bool> randomWorkStoredOnlyChanged(bool storedOnly) async {
+    final saved = await _writePreference(
+      (prefs) => prefs.setBool(_randomWorkStoredOnlyKey, storedOnly),
+    );
+    if (!saved) return false;
+    _randomWorkStoredOnly = storedOnly;
+    _notifyIfActive();
+    return true;
+  }
+
+  Future<bool> _writePreference(
     Future<bool> Function(SharedPreferences prefs) write,
   ) async {
     final prefs = await SharedPreferences.getInstance();

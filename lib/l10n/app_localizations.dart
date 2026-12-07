@@ -1207,6 +1207,36 @@ abstract class AppLocalizations {
   /// **'隨機作品'**
   String get randomWork;
 
+  /// No description provided for @randomWorkScope.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'首頁隨機作品'**
+  String get randomWorkScope;
+
+  /// No description provided for @randomWorkScopeAll.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'全部作品'**
+  String get randomWorkScopeAll;
+
+  /// No description provided for @randomWorkScopeSavedOnly.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'僅已收藏作品'**
+  String get randomWorkScopeSavedOnly;
+
+  /// No description provided for @randomWorkNoSavedWorks.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'目前沒有已收藏的作品'**
+  String get randomWorkNoSavedWorks;
+
+  /// No description provided for @randomWorkScopeSaveFailed.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'無法儲存隨機作品設定'**
+  String get randomWorkScopeSaveFailed;
+
   /// No description provided for @durationMinutes.
   ///
   /// In zh_TW, this message translates to:

@@ -413,7 +413,7 @@ class _SettingsViewState extends ConsumerState<_SettingsViewContent> {
   static final Uri _issuesUri = Uri.parse(
     'https://github.com/william12233/avaca/issues',
   );
-  bool _savingAppearancePreference = false;
+  bool _savingPreference = false;
   late final SettingsController controller;
   late final DataTransferController dataTransferController;
   DataTransferExportScope? _activeExportScope;

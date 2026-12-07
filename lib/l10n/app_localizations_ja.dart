@@ -575,6 +575,21 @@ class AppLocalizationsJa extends AppLocalizations {
   String get randomWork => 'ランダムな作品';
 
   @override
+  String get randomWorkScope => 'ホーム画面のランダム作品';
+
+  @override
+  String get randomWorkScopeAll => 'すべての作品';
+
+  @override
+  String get randomWorkScopeSavedOnly => '保存済みの作品のみ';
+
+  @override
+  String get randomWorkNoSavedWorks => '保存済みの作品はまだありません';
+
+  @override
+  String get randomWorkScopeSaveFailed => 'ランダム作品の設定を保存できませんでした';
+
+  @override
   String durationMinutes(int minutes) {
     return '$minutes分';
   }
@@ -2190,6 +2205,21 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get randomWork => 'ランダムな作品';
+
+  @override
+  String get randomWorkScope => 'ホーム画面のランダム作品';
+
+  @override
+  String get randomWorkScopeAll => 'すべての作品';
+
+  @override
+  String get randomWorkScopeSavedOnly => '保存済みの作品のみ';
+
+  @override
+  String get randomWorkNoSavedWorks => '保存済みの作品はまだありません';
+
+  @override
+  String get randomWorkScopeSaveFailed => 'ランダム作品の設定を保存できませんでした';
 
   @override
   String durationMinutes(int minutes) {

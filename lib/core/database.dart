@@ -641,7 +641,8 @@ class AppDatabase {
     'storage_frame_rate',
   ];
 
-  Future<Map<String, Object?>?> getRandomWork() => _queryRandomWork();
+  Future<Map<String, Object?>?> getRandomWork({bool storedOnly = false}) =>
+      _queryRandomWork(storedOnly: storedOnly);
 
   Future<List<Map<String, Object?>>> getWorksForActress(int actressId) =>
       _queryWorksForActress(actressId);

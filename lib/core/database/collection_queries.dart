@@ -82,12 +82,14 @@ extension _CollectionQueries on AppDatabase {
         .toList();
   }
 
-  // 依 id 取得單筆收藏的詳細資料。
-  Future<Map<String, Object?>?> _queryRandomWork() async {
+  Future<Map<String, Object?>?> _queryRandomWork({
+    required bool storedOnly,
+  }) async {
     final db = await database;
     final rows = await db.query(
       'works',
       columns: const ['code', 'title', 'card_image_path', 'detail_image_path'],
+      where: storedOnly ? 'is_stored = 1' : null,
       orderBy: 'RANDOM()',
       limit: 1,
     );
