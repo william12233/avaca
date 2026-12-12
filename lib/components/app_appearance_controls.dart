@@ -4,6 +4,7 @@ import '../core/app_appearance.dart';
 import '../core/app_motion.dart';
 import '../core/config.dart';
 import '../core/layout.dart';
+import '../core/shapes.dart';
 import '../l10n/app_localizations.dart';
 import 'app_glass_surface.dart';
 import 'app_motion_preview.dart';
@@ -219,6 +220,7 @@ class AppMotionControl extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final surfaces = AppSurfaces.of(context);
     final systemReduced = AppMotion.systemReducedOf(context);
+    const previewInset = AppLayoutTokens.settingsOptionGap;
     final radius = BorderRadius.circular(tokens.cardRadius);
     final color = scheme.surfaceContainerHighest;
 
@@ -243,11 +245,18 @@ class AppMotionControl extends StatelessWidget {
                   : null,
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              padding: const EdgeInsets.fromLTRB(
+                previewInset,
+                0,
+                previewInset,
+                previewInset,
+              ),
               child: AppMotionPreview(
                 play: !systemReduced,
                 motionEnabled: enabled,
-                radius: BorderRadius.circular(tokens.cardRadius - 2),
+                radius: BorderRadius.circular(
+                  AppShapeTokens.insetRadius(tokens.cardRadius, previewInset),
+                ),
                 onChanged: (value) {
                   if (value != enabled) onChanged(value);
                 },

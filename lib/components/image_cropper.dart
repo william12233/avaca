@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import '../core/app_motion.dart';
 import 'package:avaca/l10n/app_localizations.dart';
+import '../core/shapes.dart';
 import 'app_glass_components.dart';
 import 'crop_image_session.dart';
 import 'frame_image.dart';
@@ -90,8 +91,10 @@ class _ImageCropperDialogState extends State<_ImageCropperDialog> {
             horizontal: _dialogHorizontalInset,
             vertical: _dialogVerticalInset,
           ),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(
+              Radius.circular(AppShapeTokens.dialogRadius),
+            ),
           ),
           child: Padding(
             padding: const EdgeInsets.all(_dialogPadding),

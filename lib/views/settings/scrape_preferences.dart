@@ -146,36 +146,27 @@ class _ScrapePreferencesSettingsBodyState
           key: const Key('settings-scrape-preferences'),
           padding: EdgeInsets.zero,
           children: [
-            _settingsCard(
+            _scrapeDropdown(
               context,
-              color: Theme.of(context).colorScheme.surfaceContainer,
-              child: Padding(
-                padding: AppLayoutTokens.settingsTilePadding,
-                child: _scrapeDropdown(
-                  context,
-                  key: const Key('scrape-existing-data-policy'),
-                  tokens: tokens,
-                  title: localizations.scrapeExistingData,
-                  value: current.fillMissingOnly,
-                  items: [
-                    DropdownMenuItem(
-                      value: true,
-                      child: Text(localizations.fillMissingOnly),
-                    ),
-                    DropdownMenuItem(
-                      value: false,
-                      child: Text(localizations.scrapeUpdateAll),
-                    ),
-                  ],
-                  onChanged: (value) {
-                    if (value != null) {
-                      _update(
-                        (latest) => latest.copyWith(fillMissingOnly: value),
-                      );
-                    }
-                  },
+              key: const Key('scrape-existing-data-policy'),
+              title: localizations.scrapeExistingData,
+              value: current.fillMissingOnly,
+              surface: true,
+              items: [
+                DropdownMenuItem(
+                  value: true,
+                  child: Text(localizations.fillMissingOnly),
                 ),
-              ),
+                DropdownMenuItem(
+                  value: false,
+                  child: Text(localizations.scrapeUpdateAll),
+                ),
+              ],
+              onChanged: (value) {
+                if (value != null) {
+                  _update((latest) => latest.copyWith(fillMissingOnly: value));
+                }
+              },
             ),
             for (final group in ScrapeWorksGroup.values) ...[
               const SizedBox(height: AppLayoutTokens.settingsOptionGap),

@@ -640,8 +640,7 @@ class _PrefixRouteRuleDetailSheetState
     final localizations = AppLocalizations.of(context);
     final status = _prefixRouteStatus(context, _rule.status);
     final manual = _rule.manualOverride;
-    final inputRadius = BorderRadius.circular(AppShapeTokens.dialogRadius);
-    final menuRadius = BorderRadius.circular(AppShapeTokens.popupMenuRadius);
+    final inputRadius = BorderRadius.circular(AppShapeTokens.inputRadius);
     final colorScheme = Theme.of(context).colorScheme;
     final tokens = AppLayoutPolicy.resolve(
       BoxConstraints.tightFor(width: MediaQuery.sizeOf(context).width),
@@ -681,41 +680,35 @@ class _PrefixRouteRuleDetailSheetState
                 style: Theme.of(context).textTheme.titleSmall,
               ),
               const SizedBox(height: 4),
-              ConstrainedBox(
-                constraints: BoxConstraints(minHeight: tokens.controlHeight),
-                child: AppDropdownField<WorkImageNormalizationFamily?>(
-                  initialValue: manual,
-                  isExpanded: true,
-                  elevation: 3,
-                  dropdownColor: colorScheme.surfaceContainer,
-                  borderRadius: menuRadius,
-                  decoration: InputDecoration(
-                    border: OutlineInputBorder(borderRadius: inputRadius),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: inputRadius,
-                      borderSide: BorderSide(color: colorScheme.outline),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: inputRadius,
-                      borderSide: BorderSide(
-                        color: colorScheme.primary,
-                        width: 2,
-                      ),
+              AppDropdownField<WorkImageNormalizationFamily?>(
+                value: manual,
+                decoration: InputDecoration(
+                  filled: false,
+                  border: OutlineInputBorder(borderRadius: inputRadius),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: inputRadius,
+                    borderSide: BorderSide(color: colorScheme.outline),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: inputRadius,
+                    borderSide: BorderSide(
+                      color: colorScheme.primary,
+                      width: 2,
                     ),
                   ),
-                  items: [
-                    DropdownMenuItem<WorkImageNormalizationFamily?>(
-                      value: null,
-                      child: Text(localizations.prefixRouteAutomatic),
-                    ),
-                    for (final family in workImageDefaultProbeOrder)
-                      DropdownMenuItem<WorkImageNormalizationFamily?>(
-                        value: family,
-                        child: Text(_familyLabel(context, family)),
-                      ),
-                  ],
-                  onChanged: _isBusy ? null : _setManual,
                 ),
+                items: [
+                  DropdownMenuItem<WorkImageNormalizationFamily?>(
+                    value: null,
+                    child: Text(localizations.prefixRouteAutomatic),
+                  ),
+                  for (final family in workImageDefaultProbeOrder)
+                    DropdownMenuItem<WorkImageNormalizationFamily?>(
+                      value: family,
+                      child: Text(_familyLabel(context, family)),
+                    ),
+                ],
+                onChanged: _isBusy ? null : _setManual,
               ),
               const SizedBox(height: 4),
               Text(

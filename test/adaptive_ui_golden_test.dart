@@ -1,3 +1,4 @@
+import 'package:avaca/components/app_glass_menus.dart';
 import 'dart:async';
 
 import 'package:avaca/components/app_scaffold.dart';
@@ -206,6 +207,28 @@ void main() {
       await expectLater(
         find.byType(Scaffold).last,
         matchesGoldenFile('goldens/compact/scrape-collection-rules.png'),
+      );
+    });
+
+    testWidgets('Scrape policy drawer compact golden', (tester) async {
+      await pumpGoldenApp(
+        tester,
+        SettingsView(
+          db: GoldenFixtureDatabase(),
+          onThemeChanged: (_, _, _) {},
+          onLocaleChanged: (_) {},
+        ),
+        size: _compactViewport,
+      );
+      for (final entry in ['刮削設定', '收藏分類篩選']) {
+        await tester.tap(find.text(entry));
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.byKey(AppDropdownField.triggerKey));
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byType(Scaffold).last,
+        matchesGoldenFile('goldens/compact/scrape-policy-open.png'),
       );
     });
 

@@ -689,7 +689,7 @@ class _ScrapeSourcesSettingsBodyState
                         context,
                         l10n.scrapeCategoryFallbackDescription,
                       ),
-                      ..._japaneseMetadataSources(context, settings, tokens),
+                      ..._japaneseMetadataSources(context, settings),
                     ],
                     if (group == ScrapeWorksGroup.western)
                       ListTile(
@@ -715,7 +715,6 @@ class _ScrapeSourcesSettingsBodyState
   List<Widget> _japaneseMetadataSources(
     BuildContext context,
     ScrapeSourceSettings settings,
-    AppLayoutTokens tokens,
   ) {
     final l10n = AppLocalizations.of(context);
     final items = [
@@ -732,7 +731,6 @@ class _ScrapeSourcesSettingsBodyState
           _scrapeDropdown(
             context,
             key: const ValueKey('scrape-actress-source'),
-            tokens: tokens,
             title: l10n.scrapeSourceDetailsTitle,
             value: settings.actressDetailsSource,
             items: items,
@@ -749,7 +747,6 @@ class _ScrapeSourcesSettingsBodyState
       _scrapeDropdown(
         context,
         key: const ValueKey('scrape-alias-source'),
-        tokens: tokens,
         title: l10n.scrapeSourceAliasTitle,
         value: settings.aliasSource,
         items: items,
@@ -905,32 +902,29 @@ Widget _scrapeNote(BuildContext context, String label) {
 Widget _scrapeDropdown<T>(
   BuildContext context, {
   required Key key,
-  required AppLayoutTokens tokens,
   required String title,
   required T value,
   required List<DropdownMenuItem<T>> items,
   required ValueChanged<T?> onChanged,
-}) {
-  return ConstrainedBox(
-    key: key,
-    constraints: BoxConstraints(minHeight: tokens.controlHeight),
-    child: AppDropdownField<T>(
-      initialValue: value,
-      isExpanded: true,
-      dropdownColor: Theme.of(context).colorScheme.surfaceContainer,
-      borderRadius: BorderRadius.circular(AppShapeTokens.popupMenuRadius),
-      icon: const CenteredSettingsControl(child: Icon(Icons.arrow_drop_down)),
-      decoration: InputDecoration(
-        labelText: title,
-        isDense: true,
-        filled: false,
-        border: InputBorder.none,
-        enabledBorder: InputBorder.none,
-        focusedBorder: InputBorder.none,
-        contentPadding: const EdgeInsets.symmetric(vertical: 8),
-      ),
-      items: items,
-      onChanged: onChanged,
+  bool surface = false,
+}) => AppDropdownField<T>(
+  key: key,
+  value: value,
+  triggerColor: surface ? Theme.of(context).colorScheme.surfaceContainer : null,
+  decoration: InputDecoration(
+    labelText: title,
+    isDense: true,
+    filled: false,
+    border: InputBorder.none,
+    enabledBorder: InputBorder.none,
+    focusedBorder: InputBorder.none,
+    contentPadding: EdgeInsetsDirectional.fromSTEB(
+      surface ? AppLayoutTokens.settingsInset : 0,
+      8,
+      surface ? AppLayoutTokens.settingsInset : 0,
+      8,
     ),
-  );
-}
+  ),
+  items: items,
+  onChanged: onChanged,
+);

@@ -51,7 +51,7 @@ void main() {
     ]) {
       expect(
         (border! as OutlineInputBorder).borderRadius,
-        dialogShape.borderRadius,
+        BorderRadius.circular(AppShapeTokens.inputRadius),
       );
     }
 

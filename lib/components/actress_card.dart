@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'frame_image.dart';
 import 'package:flutter/material.dart';
 import 'package:avaca/l10n/app_localizations.dart';
+import '../core/shapes.dart';
 import 'app_glass_components.dart';
 
 /// 顯示單一演員資料的卡片。
@@ -35,7 +36,7 @@ class ActressCard extends StatelessWidget {
   /// 點擊卡片時執行的回呼。
   final VoidCallback? onTap;
 
-  static const double _cardBorderRadius = 12;
+  static const double _cardBorderRadius = AppShapeTokens.defaultCardRadius;
   static const double _labelBorderWidth = 2;
   static const double _labelSegmentLength = 21;
   // The stroke centerline of a quarter circle has the same length as a segment.
@@ -47,7 +48,6 @@ class ActressCard extends StatelessWidget {
     bottomLeft: Radius.circular(_cardBorderRadius),
     bottomRight: Radius.circular(_cardBorderRadius),
   );
-  static const double _imageBorderRadius = 8;
   static const double _cardPadding = 5;
   static const double _spacingBetweenImageAndName = 5;
   static const double _placeholderIconSize = 40;
@@ -79,7 +79,7 @@ class ActressCard extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _buildImageBox(context),
+              _buildImageBox(context, borderRadius),
               const SizedBox(height: _spacingBetweenImageAndName),
               _buildNameText(context),
             ],
@@ -99,30 +99,44 @@ class ActressCard extends StatelessWidget {
   }
 
   /// 建立固定為正方形的圖片區塊。
-  Widget _buildImageBox(BuildContext context) {
+  Widget _buildImageBox(BuildContext context, BorderRadius cardRadius) {
+    final innerRadius = Radius.circular(
+      AppShapeTokens.insetRadius(_cardBorderRadius, _cardPadding),
+    );
+    final imageRadius = BorderRadius.only(
+      topLeft: Radius.circular(
+        AppShapeTokens.insetRadius(cardRadius.topLeft.x, _cardPadding),
+      ),
+      topRight: innerRadius,
+      bottomLeft: innerRadius,
+      bottomRight: innerRadius,
+    );
     return AspectRatio(
       aspectRatio: 1.0,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          _buildCoverContent(context),
-          if (rank != null)
-            Positioned(
-              top: 4,
-              left: 4,
-              child: IgnorePointer(
-                child: _buildRankingBadge(context, '#$rank'),
+      child: ClipRRect(
+        borderRadius: imageRadius,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            _buildCoverContent(context),
+            if (rank != null)
+              Positioned(
+                top: 4,
+                left: 4,
+                child: IgnorePointer(
+                  child: _buildRankingBadge(context, '#$rank'),
+                ),
               ),
-            ),
-          if (ratingLabel != null)
-            Positioned(
-              top: 4,
-              right: 4,
-              child: IgnorePointer(
-                child: _buildRankingBadge(context, ratingLabel!),
+            if (ratingLabel != null)
+              Positioned(
+                top: 4,
+                right: 4,
+                child: IgnorePointer(
+                  child: _buildRankingBadge(context, ratingLabel!),
+                ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -133,7 +147,7 @@ class ActressCard extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
       decoration: BoxDecoration(
         color: colorScheme.surface.withValues(alpha: 0.92),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppShapeTokens.pillRadius),
       ),
       child: Text(
         text,
@@ -152,15 +166,12 @@ class ActressCard extends StatelessWidget {
     final path = imgPath;
 
     if (path != null && path.trim().isNotEmpty) {
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(_imageBorderRadius),
-        child: FrameImage.file(
-          path,
-          fit: BoxFit.cover,
-          errorBuilder: (context, error, stackTrace) {
-            return _buildEmptyImagePlaceholder(context);
-          },
-        ),
+      return FrameImage.file(
+        path,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) {
+          return _buildEmptyImagePlaceholder(context);
+        },
       );
     }
 
@@ -173,10 +184,7 @@ class ActressCard extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
 
     return Container(
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(_imageBorderRadius),
-      ),
+      color: colorScheme.surfaceContainerHighest,
       alignment: Alignment.center,
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,

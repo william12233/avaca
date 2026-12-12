@@ -141,11 +141,15 @@ void main() {
               width: 232,
               child: AppDropdownField<bool>(
                 key: field,
-                initialValue: false,
+                value: false,
                 onChanged: (value) => selection = value,
                 decoration: const InputDecoration(labelText: 'Source'),
                 items: const [
                   DropdownMenuItem(value: false, child: Text('Automatic')),
+                  DropdownMenuItem<bool>(
+                    enabled: false,
+                    child: Text('Unavailable'),
+                  ),
                   DropdownMenuItem(value: true, child: Text('Manual')),
                 ],
               ),
@@ -165,15 +169,38 @@ void main() {
     expect(action, 'edit');
     expect(find.text('Edit collection'), findsNothing);
 
-    await tester.tap(find.byKey(field));
+    final trigger = find.byKey(AppDropdownField.triggerKey);
+    final panel = find.byKey(AppDropdownField.panelKey);
+    await tester.tap(trigger);
     await tester.pumpAndSettle();
     expect(
-      tester.widget<BackdropFilter>(find.byType(BackdropFilter)).enabled,
+      tester
+          .widget<BackdropFilter>(
+            find.descendant(of: panel, matching: find.byType(BackdropFilter)),
+          )
+          .enabled,
       isTrue,
     );
-    await tester.tap(find.text('Manual'));
+    final disabledOption = find.widgetWithText(ListTile, 'Unavailable');
+    expect(tester.widget<ListTile>(disabledOption).enabled, isFalse);
+    await tester.tap(disabledOption, warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(selection, isNull);
+    expect(panel, findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(panel, findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(panel, findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     expect(selection, isTrue);
+    expect(panel, findsNothing);
     expect(tester.takeException(), isNull);
   });
 

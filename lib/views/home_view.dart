@@ -11,6 +11,7 @@ import '../controllers/settings_controller.dart';
 import '../core/app_motion.dart';
 import '../core/database.dart';
 import '../core/layout.dart';
+import '../core/shapes.dart';
 import '../models/actress_label.dart';
 
 /// 首頁畫面。
@@ -162,7 +163,7 @@ class _HomeViewState extends State<HomeView> {
           button: true,
           child: InkWell(
             onTap: _openRandomWork,
-            borderRadius: BorderRadius.circular(6),
+            borderRadius: BorderRadius.circular(AppShapeTokens.swatchRadius),
             child: ConstrainedBox(
               constraints: const BoxConstraints(
                 minHeight: kMinInteractiveDimension,
@@ -273,9 +274,9 @@ class _HomeViewState extends State<HomeView> {
       ),
       child: AppSurfaceMaterial(
         color: Theme.of(context).colorScheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(30),
+        borderRadius: BorderRadius.circular(AppShapeTokens.pillRadius),
         child: InkWell(
-          borderRadius: BorderRadius.circular(30),
+          borderRadius: BorderRadius.circular(AppShapeTokens.pillRadius),
           onTap: () {
             searchFocusNode.requestFocus();
           },

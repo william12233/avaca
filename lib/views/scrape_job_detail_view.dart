@@ -11,6 +11,7 @@ import '../components/javbus_verification_dialog.dart';
 import '../core/app_motion.dart';
 import '../core/database.dart';
 import '../core/layout.dart';
+import '../core/shapes.dart';
 import '../l10n/app_localizations.dart';
 import '../models/scrape_job.dart';
 import '../models/scrape_source_settings.dart';
@@ -260,7 +261,7 @@ class _ScrapeJobDetailViewState extends State<ScrapeJobDetailView> {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppShapeTokens.defaultCardRadius),
         border: Border.all(color: color.withValues(alpha: 0.35)),
       ),
       child: Row(

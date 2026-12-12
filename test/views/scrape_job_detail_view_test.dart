@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:avaca/components/javbus_verification_dialog.dart';
 import 'package:avaca/core/database.dart';
+import 'package:avaca/core/shapes.dart';
 import 'package:avaca/l10n/app_localizations.dart';
 import 'package:avaca/models/scrape_job.dart';
 import 'package:avaca/services/javbus/javbus_verification.dart';
@@ -315,7 +316,10 @@ void main() {
     );
     final shape = card.shape! as RoundedRectangleBorder;
     expect(card.clipBehavior, Clip.antiAlias);
-    expect(shape.borderRadius, BorderRadius.circular(12));
+    expect(
+      shape.borderRadius,
+      BorderRadius.circular(AppShapeTokens.expandedCardRadius),
+    );
     expect(shape.side.width, 2);
     expect(
       shape.side.color,

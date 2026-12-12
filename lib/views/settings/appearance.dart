@@ -457,7 +457,7 @@ extension _AppearanceSettings on _SettingsViewState {
       height: 28,
       decoration: BoxDecoration(
         color: color,
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(AppShapeTokens.swatchRadius),
         border: Border.all(color: Colors.black26),
       ),
     );
@@ -498,9 +498,7 @@ extension _AppearanceSettings on _SettingsViewState {
           child: appAlertDialog(
             context,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(
-                _SettingsViewState._settingsCardRadius,
-              ),
+              borderRadius: BorderRadius.circular(AppShapeTokens.dialogRadius),
               side: BorderSide(width: 1, color: temp),
             ),
             title: Text(title),

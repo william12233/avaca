@@ -13,6 +13,8 @@ class RandomWorkDialog extends StatelessWidget {
     this.storedOnly = false,
   });
 
+  static const _contentInset = 24.0;
+
   final Future<Map<String, Object?>?> work;
   final bool storedOnly;
 
@@ -62,7 +64,12 @@ class RandomWorkDialog extends StatelessWidget {
                       children: [
                         Flexible(
                           child: SingleChildScrollView(
-                            padding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
+                            padding: const EdgeInsets.fromLTRB(
+                              _contentInset,
+                              _contentInset,
+                              _contentInset,
+                              8,
+                            ),
                             child: _content(context, snapshot, cover),
                           ),
                         ),
@@ -113,7 +120,12 @@ class RandomWorkDialog extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ClipRRect(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(
+            AppShapeTokens.insetRadius(
+              AppShapeTokens.dialogRadius,
+              _contentInset,
+            ),
+          ),
           child: AspectRatio(
             aspectRatio: 1.48,
             child: LocalWorkImage(

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../core/app_appearance.dart';
 import '../core/app_motion.dart';
+import '../core/layout.dart';
 import '../core/shapes.dart';
 import 'app_glass_surface.dart';
 
@@ -57,79 +59,240 @@ class AppPopupMenuButton<T> extends StatelessWidget {
   }
 }
 
-/// Both callers save a selection immediately; the standard theme uses the
-/// native form field, while glass uses the same anchored menu as the toolbar.
-class AppDropdownField<T> extends StatelessWidget {
+/// A single-choice settings field whose options take up space below the field.
+class AppDropdownField<T> extends StatefulWidget {
   const AppDropdownField({
     super.key,
-    required this.initialValue,
+    required this.value,
     required this.items,
     required this.onChanged,
     required this.decoration,
-    this.isExpanded = false,
-    this.elevation = 3,
-    this.dropdownColor,
-    this.borderRadius,
-    this.icon,
+    this.triggerColor,
   });
-  final T? initialValue;
+
+  final T value;
   final List<DropdownMenuItem<T>> items;
   final ValueChanged<T?>? onChanged;
   final InputDecoration decoration;
-  final bool isExpanded;
-  final int elevation;
-  final Color? dropdownColor;
-  final BorderRadius? borderRadius;
-  final Widget? icon;
+  final Color? triggerColor;
+
+  static const triggerKey = Key('app-dropdown-trigger');
+  static const panelKey = Key('app-dropdown-panel');
+
+  @override
+  State<AppDropdownField<T>> createState() => _AppDropdownFieldState<T>();
+}
+
+class _AppDropdownFieldState<T> extends State<AppDropdownField<T>> {
+  static const _panelPadding = 4.0;
+
+  final _expansion = ExpansibleController();
+  // Keep the field's disclosure independent of its containing ExpansionTile.
+  final _pageStorage = PageStorageBucket();
+  final _triggerFocus = FocusNode(debugLabel: 'Dropdown trigger');
+
+  bool get _enabled =>
+      widget.onChanged != null && widget.items.any((item) => item.enabled);
+
+  @override
+  void didUpdateWidget(covariant AppDropdownField<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_enabled && _expansion.isExpanded) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_enabled) _collapse();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _triggerFocus.dispose();
+    _expansion.dispose();
+    super.dispose();
+  }
+
+  void _collapse() {
+    if (_expansion.isExpanded) _expansion.collapse();
+  }
+
+  void _select(DropdownMenuItem<T> item) {
+    _triggerFocus.requestFocus();
+    _collapse();
+    if (item.value != widget.value) widget.onChanged?.call(item.value);
+  }
+
+  Widget _buildTrigger(BuildContext context, Animation<double> animation) {
+    final selected = widget.items
+        .where((item) => item.value == widget.value)
+        .firstOrNull;
+    final radius = BorderRadius.circular(AppShapeTokens.inputRadius);
+    final triggerColor = widget.triggerColor;
+    final arrow = RotationTransition(
+      turns: Tween<double>(begin: 0, end: 0.5).animate(animation),
+      child: const Icon(
+        Icons.keyboard_arrow_down,
+        size: AppLayoutTokens.settingsIconSize,
+      ),
+    );
+    final trigger = Material(
+      color: triggerColor == null
+          ? Colors.transparent
+          : AppSurfaces.of(context).clearForGlass(triggerColor),
+      borderRadius: radius,
+      clipBehavior: Clip.antiAlias,
+      child: Semantics(
+        expanded: _expansion.isExpanded,
+        child: InkWell(
+          key: AppDropdownField.triggerKey,
+          focusNode: _triggerFocus,
+          borderRadius: radius,
+          onFocusChange: (_) => setState(() {}),
+          onTap: !_enabled
+              ? null
+              : () {
+                  if (_expansion.isExpanded) {
+                    _collapse();
+                  } else {
+                    _triggerFocus.requestFocus();
+                    _expansion.expand();
+                  }
+                },
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: AppLayoutTokens.settingsControlHeight,
+            ),
+            child: InputDecorator(
+              decoration: widget.decoration.copyWith(
+                enabled: _enabled,
+                suffixIcon: ExcludeSemantics(
+                  child: SizedBox(
+                    width:
+                        AppLayoutTokens.settingsControlWidth +
+                        (triggerColor == null
+                            ? 0
+                            : AppLayoutTokens.settingsInset),
+                    child: Padding(
+                      padding: EdgeInsetsDirectional.only(
+                        end: triggerColor == null
+                            ? 0
+                            : AppLayoutTokens.settingsInset,
+                      ),
+                      child: Center(heightFactor: 1, child: arrow),
+                    ),
+                  ),
+                ),
+              ),
+              isFocused: _triggerFocus.hasFocus,
+              isEmpty: selected == null,
+              child: selected?.child,
+            ),
+          ),
+        ),
+      ),
+    );
+    if (triggerColor == null) return trigger;
+    return AppGlassSurface(
+      color: triggerColor,
+      borderRadius: radius,
+      grouped: true,
+      child: trigger,
+    );
+  }
+
+  Widget _buildPanel(BuildContext context, Animation<double> animation) {
+    const menuRadius = AppShapeTokens.popupMenuRadius;
+    final colors = Theme.of(context).colorScheme;
+    final radius = BorderRadius.circular(menuRadius);
+    final itemShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(
+        AppShapeTokens.insetRadius(menuRadius, _panelPadding),
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppLayoutTokens.settingsOptionGap,
+        AppLayoutTokens.settingsOptionGap,
+        AppLayoutTokens.settingsOptionGap,
+        0,
+      ),
+      child: AppGlassSurface(
+        key: AppDropdownField.panelKey,
+        color: colors.surfaceContainerHighest,
+        borderRadius: radius,
+        grouped: true,
+        child: Material(
+          color: AppSurfaces.of(
+            context,
+          ).clearForGlass(colors.surfaceContainerHighest),
+          borderRadius: radius,
+          clipBehavior: Clip.antiAlias,
+          child: Padding(
+            padding: const EdgeInsets.all(_panelPadding),
+            child: FocusTraversalGroup(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final item in widget.items)
+                    ListTile(
+                      key: item.key,
+                      enabled:
+                          _enabled && item.enabled && _expansion.isExpanded,
+                      minTileHeight: AppLayoutTokens.settingsControlHeight,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                      ),
+                      shape: itemShape,
+                      selected: item.value == widget.value,
+                      selectedColor: colors.onSurface,
+                      selectedTileColor: colors.onSurface.withValues(
+                        alpha: 0.10,
+                      ),
+                      title: item.child,
+                      trailing: SizedBox(
+                        width: 20,
+                        child: item.value == widget.value
+                            ? const Icon(Icons.check, size: 20)
+                            : null,
+                      ),
+                      onTap:
+                          !_enabled || !item.enabled || !_expansion.isExpanded
+                          ? null
+                          : () => _select(item),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    if (AppSurfaces.of(context).glass == 0) {
-      return DropdownButtonFormField<T>(
-        initialValue: initialValue,
-        items: items,
-        onChanged: onChanged,
-        decoration: decoration,
-        isExpanded: isExpanded,
-        elevation: elevation,
-        dropdownColor: dropdownColor,
-        borderRadius: borderRadius,
-        icon: icon,
-      );
-    }
-    final selected = items
-        .where((item) => item.value == initialValue)
-        .firstOrNull;
-    return LayoutBuilder(
-      builder: (context, constraints) => _GlassMenu(
-        alignment: AlignmentDirectional.bottomStart,
-        width: constraints.maxWidth,
-        entries: [
-          for (final item in items)
-            MenuItemButton(
-              key: item.key,
-              onPressed: item.enabled && onChanged != null
-                  ? () => onChanged!(item.value)
-                  : null,
-              trailingIcon: identical(item, selected)
-                  ? const Icon(Icons.check, size: 16)
-                  : null,
-              child: item.child,
+    return PageStorage(
+      bucket: _pageStorage,
+      child: Expansible(
+        controller: _expansion,
+        animationStyle: AppMotion.expansionOf(context),
+        maintainState: false,
+        headerBuilder: _buildTrigger,
+        bodyBuilder: _buildPanel,
+        expansibleBuilder: (context, header, body, animation) =>
+            CallbackShortcuts(
+              bindings: {
+                if (_expansion.isExpanded)
+                  const SingleActivator(LogicalKeyboardKey.escape): () {
+                    _triggerFocus.requestFocus();
+                    _collapse();
+                  },
+              },
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [header, body],
+              ),
             ),
-        ],
-        builder: (context, controller, _) => InkWell(
-          borderRadius: BorderRadius.circular(AppShapeTokens.inputRadius),
-          onTap: onChanged == null ? null : () => _toggleMenu(controller),
-          child: InputDecorator(
-            decoration: decoration.copyWith(
-              enabled: onChanged != null,
-              suffixIcon: icon ?? const Icon(Icons.arrow_drop_down),
-            ),
-            isFocused: controller.isOpen,
-            isEmpty: selected == null,
-            child: selected?.child,
-          ),
-        ),
       ),
     );
   }
@@ -148,13 +311,11 @@ class _GlassMenu extends StatelessWidget {
     required this.alignment,
     required this.entries,
     required this.builder,
-    this.width,
   });
 
   final AlignmentDirectional alignment;
   final List<Widget> entries;
   final MenuAnchorChildBuilder builder;
-  final double? width;
 
   @override
   Widget build(BuildContext context) {
@@ -183,16 +344,13 @@ class _GlassMenu extends StatelessWidget {
         AppGlassSurface(
           color: Theme.of(context).colorScheme.surfaceContainer,
           borderRadius: radius,
-          child: SizedBox(
-            width: width,
-            child: IntrinsicWidth(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: entries,
-                ),
+          child: IntrinsicWidth(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: entries,
               ),
             ),
           ),

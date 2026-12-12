@@ -521,9 +521,9 @@ class _WorksViewState extends State<WorksView> {
       ),
       child: AppSurfaceMaterial(
         color: Theme.of(context).colorScheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(30),
+        borderRadius: BorderRadius.circular(AppShapeTokens.pillRadius),
         child: InkWell(
-          borderRadius: BorderRadius.circular(30),
+          borderRadius: BorderRadius.circular(AppShapeTokens.pillRadius),
           onTap: searchFocusNode.requestFocus,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -693,6 +693,7 @@ class _WorksViewState extends State<WorksView> {
                     key: Key('work-card-$workId'),
 
                     work: work,
+                    cardRadius: tokens.cardRadius,
 
                     selected: selected,
 
@@ -1044,12 +1045,14 @@ class _WorkCard extends StatelessWidget {
   const _WorkCard({
     super.key,
     required this.work,
+    required this.cardRadius,
     required this.selected,
     required this.onTap,
     required this.onLongPress,
   });
 
   final Map<String, Object?> work;
+  final double cardRadius;
   final bool selected;
   final VoidCallback onTap;
   final VoidCallback onLongPress;
@@ -1062,11 +1065,13 @@ class _WorkCard extends StatelessWidget {
     final imagePath = work['card_image_path']?.toString() ?? '';
     final colorScheme = Theme.of(context).colorScheme;
 
+    final radius = BorderRadius.circular(cardRadius);
+
     final content = Stack(
       fit: StackFit.expand,
       children: [
         InkWell(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: radius,
           onTap: onTap,
           onLongPress: onLongPress,
           child: Column(
@@ -1074,7 +1079,7 @@ class _WorkCard extends StatelessWidget {
             children: [
               Expanded(
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: radius,
                   child: SizedBox.expand(
                     child: LocalWorkImage(path: imagePath),
                   ),
@@ -1114,7 +1119,7 @@ class _WorkCard extends StatelessWidget {
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   color: colorScheme.primary.withValues(alpha: 0.18),
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: radius,
                   border: Border.all(color: colorScheme.primary, width: 2),
                 ),
                 child: Align(
@@ -1140,7 +1145,7 @@ class _WorkCard extends StatelessWidget {
     return AppSurfaces.of(context).glass > 0
         ? AppSurfaceMaterial(
             color: colorScheme.surfaceContainer,
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: radius,
             child: content,
           )
         : content;

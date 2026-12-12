@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'shapes.dart';
+
 /// The two composition classes used by the adaptive UI.
 ///
 /// The class is derived from the available width. It intentionally does not
@@ -30,6 +32,7 @@ class AppGridGeometry {
 @immutable
 class AppLayoutTokens {
   static const double settingsOptionGap = 8;
+  static const double settingsControlHeight = kMinInteractiveDimension;
   static const double settingsInset = 16;
   static const double settingsIconSize = 24;
   static const double settingsTitleGap = 16;
@@ -81,7 +84,7 @@ class AppLayoutTokens {
   final double gridGap;
   final EdgeInsets gridPadding;
 
-  /// Radius of the outer card/panel. Framed children should match this value.
+  /// Radius of the outer card or panel. Inset children derive their own radius.
   ///
   /// Keep the responsive values documented in `docs/ui-guidelines.md`.
   final double cardRadius;
@@ -196,8 +199,8 @@ class AppLayoutPolicy {
     sectionGap: 16,
     gridGap: 10,
     gridPadding: EdgeInsets.all(10),
-    cardRadius: 12,
-    controlHeight: 48,
+    cardRadius: AppShapeTokens.defaultCardRadius,
+    controlHeight: AppLayoutTokens.settingsControlHeight,
     minimumInteractiveSize: 48,
     contentColumnGap: 16,
     formMaxWidth: 360,
@@ -224,8 +227,8 @@ class AppLayoutPolicy {
     sectionGap: 24,
     gridGap: 10,
     gridPadding: EdgeInsets.all(10),
-    cardRadius: 16,
-    controlHeight: 48,
+    cardRadius: AppShapeTokens.expandedCardRadius,
+    controlHeight: AppLayoutTokens.settingsControlHeight,
     minimumInteractiveSize: 48,
     contentColumnGap: 24,
     formMaxWidth: 640,

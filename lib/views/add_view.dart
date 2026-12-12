@@ -9,6 +9,7 @@ import '../controllers/add_controller.dart';
 import '../core/app_appearance.dart';
 import '../core/database.dart';
 import '../core/layout.dart';
+import '../core/shapes.dart';
 
 class AddView extends StatefulWidget {
   const AddView({super.key, required this.db});
@@ -182,6 +183,7 @@ class _AddViewState extends State<AddView> {
   // 姓名輸入欄位。
   Widget _buildNameInput(AppLayoutTokens tokens) {
     final colorScheme = Theme.of(context).colorScheme;
+    final inputRadius = BorderRadius.circular(AppShapeTokens.inputRadius);
 
     return SizedBox(
       width: tokens.isExpanded ? 480 : 300,
@@ -190,15 +192,13 @@ class _AddViewState extends State<AddView> {
         textAlign: TextAlign.center,
         decoration: InputDecoration(
           labelText: AppLocalizations.of(context).actressNameRequired,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(tokens.cardRadius),
-          ),
+          border: OutlineInputBorder(borderRadius: inputRadius),
           enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(tokens.cardRadius),
+            borderRadius: inputRadius,
             borderSide: BorderSide(color: colorScheme.outline),
           ),
           focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(tokens.cardRadius),
+            borderRadius: inputRadius,
             borderSide: BorderSide(color: colorScheme.primary),
           ),
         ),

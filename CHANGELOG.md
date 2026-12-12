@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.13 - 2026-12-12
+
+- Open settings choices below their field in a narrower drawer that keeps neighboring rows accessible.
+- Align nested corners across cards, settings, and dialogs in both standard and frosted glass themes.
+
 ## 1.7.12 - 2026-12-07
 
 - Choose whether tapping the home screen title draws from all works or only

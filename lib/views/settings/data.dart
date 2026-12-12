@@ -152,7 +152,10 @@ extension _DataManagementSettings on _SettingsViewState {
           final localizations = AppLocalizations.of(context);
           return appAlertDialog(
             context,
-            shape: _outlinedCardShape(context),
+            shape: _outlinedCardShape(
+              context,
+              radius: AppShapeTokens.dialogRadius,
+            ),
             title: Text(localizations.dataTransferDuplicateTitle),
             content: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 520),
@@ -242,7 +245,7 @@ extension _DataManagementSettings on _SettingsViewState {
       return const _TransferAvatarPlaceholder();
     }
     return ClipRRect(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(AppShapeTokens.thumbnailRadius),
       child: FrameImage.file(
         imagePath,
         width: 64,
@@ -258,7 +261,7 @@ extension _DataManagementSettings on _SettingsViewState {
       return const _TransferAvatarPlaceholder();
     }
     return ClipRRect(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(AppShapeTokens.thumbnailRadius),
       child: FrameImage.memory(
         bytes,
         width: 64,
@@ -409,7 +412,7 @@ class _TransferAvatarPlaceholder extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppShapeTokens.thumbnailRadius),
         border: Border.all(color: Theme.of(context).colorScheme.outline),
       ),
       child: const SizedBox(

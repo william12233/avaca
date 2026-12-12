@@ -189,7 +189,7 @@ class _BirthDatePickerSheetState extends State<_BirthDatePickerSheet> {
               height: 4,
               decoration: BoxDecoration(
                 color: colorScheme.outlineVariant,
-                borderRadius: BorderRadius.circular(2),
+                borderRadius: BorderRadius.circular(AppShapeTokens.pillRadius),
               ),
             ),
             const SizedBox(height: 10),
@@ -559,10 +559,11 @@ class _DetailViewState extends State<DetailView> {
     final colorScheme = Theme.of(context).colorScheme;
     final name = controller.actressData.name;
     final isEditing = controller.isEditing;
+    final inset = isEditing ? 0.0 : 8.0;
 
     return AppPanel(
       key: const Key('detail-profile-panel'),
-      padding: EdgeInsets.all(isEditing ? 0 : 12),
+      padding: EdgeInsets.all(inset),
       decoration: isEditing
           ? null
           : BoxDecoration(
@@ -573,8 +574,8 @@ class _DetailViewState extends State<DetailView> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _buildProfileImage(
-            isEditing ? imageSize : imageSize - 24,
-            radius: tokens.cardRadius,
+            imageSize - 2 * inset,
+            radius: AppShapeTokens.insetRadius(tokens.cardRadius, inset),
           ),
           if (name.isNotEmpty) ...[
             const SizedBox(height: 12),
@@ -591,10 +592,12 @@ class _DetailViewState extends State<DetailView> {
   Widget _buildMetadataPanel(AppLayoutTokens tokens) {
     final colorScheme = Theme.of(context).colorScheme;
     final isEditing = controller.isEditing;
+    const inset = AppLayoutTokens.settingsOptionGap;
+    final controlRadius = AppShapeTokens.insetRadius(tokens.cardRadius, inset);
 
     return AppPanel(
       key: const Key('detail-metadata-panel'),
-      padding: EdgeInsets.all(tokens.cardRadius),
+      padding: const EdgeInsets.all(inset),
       decoration: BoxDecoration(
         color: colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(tokens.cardRadius),
@@ -608,7 +611,7 @@ class _DetailViewState extends State<DetailView> {
             label: AppLocalizations.of(context).works,
             value: '${controller.workCount}',
             onPressed: _openWorks,
-            radius: tokens.cardRadius,
+            radius: controlRadius,
           ),
           const SizedBox(height: 12),
           _buildDetailActionButton(
@@ -617,12 +620,12 @@ class _DetailViewState extends State<DetailView> {
             label: AppLocalizations.of(context).rating,
             value: _ratingAverageLabel,
             onPressed: _openRatings,
-            radius: tokens.cardRadius,
+            radius: controlRadius,
           ),
           const SizedBox(height: 12),
           if (isEditing) ...[
             const SizedBox(height: 12),
-            _buildPhotoEditRow(radius: tokens.cardRadius),
+            _buildPhotoEditRow(radius: controlRadius),
           ],
         ],
       ),
@@ -778,10 +781,12 @@ class _DetailViewState extends State<DetailView> {
   Widget _buildProfilePanel(AppLayoutTokens tokens) {
     final isEditing = controller.isEditing;
     final glass = AppSurfaces.of(context).glass > 0;
+    final inset = glass ? AppLayoutTokens.settingsOptionGap : 0.0;
+    final controlRadius = AppShapeTokens.insetRadius(tokens.cardRadius, inset);
 
     return AppPanel(
       key: const Key('detail-profile-panel'),
-      padding: glass ? const EdgeInsets.all(10) : null,
+      padding: EdgeInsets.all(inset),
       decoration: glass
           ? BoxDecoration(
               color: Theme.of(context).colorScheme.surfaceContainerLow,
@@ -803,7 +808,7 @@ class _DetailViewState extends State<DetailView> {
             children: [
               SizedBox(
                 width: imageSize,
-                child: _buildProfileImage(imageSize, radius: tokens.cardRadius),
+                child: _buildProfileImage(imageSize, radius: controlRadius),
               ),
               SizedBox(width: horizontalGap),
               Expanded(
@@ -816,7 +821,7 @@ class _DetailViewState extends State<DetailView> {
                       label: AppLocalizations.of(context).works,
                       value: '${controller.workCount}',
                       onPressed: _openWorks,
-                      radius: tokens.cardRadius,
+                      radius: controlRadius,
                     ),
                     const SizedBox(height: 12),
                     _buildDetailActionButton(
@@ -825,11 +830,11 @@ class _DetailViewState extends State<DetailView> {
                       label: AppLocalizations.of(context).rating,
                       value: _ratingAverageLabel,
                       onPressed: _openRatings,
-                      radius: tokens.cardRadius,
+                      radius: controlRadius,
                     ),
                     if (isEditing) ...[
                       const SizedBox(height: 12),
-                      _buildPhotoEditRow(radius: tokens.cardRadius),
+                      _buildPhotoEditRow(radius: controlRadius),
                     ],
                   ],
                 ),
@@ -1140,10 +1145,10 @@ class _DetailViewState extends State<DetailView> {
                   ),
                 ),
                 const SizedBox(height: _detailEditableFieldGap),
-                _buildEditableBodyFields(radius: tokens.cardRadius),
+                _buildEditableBodyFields(radius: AppShapeTokens.inputRadius),
               ],
             )
-          : _buildBodyViewFields(radius: tokens.cardRadius),
+          : _buildBodyViewFields(radius: AppShapeTokens.inputRadius),
     );
   }
 
@@ -1283,6 +1288,7 @@ class _DetailViewState extends State<DetailView> {
   Widget _buildNotesPanel(AppLayoutTokens tokens) {
     final l10n = AppLocalizations.of(context);
     final hasNotes = memoController.text.trim().isNotEmpty;
+    final inputRadius = BorderRadius.circular(AppShapeTokens.inputRadius);
 
     return _buildCard(
       key: const Key('detail-notes-card'),
@@ -1297,17 +1303,15 @@ class _DetailViewState extends State<DetailView> {
               minLines: 5,
               maxLines: 10,
               decoration: InputDecoration(
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(tokens.cardRadius),
-                ),
+                border: OutlineInputBorder(borderRadius: inputRadius),
                 enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(tokens.cardRadius),
+                  borderRadius: inputRadius,
                   borderSide: BorderSide(
                     color: Theme.of(context).colorScheme.outline,
                   ),
                 ),
                 focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(tokens.cardRadius),
+                  borderRadius: inputRadius,
                   borderSide: BorderSide(
                     color: Theme.of(context).colorScheme.primary,
                     width: 2,
@@ -1772,11 +1776,15 @@ class _AliasesDialogState extends State<_AliasesDialog> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final colorScheme = Theme.of(context).colorScheme;
-    final inputRadius = BorderRadius.circular(AppShapeTokens.dialogRadius);
+    final inputRadius = BorderRadius.circular(AppShapeTokens.inputRadius);
     return appAlertDialog(
       context,
       key: const Key('detail-aliases-dialog'),
-      shape: RoundedRectangleBorder(borderRadius: inputRadius),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(
+          Radius.circular(AppShapeTokens.dialogRadius),
+        ),
+      ),
       title: Text(l10n.manageAliases),
       content: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 480),

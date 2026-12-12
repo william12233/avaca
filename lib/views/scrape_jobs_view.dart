@@ -159,7 +159,7 @@ class _ScrapeJobsViewState extends State<ScrapeJobsView> {
           margin: EdgeInsets.zero,
           clipBehavior: Clip.antiAlias,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(tokens.cardRadius),
             side: selected
                 ? BorderSide(color: colorScheme.primary, width: 2)
                 : BorderSide.none,

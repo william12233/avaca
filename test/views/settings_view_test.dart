@@ -1,3 +1,5 @@
+import 'package:avaca/components/app_glass_menus.dart';
+import 'package:avaca/components/app_glass_surface.dart';
 import 'package:avaca/core/config.dart';
 import 'package:avaca/core/database.dart';
 import 'package:avaca/core/layout.dart';
@@ -235,11 +237,15 @@ void main() {
     expect(find.text('Known candidates'), findsOneWidget);
     expect(find.text('Manual override'), findsOneWidget);
 
-    await tester.tap(
-      find.byType(DropdownButtonFormField<WorkImageNormalizationFamily?>),
-    );
+    final trigger = find.byKey(AppDropdownField.triggerKey);
+    await tester.ensureVisible(trigger);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('MGStage Prestige').last);
+    await tester.tap(trigger);
+    await tester.pumpAndSettle();
+    final manualOption = find.widgetWithText(ListTile, 'MGStage Prestige');
+    await tester.ensureVisible(manualOption);
+    await tester.pumpAndSettle();
+    await tester.tap(manualOption);
     await tester.pumpAndSettle();
 
     expect(
@@ -257,6 +263,22 @@ void main() {
           .successCount,
       1,
     );
+
+    await tester.ensureVisible(trigger);
+    await tester.pumpAndSettle();
+    await tester.tap(trigger);
+    await tester.pumpAndSettle();
+    final automatic = find
+        .descendant(
+          of: find.byKey(AppDropdownField.panelKey),
+          matching: find.byType(ListTile),
+        )
+        .first;
+    await tester.ensureVisible(automatic);
+    await tester.pumpAndSettle();
+    await tester.tap(automatic);
+    await tester.pumpAndSettle();
+    expect(repository.ruleFor('sone')?.manualOverride, isNull);
   });
 
   testWidgets('scrape sources persist detail and supported work selections', (
@@ -279,13 +301,21 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('scrape-actress-source')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('AvBase').last);
+    final avBaseOption = find.descendant(
+      of: find.byKey(AppDropdownField.panelKey),
+      matching: find.widgetWithText(ListTile, 'AvBase'),
+    );
+    await tester.ensureVisible(avBaseOption);
+    await tester.pumpAndSettle();
+    await tester.tap(avBaseOption);
     await tester.pumpAndSettle();
     expect(find.text('Fallback: AV-Wiki'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('scrape-alias-source')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('AvBase').last);
+    await tester.ensureVisible(avBaseOption);
+    await tester.pumpAndSettle();
+    await tester.tap(avBaseOption);
     await tester.pumpAndSettle();
 
     final categoryFallback = find.text('Category fallback');
@@ -370,12 +400,9 @@ void main() {
     expect(find.byType(CheckboxListTile), findsNothing);
     await _openScrapeSettingsPage(tester, 'Japanese');
     expect(find.text('Fallback: AV-Wiki'), findsOneWidget);
-    final aliasDropdown = find.descendant(
-      of: find.byKey(const ValueKey('scrape-alias-source')),
-      matching: find.byType(DropdownButton<ScrapeSourceId>),
-    );
+    final aliasDropdown = find.byKey(const ValueKey('scrape-alias-source'));
     expect(
-      tester.widget<DropdownButton<ScrapeSourceId>>(aliasDropdown).value,
+      tester.widget<AppDropdownField<ScrapeSourceId>>(aliasDropdown).value,
       ScrapeSourceId.avbase,
     );
     expect(find.widgetWithText(CheckboxListTile, 'JavBus'), findsOneWidget);
@@ -518,7 +545,7 @@ void main() {
 
       final policyArrow = find.descendant(
         of: find.byKey(const Key('scrape-existing-data-policy')),
-        matching: find.byIcon(Icons.arrow_drop_down),
+        matching: find.byIcon(Icons.keyboard_arrow_down),
       );
       final japaneseArrow = find.descendant(
         of: find.byKey(const PageStorageKey('scrape-rules-japanese')),
@@ -684,21 +711,66 @@ void main() {
     expect(find.byIcon(Icons.help_outline), findsNothing);
   });
 
-  testWidgets('scrape policy dropdown uses the app menu shape', (tester) async {
-    await _pumpSettings(tester);
+  testWidgets('scrape policy opens below its field and saves its choice', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(320, 520));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await _pumpSettings(tester, textScaler: const TextScaler.linear(1.5));
 
-    await tester.tap(find.text('Scrape settings'));
-    await tester.pumpAndSettle();
+    await _openScrapeSettingsPage(tester, 'Scrape settings');
     await _openScrapeSettingsPage(tester, 'Collection category filter');
 
-    final dropdown = tester.widget<DropdownButton<bool>>(
-      find.byType(DropdownButton<bool>),
-    );
+    final trigger = find.byKey(AppDropdownField.triggerKey);
+    final panel = find.byKey(AppDropdownField.panelKey);
+    final japanese = find.byKey(const PageStorageKey('scrape-rules-japanese'));
+    final initialTrigger = tester.getRect(trigger);
+    final initialJapanese = tester.getRect(japanese);
+
+    await tester.tap(trigger);
+    await tester.pumpAndSettle();
+
+    final panelRect = tester.getRect(panel);
+    expect(tester.getRect(trigger), initialTrigger);
+    expect(panelRect.top - initialTrigger.bottom, 8);
+    expect(panelRect.left - initialTrigger.left, 8);
+    expect(initialTrigger.right - panelRect.right, 8);
+    expect(tester.getRect(japanese).top, greaterThan(panelRect.bottom));
+    expect(tester.getRect(japanese).top, greaterThan(initialJapanese.top));
     expect(
-      dropdown.borderRadius,
+      tester.widget<AppGlassSurface>(panel).borderRadius,
       BorderRadius.circular(AppShapeTokens.popupMenuRadius),
     );
-    expect(dropdown.elevation, 3);
+    expect(
+      find.descendant(of: panel, matching: find.byIcon(Icons.check)),
+      findsOneWidget,
+    );
+
+    final updateAll = find.widgetWithText(ListTile, 'Update existing data');
+    await tester.ensureVisible(updateAll);
+    await tester.pumpAndSettle();
+    await tester.tap(updateAll);
+    await tester.pumpAndSettle();
+
+    expect(panel, findsNothing);
+    expect(
+      find.descendant(of: trigger, matching: find.text('Update existing data')),
+      findsOneWidget,
+    );
+    final database = tester
+        .state<_SettingsHarnessState>(find.byType(_SettingsHarness))
+        .database;
+    expect(
+      WorkScrapeOptions.decode(
+        await database.getSetting('works_scrape_options'),
+      ).fillMissingOnly,
+      isFalse,
+    );
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await _openScrapeSettingsPage(tester, 'Collection category filter');
+    expect(find.text('Update existing data'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets(
@@ -1373,7 +1445,10 @@ void _expectDialogOutline(WidgetTester tester, Color expectedColor) {
   expect(shape, isA<RoundedRectangleBorder>());
 
   final roundedShape = shape! as RoundedRectangleBorder;
-  expect(roundedShape.borderRadius, BorderRadius.circular(12));
+  expect(
+    roundedShape.borderRadius,
+    BorderRadius.circular(AppShapeTokens.dialogRadius),
+  );
   expect(roundedShape.side.width, 1);
   expect(roundedShape.side.color, expectedColor);
 }
