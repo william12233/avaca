@@ -200,6 +200,7 @@ final class TrackingBatchItem {
   final DateTime updatedAt;
 
   TrackingBatchItem copyWith({
+    String? actressName,
     TrackingItemState? state,
     TrackingSkipReason? reason,
     String? reasonDetail,
@@ -212,7 +213,7 @@ final class TrackingBatchItem {
   }) => TrackingBatchItem(
     batchId: batchId,
     actressId: actressId,
-    actressName: actressName,
+    actressName: actressName ?? this.actressName,
     state: state ?? this.state,
     reason: clearReason ? null : reason ?? this.reason,
     reasonDetail: clearReason ? null : reasonDetail ?? this.reasonDetail,
