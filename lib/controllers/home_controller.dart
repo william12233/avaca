@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../core/database.dart';
+import '../models/global_search.dart';
 
 final class HomeSearchState {
   const HomeSearchState({
@@ -80,13 +81,20 @@ class HomeController {
     currentSort = sortValue;
   }
 
-  /// 使用目前搜尋、篩選與排序狀態取得首頁列表資料。
+  /// 使用目前篩選與排序狀態取得首頁列表資料。
+  ///
+  /// 搜尋文字不影響畫廊：輸入非空時首頁改顯示全域搜尋結果，
+  /// 清空後回到原本的篩選／排序瀏覽。
   Future<List<Map<String, Object?>>> getGalleryData() {
     return db.getAllActresses(
-      searchKeyword: currentSearch,
       filterType: _filterValueForDatabase(currentFilter),
       sortBy: _sortValueForDatabase(currentSort),
     );
+  }
+
+  /// 全域搜尋女優與作品，結果分組並附總數。
+  Future<GlobalSearchResults> searchCollection(String query) {
+    return db.searchCollection(query);
   }
 
   String _filterValueForDatabase(String filterValue) {

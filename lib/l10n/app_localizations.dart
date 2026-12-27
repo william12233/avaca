@@ -466,8 +466,38 @@ abstract class AppLocalizations {
   /// No description provided for @searchNameHint.
   ///
   /// In zh_TW, this message translates to:
-  /// **'輸入名稱快速搜尋...'**
+  /// **'搜尋女優、番號、標題…'**
   String get searchNameHint;
+
+  /// No description provided for @globalSearchActresses.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'女優（{count}）'**
+  String globalSearchActresses(int count);
+
+  /// No description provided for @globalSearchWorks.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'作品（{count}）'**
+  String globalSearchWorks(int count);
+
+  /// No description provided for @searchNoResults.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'找不到符合的女優或作品'**
+  String get searchNoResults;
+
+  /// No description provided for @searchShowingFirst.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'只顯示前 {count} 筆'**
+  String searchShowingFirst(int count);
+
+  /// No description provided for @clearSearch.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'清除搜尋'**
+  String get clearSearch;
 
   /// No description provided for @applySettings.
   ///

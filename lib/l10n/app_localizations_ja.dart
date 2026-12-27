@@ -193,7 +193,28 @@ class AppLocalizationsJa extends AppLocalizations {
   String get noData => 'データなし';
 
   @override
-  String get searchNameHint => '名前を入力してすばやく検索...';
+  String get searchNameHint => '女優・品番・タイトルを検索…';
+
+  @override
+  String globalSearchActresses(int count) {
+    return '女優（$count）';
+  }
+
+  @override
+  String globalSearchWorks(int count) {
+    return '作品（$count）';
+  }
+
+  @override
+  String get searchNoResults => '一致する女優や作品がありません';
+
+  @override
+  String searchShowingFirst(int count) {
+    return '最初の$count件のみ表示';
+  }
+
+  @override
+  String get clearSearch => '検索をクリア';
 
   @override
   String get applySettings => '設定を適用';
@@ -1825,7 +1846,28 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get noData => 'データなし';
 
   @override
-  String get searchNameHint => '名前を入力してすばやく検索...';
+  String get searchNameHint => '女優・品番・タイトルを検索…';
+
+  @override
+  String globalSearchActresses(int count) {
+    return '女優（$count）';
+  }
+
+  @override
+  String globalSearchWorks(int count) {
+    return '作品（$count）';
+  }
+
+  @override
+  String get searchNoResults => '一致する女優や作品がありません';
+
+  @override
+  String searchShowingFirst(int count) {
+    return '最初の$count件のみ表示';
+  }
+
+  @override
+  String get clearSearch => '検索をクリア';
 
   @override
   String get applySettings => '設定を適用';

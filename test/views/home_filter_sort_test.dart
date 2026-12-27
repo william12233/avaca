@@ -11,6 +11,7 @@ import 'package:avaca/core/database.dart';
 import 'package:avaca/l10n/app_localizations.dart';
 import 'package:avaca/main.dart';
 import 'package:avaca/models/actress_label.dart';
+import 'package:avaca/models/global_search.dart';
 import 'package:avaca/views/home_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -34,6 +35,14 @@ class _RecordingHomeDatabase extends AppDatabase {
     queries.add((filter: filterType, sort: sortBy));
     if (searchKeyword.isNotEmpty) return [];
     return cards;
+  }
+
+  @override
+  Future<GlobalSearchResults> searchCollection(
+    String query, {
+    int limitPerSection = 50,
+  }) async {
+    return GlobalSearchResults.empty;
   }
 
   @override
@@ -312,8 +321,10 @@ void main() {
     await tester.tap(find.byTooltip('搜尋'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), '無結果');
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
     expect(find.text('測試女優'), findsNothing);
+    expect(find.text('找不到符合的女優或作品'), findsOneWidget);
     expect(database.queries.last.filter, '有碼');
     expect(database.randomWorkQueries, isEmpty);
 

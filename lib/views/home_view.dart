@@ -1,8 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+
 import '../components/perverzija_credit.dart';
+
 import 'package:avaca/l10n/app_localizations.dart';
+
 import '../components/adaptive_page_layout.dart';
 import '../components/actress_card.dart';
+import '../components/frame_image.dart';
+import '../components/local_work_image.dart';
 import '../components/app_glass_components.dart';
 import '../components/app_scaffold.dart';
 import '../components/random_work_dialog.dart';
@@ -13,6 +20,8 @@ import '../core/database.dart';
 import '../core/layout.dart';
 import '../core/shapes.dart';
 import '../models/actress_label.dart';
+import '../models/global_search.dart';
+import 'work_detail_view.dart';
 
 /// 首頁畫面。
 ///
@@ -34,6 +43,10 @@ class _HomeViewState extends State<HomeView> {
   final TextEditingController searchTextController = TextEditingController();
   final FocusNode searchFocusNode = FocusNode();
 
+  Timer? _searchDebounce;
+  String _activeSearchQuery = '';
+  Future<GlobalSearchResults>? _searchFuture;
+
   @override
   void initState() {
     super.initState();
@@ -43,6 +56,7 @@ class _HomeViewState extends State<HomeView> {
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     searchTextController.dispose();
     searchFocusNode.dispose();
     super.dispose();
@@ -58,6 +72,11 @@ class _HomeViewState extends State<HomeView> {
     final state = controller.toggleSearch();
 
     searchTextController.text = state.searchValue;
+    if (!state.isOpen) {
+      _searchDebounce?.cancel();
+      _activeSearchQuery = '';
+      _searchFuture = null;
+    }
 
     setState(() {});
 
@@ -75,7 +94,45 @@ class _HomeViewState extends State<HomeView> {
 
   void onSearchChange(String value) {
     controller.changeSearch(value);
+    _searchDebounce?.cancel();
+    final query = value.trim();
+    if (query.isEmpty) {
+      setState(() {
+        _activeSearchQuery = '';
+        _searchFuture = null;
+      });
+      return;
+    }
+    // Rebuild for the clear button, then search once typing pauses.
+    setState(() {});
+    _searchDebounce = Timer(const Duration(milliseconds: 300), () {
+      if (mounted) _runSearch(query);
+    });
+  }
+
+  void _runSearch(String query) {
+    setState(() {
+      _activeSearchQuery = query;
+      _searchFuture = controller.searchCollection(query);
+    });
+  }
+
+  void _clearSearch() {
+    searchTextController.clear();
+    onSearchChange('');
+    searchFocusNode.requestFocus();
+  }
+
+  Future<void> _openSearchWork(WorkSearchHit work) async {
+    _dismissKeyboard();
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => WorkDetailView(db: widget.db, workId: work.id),
+      ),
+    );
+    if (!mounted) return;
     refreshGallery();
+    if (_activeSearchQuery.isNotEmpty) _runSearch(_activeSearchQuery);
   }
 
   Future<void> _openRandomWork() async {
@@ -120,6 +177,7 @@ class _HomeViewState extends State<HomeView> {
     await controller.goDetail(context, actressId);
     if (mounted) {
       refreshGallery();
+      if (_activeSearchQuery.isNotEmpty) _runSearch(_activeSearchQuery);
     }
   }
 
@@ -149,7 +207,11 @@ class _HomeViewState extends State<HomeView> {
               : 0,
         ),
         _buildSearchBar(tokens),
-        Expanded(child: _buildGalleryFuture(tokens)),
+        Expanded(
+          child: _activeSearchQuery.isEmpty
+              ? _buildGalleryFuture(tokens)
+              : _buildSearchResults(tokens),
+        ),
       ],
     );
   }
@@ -305,10 +367,246 @@ class _HomeViewState extends State<HomeView> {
                       focusedErrorBorder: InputBorder.none,
                     ),
                     onChanged: onSearchChange,
+                    onSubmitted: (value) {
+                      _searchDebounce?.cancel();
+                      final query = value.trim();
+                      if (query.isNotEmpty) _runSearch(query);
+                    },
+                  ),
+                ),
+                if (searchTextController.text.isNotEmpty)
+                  IconButton(
+                    key: const Key('home-search-clear'),
+                    tooltip: AppLocalizations.of(context).clearSearch,
+                    icon: const Icon(Icons.close, size: 20),
+                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(
+                      minWidth: 36,
+                      minHeight: 36,
+                    ),
+                    onPressed: _clearSearch,
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSearchResults(AppLayoutTokens tokens) {
+    final l10n = AppLocalizations.of(context);
+    return FutureBuilder<GlobalSearchResults>(
+      future: _searchFuture,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Center(child: Text(l10n.loadFailedGeneric));
+        }
+        final results = snapshot.data;
+        if (results == null) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (results.isEmpty) {
+          return Center(child: Text(l10n.searchNoResults));
+        }
+        final list = ListView(
+          key: const Key('home-search-results'),
+          padding: EdgeInsets.fromLTRB(
+            tokens.gridPadding.left,
+            0,
+            tokens.gridPadding.right,
+            tokens.gridPadding.bottom,
+          ),
+          children: [
+            if (results.actressCount > 0) ...[
+              _searchSectionHeader(
+                l10n.globalSearchActresses(results.actressCount),
+              ),
+              for (final hit in results.actresses) _actressSearchRow(hit),
+              if (results.actressCount > results.actresses.length)
+                _searchShowingFirst(results.actresses.length),
+            ],
+            if (results.workCount > 0) ...[
+              _searchSectionHeader(l10n.globalSearchWorks(results.workCount)),
+              for (final hit in results.works) _workSearchRow(hit),
+              if (results.workCount > results.works.length)
+                _searchShowingFirst(results.works.length),
+            ],
+          ],
+        );
+        if (tokens.isCompact) return list;
+        return Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: list,
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _searchSectionHeader(String title) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 14, 8, 4),
+      child: Text(
+        title,
+        style: Theme.of(
+          context,
+        ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+      ),
+    );
+  }
+
+  Widget _searchShowingFirst(int shown) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 6, 8, 0),
+      child: Text(
+        AppLocalizations.of(context).searchShowingFirst(shown),
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
+      ),
+    );
+  }
+
+  Widget _actressSearchRow(ActressSearchHit hit) {
+    final subtitle = hit.matchedAlias ?? hit.matchedTag;
+    final colorScheme = Theme.of(context).colorScheme;
+    final radius = BorderRadius.circular(AppShapeTokens.defaultCardRadius);
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        key: Key('search-actress-${hit.id}'),
+        borderRadius: radius,
+        onTap: () => goDetail(hit.id),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          child: Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(
+                  AppShapeTokens.thumbnailRadius,
+                ),
+                child: SizedBox(
+                  width: 44,
+                  height: 44,
+                  child: hit.imagePath != null && hit.imagePath!.isNotEmpty
+                      ? FrameImage.file(
+                          hit.imagePath!,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => ColoredBox(
+                            color: colorScheme.surfaceContainerHighest,
+                            child: Icon(
+                              Icons.person_outline,
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        )
+                      : ColoredBox(
+                          color: colorScheme.surfaceContainerHighest,
+                          child: Icon(
+                            Icons.person_outline,
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      hit.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                    if (subtitle != null)
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _workSearchRow(WorkSearchHit hit) {
+    final l10n = AppLocalizations.of(context);
+    final colorScheme = Theme.of(context).colorScheme;
+    final radius = BorderRadius.circular(AppShapeTokens.defaultCardRadius);
+    final meta = [
+      hit.code,
+      if (hit.releaseDate != null && hit.releaseDate!.isNotEmpty)
+        hit.releaseDate!,
+      if (hit.actressNames.isNotEmpty) hit.actressNames.join(', '),
+    ].join(' · ');
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        key: Key('search-work-${hit.id}'),
+        borderRadius: radius,
+        onTap: () => _openSearchWork(hit),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          child: Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(
+                  AppShapeTokens.thumbnailRadius,
+                ),
+                child: SizedBox(
+                  width: 72,
+                  height: 48,
+                  child: LocalWorkImage(path: hit.coverImagePath ?? ''),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      hit.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      meta,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (hit.isStored) ...[
+                const SizedBox(width: 8),
+                Semantics(
+                  label: l10n.workStorageSaved,
+                  child: Icon(
+                    Icons.bookmark,
+                    size: 18,
+                    color: colorScheme.primary,
                   ),
                 ),
               ],
-            ),
+            ],
           ),
         ),
       ),

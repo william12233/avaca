@@ -7,12 +7,14 @@ import 'package:path/path.dart' as path;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../models/catalog_identity.dart';
+import '../models/global_search.dart';
 import '../models/scrape_source_settings.dart';
 import '../models/scraped_actress_details.dart';
 import '../models/scrape_job.dart';
 import '../models/work.dart';
 import '../models/work_storage.dart';
 import 'platform_adapter.dart';
+import 'work_code.dart';
 
 part 'database/collection_queries.dart';
 part 'database/managed_images.dart';
@@ -643,6 +645,18 @@ class AppDatabase {
 
   Future<Map<String, Object?>?> getRandomWork({bool storedOnly = false}) =>
       _queryRandomWork(storedOnly: storedOnly);
+
+  /// Global search across actresses (name, alias, tags) and works (code,
+  /// title, series, studio, publisher, performer name).
+  ///
+  /// Work-code matching uses [canonicalizeWorkCode], so `abc123`,
+  /// `ABC 123`, and `ABC-123` all match the same work. Results are
+  /// relevance-ordered and capped at [limitPerSection] per section, while
+  /// the returned counts report every match.
+  Future<GlobalSearchResults> searchCollection(
+    String query, {
+    int limitPerSection = 50,
+  }) => _searchCollection(query, limitPerSection: limitPerSection);
 
   Future<List<Map<String, Object?>>> getWorksForActress(int actressId) =>
       _queryWorksForActress(actressId);

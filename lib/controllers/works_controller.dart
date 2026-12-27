@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../core/database.dart';
+import '../core/work_code.dart';
 import '../models/work_storage.dart';
 
 enum WorksLoadStatus { loading, loaded, notFound, error }
@@ -41,7 +42,7 @@ class WorksController extends ChangeNotifier {
       return filteredWorks;
     }
 
-    final query = _canonicalizeWorkCode(rawQuery);
+    final query = canonicalizeWorkCode(rawQuery);
 
     if (query.isEmpty) {
       return const [];
@@ -50,7 +51,7 @@ class WorksController extends ChangeNotifier {
     return filteredWorks
         .where((work) {
           final code = work['code']?.toString() ?? '';
-          return _canonicalizeWorkCode(code).contains(query);
+          return canonicalizeWorkCode(code).contains(query);
         })
         .toList(growable: false);
   }
@@ -99,12 +100,5 @@ class WorksController extends ChangeNotifier {
   Future<void> reloadWorks() async {
     works = await db.getWorksForActress(actressId);
     notifyListeners();
-  }
-
-  static String _canonicalizeWorkCode(String value) {
-    // Ignore the separators commonly used in work codes, but keep every
-    // other character so a CJK query remains a real query instead of turning
-    // into an empty string and showing all works.
-    return value.toUpperCase().replaceAll(RegExp(r'[\s\-_./]+'), '');
   }
 }

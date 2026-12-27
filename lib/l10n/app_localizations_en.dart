@@ -195,7 +195,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noData => 'No Data';
 
   @override
-  String get searchNameHint => 'Enter a name to search quickly...';
+  String get searchNameHint => 'Search actresses, codes, titles…';
+
+  @override
+  String globalSearchActresses(int count) {
+    return 'Actresses ($count)';
+  }
+
+  @override
+  String globalSearchWorks(int count) {
+    return 'Works ($count)';
+  }
+
+  @override
+  String get searchNoResults => 'No matching actresses or works';
+
+  @override
+  String searchShowingFirst(int count) {
+    return 'Showing first $count';
+  }
+
+  @override
+  String get clearSearch => 'Clear search';
 
   @override
   String get applySettings => 'Apply Settings';

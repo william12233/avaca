@@ -193,7 +193,28 @@ class AppLocalizationsZh extends AppLocalizations {
   String get noData => '尚無資料';
 
   @override
-  String get searchNameHint => '輸入名稱快速搜尋...';
+  String get searchNameHint => '搜尋女優、番號、標題…';
+
+  @override
+  String globalSearchActresses(int count) {
+    return '女優（$count）';
+  }
+
+  @override
+  String globalSearchWorks(int count) {
+    return '作品（$count）';
+  }
+
+  @override
+  String get searchNoResults => '找不到符合的女優或作品';
+
+  @override
+  String searchShowingFirst(int count) {
+    return '只顯示前 $count 筆';
+  }
+
+  @override
+  String get clearSearch => '清除搜尋';
 
   @override
   String get applySettings => '套用設定';
@@ -1810,7 +1831,28 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get noData => '尚无资料';
 
   @override
-  String get searchNameHint => '输入名称快速搜索...';
+  String get searchNameHint => '搜索女优、番号、标题…';
+
+  @override
+  String globalSearchActresses(int count) {
+    return '女优（$count）';
+  }
+
+  @override
+  String globalSearchWorks(int count) {
+    return '作品（$count）';
+  }
+
+  @override
+  String get searchNoResults => '找不到匹配的女优或作品';
+
+  @override
+  String searchShowingFirst(int count) {
+    return '只显示前 $count 条';
+  }
+
+  @override
+  String get clearSearch => '清除搜索';
 
   @override
   String get applySettings => '应用设置';
@@ -3427,7 +3469,28 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get noData => '尚無資料';
 
   @override
-  String get searchNameHint => '輸入名稱快速搜尋...';
+  String get searchNameHint => '搜尋女優、番號、標題…';
+
+  @override
+  String globalSearchActresses(int count) {
+    return '女優（$count）';
+  }
+
+  @override
+  String globalSearchWorks(int count) {
+    return '作品（$count）';
+  }
+
+  @override
+  String get searchNoResults => '找不到符合的女優或作品';
+
+  @override
+  String searchShowingFirst(int count) {
+    return '只顯示前 $count 筆';
+  }
+
+  @override
+  String get clearSearch => '清除搜尋';
 
   @override
   String get applySettings => '套用設定';
