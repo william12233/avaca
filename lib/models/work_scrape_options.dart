@@ -13,6 +13,7 @@ class WorkScrapeOptions {
     this.retryWorkCodes = const [],
     this.scrapeAliases = false,
     this.selectedCategories = const [],
+    this.trackingCheck = false,
     // These fields remain readable for old job snapshots. They are no longer
     // written by new settings and are not consulted by the scrape pipeline.
     this.autoExcludeDerivedWorks = true,
@@ -29,6 +30,13 @@ class WorkScrapeOptions {
   final List<String> retryWorkCodes;
   final bool scrapeAliases;
   final List<ScrapeWorkCategory> selectedCategories;
+
+  /// Lightweight new-work tracking check: catalogs page newest-first and
+  /// stop after the first page whose codes are all already linked to the
+  /// actress (or ignored by her). Known works are never re-fetched,
+  /// re-classified, or image-checked; only unknown candidates run the full
+  /// pipeline. Verification is never prompted during a tracking check.
+  final bool trackingCheck;
 
   /// @deprecated Replaced by [selectedCategories]. Kept for old snapshots.
   final bool autoExcludeDerivedWorks;
@@ -55,6 +63,7 @@ class WorkScrapeOptions {
     List<String>? retryWorkCodes,
     bool? scrapeAliases,
     List<ScrapeWorkCategory>? selectedCategories,
+    bool? trackingCheck,
     bool? autoExcludeDerivedWorks,
     List<ScrapeExactAllowRule>? exactAllows,
     List<ScrapeExactDenyRule>? exactDenies,
@@ -68,6 +77,7 @@ class WorkScrapeOptions {
     retryWorkCodes: retryWorkCodes ?? this.retryWorkCodes,
     scrapeAliases: scrapeAliases ?? this.scrapeAliases,
     selectedCategories: selectedCategories ?? this.selectedCategories,
+    trackingCheck: trackingCheck ?? this.trackingCheck,
     autoExcludeDerivedWorks:
         autoExcludeDerivedWorks ?? this.autoExcludeDerivedWorks,
     exactAllows: exactAllows ?? this.exactAllows,
@@ -85,6 +95,7 @@ class WorkScrapeOptions {
       'fillMissingOnly': fillMissingOnly,
       'retryWorkCodes': retryWorkCodes,
       'scrapeAliases': scrapeAliases,
+      if (trackingCheck) 'trackingCheck': true,
       'categoryWhitelist': selectedCategories.storageValues,
     });
   }
@@ -162,6 +173,7 @@ class WorkScrapeOptions {
         scrapeAliases: json['scrapeAliases'] is bool
             ? json['scrapeAliases'] as bool
             : false,
+        trackingCheck: json['trackingCheck'] == true,
         selectedCategories: List.unmodifiable(selectedCategories),
         autoExcludeDerivedWorks: json['autoExcludeDerivedWorks'] is bool
             ? json['autoExcludeDerivedWorks'] as bool

@@ -374,6 +374,76 @@ extension _DatabaseSchema on AppDatabase {
       'CREATE INDEX IF NOT EXISTS idx_scrape_job_events_source_severity '
       'ON scrape_job_events(source, severity, created_at DESC)',
     );
+    await _createTrackingTables(db);
+  }
+
+  // Manual new-work tracking state. Additive and idempotent like the other
+  // operational tables. Inbox rows cascade with their actress/work, while
+  // ignores intentionally reference only (actress, code) so a dismissed
+  // work stays dismissed even after the work itself is deleted.
+  Future<void> _createTrackingTables(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS tracking_batches (
+        id TEXT PRIMARY KEY,
+        state TEXT NOT NULL,
+        scope TEXT NOT NULL DEFAULT 'all',
+        total_count INTEGER NOT NULL DEFAULT 0,
+        found_count INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        started_at TEXT,
+        updated_at TEXT NOT NULL,
+        finished_at TEXT,
+        last_error TEXT
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS tracking_batch_items (
+        batch_id TEXT NOT NULL,
+        actress_id INTEGER NOT NULL,
+        actress_name_snapshot TEXT NOT NULL,
+        state TEXT NOT NULL DEFAULT 'pending',
+        reason TEXT,
+        reason_detail TEXT,
+        found_count INTEGER NOT NULL DEFAULT 0,
+        job_id TEXT,
+        baseline_codes TEXT NOT NULL DEFAULT '[]',
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (batch_id, actress_id),
+        FOREIGN KEY (batch_id) REFERENCES tracking_batches(id)
+          ON DELETE CASCADE
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_tracking_batch_items_state '
+      'ON tracking_batch_items(batch_id, state)',
+    );
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS new_work_inbox (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        actress_id INTEGER NOT NULL,
+        work_id INTEGER NOT NULL,
+        code TEXT NOT NULL COLLATE NOCASE,
+        batch_id TEXT,
+        discovered_at TEXT NOT NULL,
+        seen_at TEXT,
+        UNIQUE (actress_id, code),
+        FOREIGN KEY (actress_id) REFERENCES actresses(id) ON DELETE CASCADE,
+        FOREIGN KEY (work_id) REFERENCES works(id) ON DELETE CASCADE
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_new_work_inbox_discovered '
+      'ON new_work_inbox(discovered_at DESC, id DESC)',
+    );
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS new_work_ignores (
+        actress_id INTEGER NOT NULL,
+        code TEXT NOT NULL COLLATE NOCASE,
+        created_at TEXT NOT NULL,
+        PRIMARY KEY (actress_id, code),
+        FOREIGN KEY (actress_id) REFERENCES actresses(id) ON DELETE CASCADE
+      )
+    ''');
   }
 
   Future<void> _createSettingsTable(Database db) async {

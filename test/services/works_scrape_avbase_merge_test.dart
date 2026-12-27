@@ -424,6 +424,7 @@ final class _FakeScrapeSource implements ScrapeSource {
     required ScrapeActressPage firstPage,
     bool Function()? isCancelled,
     void Function(ScrapeCollectionProgress progress)? onProgress,
+    bool Function(List<ScrapeWorkSummary> pageWorks)? shouldStopAfterPage,
   }) async {
     if (worksStarted?.isCompleted == false) worksStarted!.complete();
     await worksGate?.future;

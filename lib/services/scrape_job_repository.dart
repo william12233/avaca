@@ -359,10 +359,69 @@ class ScrapeJobRepository {
 
   Future<void> upsertSourceProgress(ScrapeJobSourceProgress progress) async {
     final database = await db.database;
-    await database.insert(
-      'scrape_job_source_progress',
-      progress.toRow(),
-      conflictAlgorithm: ConflictAlgorithm.replace,
+    final row = progress.toRow();
+    // Progress updates must not erase the terminal source state recorded by
+    // updateSourceResultState, which can land before the final progress
+    // notification.
+    await database.rawInsert(
+      '''
+      INSERT INTO scrape_job_source_progress (
+        job_id, source, phase, current_value, total_value, total_known,
+        work_code, discovered_count, state, last_error, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(job_id, source) DO UPDATE SET
+        phase = excluded.phase,
+        current_value = excluded.current_value,
+        total_value = excluded.total_value,
+        total_known = excluded.total_known,
+        work_code = excluded.work_code,
+        discovered_count = excluded.discovered_count,
+        updated_at = excluded.updated_at
+      ''',
+      [
+        row['job_id'],
+        row['source'],
+        row['phase'],
+        row['current_value'],
+        row['total_value'],
+        row['total_known'],
+        row['work_code'],
+        row['discovered_count'],
+        row['state'],
+        row['last_error'],
+        row['updated_at'],
+      ],
+    );
+  }
+
+  /// Records a source's terminal run state (success, verificationRequired,
+  /// rateLimited, ...) without disturbing its progress counters.
+  Future<void> updateSourceResultState(
+    String jobId, {
+    required ScrapeSourceId source,
+    required String state,
+    String? error,
+  }) async {
+    final database = await db.database;
+    await database.rawInsert(
+      '''
+      INSERT INTO scrape_job_source_progress (
+        job_id, source, phase, current_value, total_value, total_known,
+        discovered_count, state, last_error, updated_at
+      ) VALUES (?, ?, ?, 0, 0, 0, 0, ?, ?, ?)
+      ON CONFLICT(job_id, source) DO UPDATE SET
+        state = excluded.state,
+        last_error = excluded.last_error,
+        updated_at = excluded.updated_at
+      ''',
+      [
+        jobId,
+        source.storageValue,
+        ScrapeJobPhase.completed.storageValue,
+        state,
+        error,
+        DateTime.now().toUtc().toIso8601String(),
+      ],
     );
   }
 

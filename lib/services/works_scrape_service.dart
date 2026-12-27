@@ -28,6 +28,7 @@ import 'javbus/work_image_downloader.dart';
 import 'javbus/official_cover_evidence.dart';
 import 'scrape/provenance_semantics.dart';
 import 'javbus/work_image_policy.dart';
+import 'new_work_tracking_repository.dart';
 import 'safe_image.dart';
 import 'scrape/scrape_category_classifier.dart';
 import 'scrape/scrape_classification_context.dart';
@@ -389,20 +390,25 @@ class WorksScrapeService {
     }
     _runActive = true;
     try {
+      Future<WorksScrapeResult> run() => _scrape(
+        actressId: actressId,
+        actressName: actressName,
+        aliases: aliases,
+        options: options,
+        sourceSettings: sourceSettings,
+        cancellationToken: cancellationToken,
+        onProgress: onProgress,
+        observer: observer,
+        settledWorks: settledWorks,
+      );
       return await ScrapeHttpQueue(
         isStopped: () => _isCancelled(cancellationToken),
       ).scope(
-        () => _scrape(
-          actressId: actressId,
-          actressName: actressName,
-          aliases: aliases,
-          options: options,
-          sourceSettings: sourceSettings,
-          cancellationToken: cancellationToken,
-          onProgress: onProgress,
-          observer: observer,
-          settledWorks: settledWorks,
-        ),
+        // A tracking check never prompts for verification mid-batch; the
+        // source reports verificationRequired and the actress is skipped.
+        () => options.trackingCheck
+            ? ScrapeHttpQueue.withoutVerification(run)
+            : run(),
       );
     } finally {
       _runActive = false;
@@ -489,6 +495,24 @@ class WorksScrapeService {
       for (final entry in settledWorks.entries)
         _workCodeKey(entry.key): entry.value,
     };
+    // Tracking check: codes already linked to this actress (or dismissed
+    // by her) are known. Catalogs stop paging after the first page made
+    // only of known codes, and known works skip detail fetch, category
+    // re-check, and image work entirely.
+    final knownCodeKeys = options.trackingCheck
+        ? await NewWorkTrackingRepository(db: db).knownCodeKeys(actressId)
+        : const <String>{};
+    bool isKnownSummary(ScrapeWorkSummary summary) {
+      final code = scrapeWorkCanonicalStorageCode(
+        summary.rawCode ?? summary.code,
+        externalIdentity: summary.externalIdentity,
+        identityEvidence: scrapeWorkIdentityEvidenceForSummary(summary),
+      );
+      return code != null && knownCodeKeys.contains(_workCodeKey(code));
+    }
+
+    bool shouldStopAfterPage(List<ScrapeWorkSummary> pageWorks) =>
+        pageWorks.isNotEmpty && pageWorks.every(isKnownSummary);
     final workProgress = _WorkRunOutcomes(
       () => _skippedExistingCount,
       settled.values,
@@ -513,6 +537,7 @@ class WorksScrapeService {
         );
         if (code == null ||
             scrapeWorkCodeIsSpecialEdition(rawCode, evidence: evidence) ||
+            knownCodeKeys.contains(_workCodeKey(code)) ||
             settled.containsKey(_workCodeKey(code)) ||
             (retryKeys.isNotEmpty && !retryKeys.contains(_workCodeKey(code))) ||
             (existingWorkStates[_workCodeKey(code)]?.needsScrape == false &&
@@ -603,6 +628,9 @@ class WorksScrapeService {
                   sourceDiscovered: progress.discovered,
                 );
               },
+              shouldStopAfterPage: options.trackingCheck
+                  ? shouldStopAfterPage
+                  : null,
             );
     }
 
@@ -648,6 +676,7 @@ class WorksScrapeService {
         catalogReplacementSources.isNotEmpty &&
         (!usesJapaneseSources || (groupedPortraits && hasActressImage));
     final useCatalogPortraits =
+        !options.trackingCheck &&
         existingActress != null &&
         (replaceCatalogPortrait ||
             (!usesJapaneseSources &&
@@ -682,6 +711,7 @@ class WorksScrapeService {
       classificationContext: classificationContext,
       existingWorkStates: existingWorkStates,
       settledCodes: settled.keys.toSet(),
+      knownCodeKeys: knownCodeKeys,
       ensureCollection: ensureCollection,
       cancellationToken: cancellationToken,
       onProgress: onProgress,

@@ -530,6 +530,12 @@ class ScrapeJobCoordinator extends ChangeNotifier {
   Future<ScrapeJob?> latestForActress(int actressId) =>
       repository.findActiveForActress(actressId);
 
+  /// The job whose scrape is executing right now, if any. Job rows flip to
+  /// paused/cancelled as soon as the user asks, before the scrape has
+  /// actually wound down; callers that must wait for real completion (the
+  /// tracking batch diffing saved works) check this too.
+  String? get runningJobId => _runningJobId;
+
   Future<void> recheckReview(String jobId) async {
     if (!_retryingJobIds.add(jobId)) return;
     try {
@@ -641,7 +647,12 @@ class ScrapeJobCoordinator extends ChangeNotifier {
       );
       final session = await sessionFactory.create(
         queued,
-        verificationHandler: verificationHandler,
+        // Tracking checks skip actresses that need verification instead of
+        // prompting mid-batch.
+        verificationHandler:
+            WorkScrapeOptions.decode(queued.optionsSnapshot).trackingCheck
+            ? null
+            : verificationHandler,
         isCancelled: () => token.shouldStop,
       );
       try {
@@ -1323,16 +1334,25 @@ class _JobObserver extends ScrapeRunObserver {
 
   @override
   void onSourceResult(ScrapeSourceRunResult result) {
-    if (result.error == null) return;
-    _enqueue(
-      () => repository.appendEvent(
+    _enqueue(() async {
+      await repository.updateSourceResultState(
         jobId,
-        severity: ScrapeJobEventSeverity.warning,
-        stage: ScrapeJobPhase.collectingSources,
-        source: result.source.storageValue,
-        message: ScrapeEventSanitizer.message(result.error),
-      ),
-    );
+        source: result.source,
+        state: result.state.name,
+        error: result.error == null
+            ? null
+            : ScrapeEventSanitizer.message(result.error),
+      );
+      if (result.error != null) {
+        await repository.appendEvent(
+          jobId,
+          severity: ScrapeJobEventSeverity.warning,
+          stage: ScrapeJobPhase.collectingSources,
+          source: result.source.storageValue,
+          message: ScrapeEventSanitizer.message(result.error),
+        );
+      }
+    });
   }
 
   @override

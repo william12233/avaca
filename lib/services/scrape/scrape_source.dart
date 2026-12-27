@@ -22,11 +22,20 @@ abstract interface class ScrapeSource {
 
   Future<ScrapeActressPage> fetchActressPage(ScrapeActressSearchResult actress);
 
+  /// Collects the actress catalog, newest first.
+  ///
+  /// [shouldStopAfterPage] is the lightweight tracking early stop: it is
+  /// consulted after every successfully fetched catalog page (including the
+  /// first) with that page's works, and paging ends when it returns true.
+  /// It is never consulted for a page that failed to load, so an unknown
+  /// page can never be skipped. Sources must return everything collected up
+  /// to and including the page that triggered the stop.
   Future<List<ScrapeWorkSummary>> fetchActressWorks(
     ScrapeActressSearchResult actress, {
     required ScrapeActressPage firstPage,
     bool Function()? isCancelled,
     void Function(ScrapeCollectionProgress progress)? onProgress,
+    bool Function(List<ScrapeWorkSummary> pageWorks)? shouldStopAfterPage,
   });
 
   Future<ScrapeWorkDetails> fetchWorkDetails(ScrapeWorkSummary work);

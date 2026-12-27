@@ -316,6 +316,33 @@ void main() {
         isCancelled: () => true,
       );
       expect(cancelled.works, isEmpty);
+
+      // Tracking early stop: first fixture page holds SNOS-371/SNOS-320;
+      // when both are known, page 2 is never requested.
+      final stopTransport = _FixtureTransport({
+        '/av-actress/kawakita-saika/': _fixture('actress_page.html'),
+        '/av-actress/kawakita-saika/page/2/': _fixture('actress_page_2.html'),
+      });
+      final stopClient = AvWikiClient(
+        transport: stopTransport,
+        requestDelay: Duration.zero,
+      );
+      addTearDown(stopClient.close);
+      final stopPage = await stopClient.fetchActressPage(
+        Uri.parse('https://av-wiki.net/av-actress/kawakita-saika/'),
+      );
+      final stopped = await stopClient.fetchAllActressWorks(
+        Uri.parse('https://av-wiki.net/av-actress/kawakita-saika/'),
+        firstPage: stopPage,
+        shouldStopAfterPage: (pageWorks) => pageWorks.every(
+          (work) => {'SNOS-371', 'SNOS-320'}.contains(work.code),
+        ),
+      );
+      expect(stopped.works.map((work) => work.code), ['SNOS-371', 'SNOS-320']);
+      expect(
+        stopTransport.requested.where((uri) => uri.path.contains('/page/2/')),
+        isEmpty,
+      );
       expect(
         AvWikiScrapeSource(
           client,

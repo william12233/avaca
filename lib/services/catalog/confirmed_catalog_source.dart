@@ -70,6 +70,7 @@ abstract class ConfirmedCatalogSource
     required ScrapeActressPage firstPage,
     bool Function()? isCancelled,
     void Function(ScrapeCollectionProgress progress)? onProgress,
+    bool Function(List<ScrapeWorkSummary> pageWorks)? shouldStopAfterPage,
   }) async {
     final works = <String, ScrapeWorkSummary>{};
     int? page = 1;
@@ -96,6 +97,10 @@ abstract class ConfirmedCatalogSource
             newWorks: result.works,
           ),
         );
+        // Tracking early stop: this catalog pages newest-first, so a page
+        // whose codes are all already known means older pages hold nothing
+        // new for the check.
+        if (shouldStopAfterPage?.call(result.works) ?? false) break;
         page = next;
       }
     } on Object catch (error) {

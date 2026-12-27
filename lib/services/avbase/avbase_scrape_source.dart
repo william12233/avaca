@@ -50,6 +50,7 @@ final class AvBaseScrapeSource
     required ScrapeActressPage firstPage,
     bool Function()? isCancelled,
     void Function(ScrapeCollectionProgress progress)? onProgress,
+    bool Function(List<ScrapeWorkSummary> pageWorks)? shouldStopAfterPage,
   }) async {
     final firstAvBasePage = AvBaseActressPage(
       details: firstPage.details,
@@ -88,6 +89,11 @@ final class AvBaseScrapeSource
         );
         pageWorks = const [];
       },
+      shouldStopAfterPage: shouldStopAfterPage == null
+          ? null
+          : (works) => shouldStopAfterPage(
+              works.map(_summary).toList(growable: false),
+            ),
     );
     final issues = collection.issues;
     if (issues.isNotEmpty) {

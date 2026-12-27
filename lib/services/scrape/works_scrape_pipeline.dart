@@ -139,6 +139,7 @@ extension _WorksScrapePipeline on WorksScrapeService {
     required ScrapeClassificationContext classificationContext,
     required Map<String, _ExistingWorkState> existingWorkStates,
     required Set<String> settledCodes,
+    Set<String> knownCodeKeys = const {},
     required Future<_SourceCollectionOutcome> Function(ScrapeSourceId)
     ensureCollection,
     required WorksScrapeCancellationToken? cancellationToken,
@@ -167,6 +168,12 @@ extension _WorksScrapePipeline on WorksScrapeService {
     for (final group in selection.groups) {
       final code = _workGroupCodeKey(group);
       if (settledCodes.contains(code)) continue;
+      // Tracking check: already-linked or dismissed works are done. No
+      // detail fetch, no category re-check, no image work.
+      if (code != null && knownCodeKeys.contains(code)) {
+        _skippedExistingCount++;
+        continue;
+      }
       if (group.storageCode.isNotEmpty) {
         final primary = group.candidates.first;
         _observer?.onWorkDiscovered(

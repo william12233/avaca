@@ -45,6 +45,61 @@ void main() {
     },
   );
 
+  test('tracking early stop ends paging after an all-known page', () async {
+    final transport = _FakeTransport({
+      'https://www.javbus.com/star/uly': _page(
+        pageCount: 3,
+        works: const [('NEW-002', 'new'), ('OLD-001', 'known')],
+      ),
+      'https://www.javbus.com/star/uly/2': _page(
+        pageCount: 3,
+        works: const [('OLD-002', 'known'), ('OLD-003', 'known')],
+      ),
+      'https://www.javbus.com/star/uly/3': _page(
+        pageCount: 3,
+        works: const [('OLD-004', 'never fetched')],
+      ),
+    });
+    final client = JavBusClient(transport: transport);
+    const known = {'OLD-001', 'OLD-002', 'OLD-003', 'OLD-004'};
+
+    final works = await client.fetchAllActressWorks(
+      Uri.parse('https://www.javbus.com/star/uly'),
+      shouldStopAfterPage: (pageWorks) =>
+          pageWorks.isNotEmpty &&
+          pageWorks.every((work) => known.contains(work.code)),
+    );
+
+    // Page 1 contains a new code, so paging continues; page 2 is all
+    // known, so page 3 is never requested.
+    expect(works.map((work) => work.code), [
+      'NEW-002',
+      'OLD-001',
+      'OLD-002',
+      'OLD-003',
+    ]);
+    expect(transport.requested, [
+      'https://www.javbus.com/star/uly',
+      'https://www.javbus.com/star/uly/2',
+    ]);
+
+    // An all-known first page stops immediately.
+    final firstPageTransport = _FakeTransport({
+      'https://www.javbus.com/star/uly': _page(
+        pageCount: 3,
+        works: const [('OLD-001', 'known')],
+      ),
+    });
+    final stopped = await JavBusClient(transport: firstPageTransport)
+        .fetchAllActressWorks(
+          Uri.parse('https://www.javbus.com/star/uly'),
+          shouldStopAfterPage: (pageWorks) =>
+              pageWorks.every((work) => known.contains(work.code)),
+        );
+    expect(stopped.map((work) => work.code), ['OLD-001']);
+    expect(firstPageTransport.requested, ['https://www.javbus.com/star/uly']);
+  });
+
   test(
     'reuses a supplied first actress page while fetching pagination',
     () async {

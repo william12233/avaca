@@ -345,6 +345,7 @@ class JavBusClient {
     JavBusActressPage? firstPage,
     void Function(int currentPage, int totalPages, int discovered)? onProgress,
     void Function(List<JavBusWorkSummary>)? onPage,
+    bool Function(List<JavBusWorkSummary> pageWorks)? shouldStopAfterPage,
   }) async {
     return (await fetchAllActressWorksResult(
       actressUri,
@@ -352,6 +353,7 @@ class JavBusClient {
       firstPage: firstPage,
       onProgress: onProgress,
       onPage: onPage,
+      shouldStopAfterPage: shouldStopAfterPage,
     )).works;
   }
 
@@ -361,6 +363,7 @@ class JavBusClient {
     JavBusActressPage? firstPage,
     void Function(int currentPage, int totalPages, int discovered)? onProgress,
     void Function(List<JavBusWorkSummary>)? onPage,
+    bool Function(List<JavBusWorkSummary> pageWorks)? shouldStopAfterPage,
   }) async {
     _lastWorkCollectionIssues = const [];
     _validateNavigationUri(actressUri);
@@ -397,7 +400,15 @@ class JavBusClient {
 
     append(resolvedFirstPage.works);
     onProgress?.call(1, resolvedFirstPage.pageCount, result.length);
-    for (var page = 2; page <= resolvedFirstPage.pageCount; page++) {
+    // Tracking early stop: pages are newest-first; stop once a whole page
+    // is already known. A page that fails to load never triggers the stop.
+    var stopPaging =
+        shouldStopAfterPage?.call(resolvedFirstPage.works) ?? false;
+    for (
+      var page = 2;
+      !stopPaging && page <= resolvedFirstPage.pageCount;
+      page++
+    ) {
       if (isCancelled?.call() ?? false) {
         break;
       }
@@ -405,7 +416,9 @@ class JavBusClient {
         '${actressUri.toString().replaceFirst(RegExp(r'/$'), '')}/$page',
       );
       try {
-        append((await fetchActressPage(pageUri)).works);
+        final pageWorks = (await fetchActressPage(pageUri)).works;
+        append(pageWorks);
+        stopPaging = shouldStopAfterPage?.call(pageWorks) ?? false;
       } catch (error) {
         // Let the scheduler stop the affected catalog at its verification
         // checkpoint and continue processing independent work.

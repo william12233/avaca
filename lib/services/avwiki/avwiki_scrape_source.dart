@@ -49,6 +49,7 @@ final class AvWikiScrapeSource
     required ScrapeActressPage firstPage,
     bool Function()? isCancelled,
     void Function(ScrapeCollectionProgress progress)? onProgress,
+    bool Function(List<ScrapeWorkSummary> pageWorks)? shouldStopAfterPage,
   }) async {
     final firstPageModel = AvWikiActressPage(
       details: firstPage.details,
@@ -89,6 +90,11 @@ final class AvWikiScrapeSource
         );
         pageWorks = const [];
       },
+      shouldStopAfterPage: shouldStopAfterPage == null
+          ? null
+          : (works) => shouldStopAfterPage(
+              works.map(_summary).toList(growable: false),
+            ),
     );
     if (collection.issues.isNotEmpty) {
       final firstIssue = collection.issues.first;

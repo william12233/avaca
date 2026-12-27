@@ -58,6 +58,7 @@ final class JavBusScrapeSource
     required ScrapeActressPage firstPage,
     bool Function()? isCancelled,
     void Function(ScrapeCollectionProgress progress)? onProgress,
+    bool Function(List<ScrapeWorkSummary> pageWorks)? shouldStopAfterPage,
   }) async {
     final firstJavBusPage = JavBusActressPage(
       details: firstPage.details,
@@ -96,6 +97,11 @@ final class JavBusScrapeSource
         );
         pageWorks = const [];
       },
+      shouldStopAfterPage: shouldStopAfterPage == null
+          ? null
+          : (works) => shouldStopAfterPage(
+              works.map(_summary).toList(growable: false),
+            ),
     );
     final issues = client.lastWorkCollectionIssues;
     if (issues.isNotEmpty) {

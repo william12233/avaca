@@ -151,6 +151,7 @@ final class AvWikiClient {
     bool Function()? isCancelled,
     void Function(int currentPage, int totalPages, int discovered)? onProgress,
     void Function(List<AvWikiWorkSummary>)? onPage,
+    bool Function(List<AvWikiWorkSummary> pageWorks)? shouldStopAfterPage,
   }) async {
     _lastWorkCollectionIssues = const [];
     _validateNavigationUri(actressUri);
@@ -173,11 +174,16 @@ final class AvWikiClient {
 
     append(firstPage.works);
     onProgress?.call(1, firstPage.pageCount, result.length);
-    for (var page = 2; page <= firstPage.pageCount; page++) {
+    // Tracking early stop: pages are newest-first; stop once a whole page
+    // is already known. A page that fails to load never triggers the stop.
+    var stopPaging = shouldStopAfterPage?.call(firstPage.works) ?? false;
+    for (var page = 2; !stopPaging && page <= firstPage.pageCount; page++) {
       if (isCancelled?.call() ?? false) break;
       final pageUri = actressUri.resolve('page/$page/');
       try {
-        append((await fetchActressPage(pageUri)).works);
+        final pageWorks = (await fetchActressPage(pageUri)).works;
+        append(pageWorks);
+        stopPaging = shouldStopAfterPage?.call(pageWorks) ?? false;
       } catch (error) {
         issues.add(
           AvWikiPageIssue(

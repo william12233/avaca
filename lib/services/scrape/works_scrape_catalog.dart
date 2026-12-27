@@ -7,6 +7,7 @@ extension _WorksScrapeCatalog on WorksScrapeService {
     required WorksScrapeCancellationToken? cancellationToken,
     required bool includeWorks,
     void Function(ScrapeCollectionProgress progress)? onCollectionProgress,
+    bool Function(List<ScrapeWorkSummary> pageWorks)? shouldStopAfterPage,
   }) async {
     final diagnostics = source is ScrapeSourceDiagnosticsProvider
         ? source as ScrapeSourceDiagnosticsProvider
@@ -74,6 +75,7 @@ extension _WorksScrapeCatalog on WorksScrapeService {
               firstPage: page,
               isCancelled: () => _isCancelled(cancellationToken),
               onProgress: onCollectionProgress,
+              shouldStopAfterPage: shouldStopAfterPage,
             );
             if (_isCancelled(cancellationToken)) {
               break;
@@ -141,6 +143,7 @@ extension _WorksScrapeCatalog on WorksScrapeService {
     required WorksScrapeCancellationToken? cancellationToken,
     required bool includeWorks,
     void Function(ScrapeCollectionProgress progress)? onCollectionProgress,
+    bool Function(List<ScrapeWorkSummary> pageWorks)? shouldStopAfterPage,
   }) async {
     try {
       final collected = await _collectSource(
@@ -149,6 +152,7 @@ extension _WorksScrapeCatalog on WorksScrapeService {
         cancellationToken: cancellationToken,
         includeWorks: includeWorks,
         onCollectionProgress: onCollectionProgress,
+        shouldStopAfterPage: shouldStopAfterPage,
       );
       return _SourceCollectionOutcome(
         collected: collected,

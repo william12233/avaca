@@ -567,6 +567,7 @@ class _EscalationSource implements ScrapeSource {
     required ScrapeActressPage firstPage,
     bool Function()? isCancelled,
     void Function(ScrapeCollectionProgress progress)? onProgress,
+    bool Function(List<ScrapeWorkSummary> pageWorks)? shouldStopAfterPage,
   }) async {
     worksCalls++;
     onProgress?.call(

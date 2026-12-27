@@ -33,6 +33,25 @@ void main() {
     },
   );
 
+  test('tracking early stop skips remaining AvBase pages', () async {
+    final transport = _FakeAvBaseTransport();
+    final client = AvBaseClient(transport: transport, maxPages: 3);
+    final search = await client.searchActresses('石川澪');
+    final firstPage = await client.fetchActressPage(search.single.uri);
+    final requestsBefore = transport.requests.length;
+
+    final collection = await client.fetchAllActressWorks(
+      search.single.uri,
+      firstPage: firstPage,
+      // First page (MIZD-549) is all known: page 2 must not be fetched.
+      shouldStopAfterPage: (pageWorks) =>
+          pageWorks.every((work) => work.code == 'MIZD-549'),
+    );
+
+    expect(collection.works.map((work) => work.code), ['MIZD-549']);
+    expect(transport.requests.length, requestsBefore);
+  });
+
   test(
     'falls back to an exact search when the direct page does not match',
     () async {
