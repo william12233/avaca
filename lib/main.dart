@@ -19,6 +19,7 @@ import 'core/database.dart';
 import 'core/keyboard_dismiss_navigator_observer.dart';
 import 'core/platform_adapter.dart';
 import 'core/resource_policy.dart';
+import 'services/new_work_tracking_controller.dart';
 import 'services/scrape_background_controller.dart';
 import 'services/scrape_job_coordinator.dart';
 import 'services/update_cache_service.dart';
@@ -108,6 +109,7 @@ class _AvacaAppState extends ConsumerState<_AvacaAppContent> {
   late final SettingsController _settingsController;
   late final DataTransferController _dataTransferController;
   late final ScrapeJobCoordinator _scrapeJobCoordinator;
+  late final NewWorkTrackingController _trackingController;
   late final ScrapeBackgroundController _scrapeBackgroundController;
   late final UpdateCacheService _updateCacheService;
   late final WebsiteSessionManager _websiteSessions;
@@ -128,8 +130,10 @@ class _AvacaAppState extends ConsumerState<_AvacaAppContent> {
     _settingsController.addListener(_syncAppearance);
     _dataTransferController = ref.read(dataTransferControllerProvider);
     _scrapeJobCoordinator = ref.read(scrapeJobCoordinatorProvider);
+    _trackingController = ref.read(newWorkTrackingControllerProvider);
     _scrapeBackgroundController = ScrapeBackgroundController(
       coordinator: _scrapeJobCoordinator,
+      trackingController: _trackingController,
       onNotificationTap: _handleScrapeNotificationTap,
     );
     _updateCacheService = ref.read(updateCacheServiceProvider);
@@ -189,6 +193,9 @@ class _AvacaAppState extends ConsumerState<_AvacaAppContent> {
   Future<void> _initializeScrapeCoordinator() async {
     var initialized = false;
     try {
+      // Tracking recovery first: an interrupted tracking job must be
+      // cancelled and its batch left resumable, never auto-run on launch.
+      await _trackingController.initialize();
       await _scrapeJobCoordinator.initialize();
       initialized = true;
     } on Object catch (error) {
@@ -372,7 +379,11 @@ class _AvacaAppState extends ConsumerState<_AvacaAppContent> {
 
     if (name == '/') {
       return _page(
-        HomeView(db: widget.db, settingsController: _settingsController),
+        HomeView(
+          db: widget.db,
+          settingsController: _settingsController,
+          trackingController: _trackingController,
+        ),
       );
     }
 
@@ -459,7 +470,11 @@ class _AvacaAppState extends ConsumerState<_AvacaAppContent> {
     }
 
     return _page(
-      HomeView(db: widget.db, settingsController: _settingsController),
+      HomeView(
+        db: widget.db,
+        settingsController: _settingsController,
+        trackingController: _trackingController,
+      ),
     );
   }
 

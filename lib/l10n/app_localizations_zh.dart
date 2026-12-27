@@ -1640,6 +1640,109 @@ class AppLocalizationsZh extends AppLocalizations {
   String scrapeJobFoundCandidates(int count) {
     return '已找到 $count 個候選';
   }
+
+  @override
+  String get trackingCheckNewWorks => '檢查新作';
+
+  @override
+  String trackingChecking(int percent, int done, int total) {
+    return '檢查中 $percent%（$done/$total）';
+  }
+
+  @override
+  String trackingCheckingActress(
+    int percent,
+    int done,
+    int total,
+    String name,
+  ) {
+    return '檢查中 $percent%（$done/$total）· $name';
+  }
+
+  @override
+  String trackingResumePercent(int percent, int done, int total) {
+    return '繼續檢查 $percent%（$done/$total）';
+  }
+
+  @override
+  String trackingRateLimitedPercent(int percent, int done, int total) {
+    return '來源限流，稍後繼續 $percent%（$done/$total）';
+  }
+
+  @override
+  String trackingFailedPercent(int percent, int done, int total) {
+    return '檢查中斷，繼續 $percent%（$done/$total）';
+  }
+
+  @override
+  String trackingDoneNewWorks(int count) {
+    return '新作 $count 部';
+  }
+
+  @override
+  String get trackingInboxTitle => '新作';
+
+  @override
+  String get trackingInboxEmpty => '目前沒有新作';
+
+  @override
+  String get trackingStartCheck => '開始檢查';
+
+  @override
+  String get trackingRecheck => '重新檢查';
+
+  @override
+  String get trackingPause => '暫停';
+
+  @override
+  String get trackingResume => '繼續';
+
+  @override
+  String get trackingCancelCheck => '取消檢查';
+
+  @override
+  String trackingFoundSoFar(int count) {
+    return '已找到 $count 部新作';
+  }
+
+  @override
+  String get trackingSkippedTitle => '跳過的女優';
+
+  @override
+  String get trackingSkipVerification => '需要來源驗證';
+
+  @override
+  String get trackingSkipNoSource => '沒有可用的作品來源';
+
+  @override
+  String get trackingSkipScrapeInProgress => '有刮削工作進行中';
+
+  @override
+  String get trackingSkipActressRemoved => '已從收藏移除';
+
+  @override
+  String get trackingSkipError => '檢查失敗';
+
+  @override
+  String get trackingNote => '輕量檢查可能漏掉網站後來補上的舊作；需要完整結果時，仍可對單一女優完整刮削。';
+
+  @override
+  String get trackingMarkSeen => '標為已看';
+
+  @override
+  String get trackingMarkAllSeen => '全部標為已看';
+
+  @override
+  String get trackingDismiss => '忽略';
+
+  @override
+  String get trackingClearSeen => '清除已看';
+
+  @override
+  String get trackingOpenInbox => '查看新作';
+
+  @override
+  String get trackingNotificationTitle => '檢查新作中';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -3278,6 +3381,109 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String scrapeJobFoundCandidates(int count) {
     return '已找到 $count 个候选';
   }
+
+  @override
+  String get trackingCheckNewWorks => '检查新作';
+
+  @override
+  String trackingChecking(int percent, int done, int total) {
+    return '检查中 $percent%（$done/$total）';
+  }
+
+  @override
+  String trackingCheckingActress(
+    int percent,
+    int done,
+    int total,
+    String name,
+  ) {
+    return '检查中 $percent%（$done/$total）· $name';
+  }
+
+  @override
+  String trackingResumePercent(int percent, int done, int total) {
+    return '继续检查 $percent%（$done/$total）';
+  }
+
+  @override
+  String trackingRateLimitedPercent(int percent, int done, int total) {
+    return '来源限流，稍后继续 $percent%（$done/$total）';
+  }
+
+  @override
+  String trackingFailedPercent(int percent, int done, int total) {
+    return '检查中断，继续 $percent%（$done/$total）';
+  }
+
+  @override
+  String trackingDoneNewWorks(int count) {
+    return '新作 $count 部';
+  }
+
+  @override
+  String get trackingInboxTitle => '新作';
+
+  @override
+  String get trackingInboxEmpty => '目前没有新作';
+
+  @override
+  String get trackingStartCheck => '开始检查';
+
+  @override
+  String get trackingRecheck => '重新检查';
+
+  @override
+  String get trackingPause => '暂停';
+
+  @override
+  String get trackingResume => '继续';
+
+  @override
+  String get trackingCancelCheck => '取消检查';
+
+  @override
+  String trackingFoundSoFar(int count) {
+    return '已找到 $count 部新作';
+  }
+
+  @override
+  String get trackingSkippedTitle => '跳过的女优';
+
+  @override
+  String get trackingSkipVerification => '需要来源验证';
+
+  @override
+  String get trackingSkipNoSource => '没有可用的作品来源';
+
+  @override
+  String get trackingSkipScrapeInProgress => '有刮削工作进行中';
+
+  @override
+  String get trackingSkipActressRemoved => '已从收藏移除';
+
+  @override
+  String get trackingSkipError => '检查失败';
+
+  @override
+  String get trackingNote => '轻量检查可能漏掉网站后来补上的旧作；需要完整结果时，仍可对单一女优完整刮削。';
+
+  @override
+  String get trackingMarkSeen => '标为已看';
+
+  @override
+  String get trackingMarkAllSeen => '全部标为已看';
+
+  @override
+  String get trackingDismiss => '忽略';
+
+  @override
+  String get trackingClearSeen => '清除已看';
+
+  @override
+  String get trackingOpenInbox => '查看新作';
+
+  @override
+  String get trackingNotificationTitle => '检查新作中';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -4916,4 +5122,107 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String scrapeJobFoundCandidates(int count) {
     return '已找到 $count 個候選';
   }
+
+  @override
+  String get trackingCheckNewWorks => '檢查新作';
+
+  @override
+  String trackingChecking(int percent, int done, int total) {
+    return '檢查中 $percent%（$done/$total）';
+  }
+
+  @override
+  String trackingCheckingActress(
+    int percent,
+    int done,
+    int total,
+    String name,
+  ) {
+    return '檢查中 $percent%（$done/$total）· $name';
+  }
+
+  @override
+  String trackingResumePercent(int percent, int done, int total) {
+    return '繼續檢查 $percent%（$done/$total）';
+  }
+
+  @override
+  String trackingRateLimitedPercent(int percent, int done, int total) {
+    return '來源限流，稍後繼續 $percent%（$done/$total）';
+  }
+
+  @override
+  String trackingFailedPercent(int percent, int done, int total) {
+    return '檢查中斷，繼續 $percent%（$done/$total）';
+  }
+
+  @override
+  String trackingDoneNewWorks(int count) {
+    return '新作 $count 部';
+  }
+
+  @override
+  String get trackingInboxTitle => '新作';
+
+  @override
+  String get trackingInboxEmpty => '目前沒有新作';
+
+  @override
+  String get trackingStartCheck => '開始檢查';
+
+  @override
+  String get trackingRecheck => '重新檢查';
+
+  @override
+  String get trackingPause => '暫停';
+
+  @override
+  String get trackingResume => '繼續';
+
+  @override
+  String get trackingCancelCheck => '取消檢查';
+
+  @override
+  String trackingFoundSoFar(int count) {
+    return '已找到 $count 部新作';
+  }
+
+  @override
+  String get trackingSkippedTitle => '跳過的女優';
+
+  @override
+  String get trackingSkipVerification => '需要來源驗證';
+
+  @override
+  String get trackingSkipNoSource => '沒有可用的作品來源';
+
+  @override
+  String get trackingSkipScrapeInProgress => '有刮削工作進行中';
+
+  @override
+  String get trackingSkipActressRemoved => '已從收藏移除';
+
+  @override
+  String get trackingSkipError => '檢查失敗';
+
+  @override
+  String get trackingNote => '輕量檢查可能漏掉網站後來補上的舊作；需要完整結果時，仍可對單一女優完整刮削。';
+
+  @override
+  String get trackingMarkSeen => '標為已看';
+
+  @override
+  String get trackingMarkAllSeen => '全部標為已看';
+
+  @override
+  String get trackingDismiss => '忽略';
+
+  @override
+  String get trackingClearSeen => '清除已看';
+
+  @override
+  String get trackingOpenInbox => '查看新作';
+
+  @override
+  String get trackingNotificationTitle => '檢查新作中';
 }

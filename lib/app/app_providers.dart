@@ -5,6 +5,7 @@ import '../controllers/settings_controller.dart';
 import '../controllers/software_update_controller.dart';
 import '../core/database.dart';
 import '../services/data_transfer_service.dart';
+import '../services/new_work_tracking_controller.dart';
 import '../services/scrape_job_coordinator.dart';
 import '../services/software_update_installer.dart';
 import '../services/software_update_preferences.dart';
@@ -69,6 +70,17 @@ final updateCacheServiceProvider = Provider<UpdateCacheService>(
     preferences: ref.read(softwareUpdatePreferencesProvider),
   ),
 );
+
+final newWorkTrackingControllerProvider = Provider<NewWorkTrackingController>((
+  ref,
+) {
+  final controller = NewWorkTrackingController(
+    db: ref.read(appDatabaseProvider),
+    coordinator: ref.read(scrapeJobCoordinatorProvider),
+  );
+  ref.onDispose(controller.dispose);
+  return controller;
+});
 
 final scrapeJobCoordinatorProvider = Provider<ScrapeJobCoordinator>((ref) {
   final coordinator = ScrapeJobCoordinator(db: ref.read(appDatabaseProvider));

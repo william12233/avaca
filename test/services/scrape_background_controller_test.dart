@@ -1,10 +1,13 @@
 import 'dart:io';
+import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:avaca/core/database.dart';
+import 'package:avaca/models/new_work_tracking.dart';
 import 'package:avaca/models/scrape_job.dart';
+import 'package:avaca/services/new_work_tracking_controller.dart';
 import 'package:avaca/services/scrape_background_controller.dart';
 import 'package:avaca/services/scrape_job_coordinator.dart';
 import 'package:avaca/services/scrape_job_repository.dart';
@@ -116,6 +119,82 @@ void main() {
       }
     },
   );
+
+  test(
+    'tracking batch percentage drives the foreground notification',
+    () async {
+      final fixture = await _JobFixture.create();
+      try {
+        await fixture.repository.updateJob(
+          fixture.job.id,
+          state: ScrapeJobState.succeeded,
+          phase: ScrapeJobPhase.completed,
+        );
+        final now = DateTime.utc(2026, 12, 27);
+        final tracking = _FakeTrackingController(
+          db: fixture.db,
+          coordinator: fixture.coordinator,
+          fakeBatch: TrackingBatch(
+            id: 'batch-1',
+            state: TrackingBatchState.running,
+            totalCount: 50,
+            foundCount: 2,
+            createdAt: now,
+            updatedAt: now,
+            items: [
+              for (var i = 0; i < 50; i++)
+                TrackingBatchItem(
+                  batchId: 'batch-1',
+                  actressId: i + 1,
+                  actressName: 'Actress $i',
+                  state: i < 18
+                      ? TrackingItemState.completed
+                      : TrackingItemState.pending,
+                  updatedAt: now,
+                ),
+            ],
+          ),
+        );
+        final host = _FakeScrapeBackgroundHost();
+        final controller = ScrapeBackgroundController(
+          coordinator: fixture.coordinator,
+          trackingController: tracking,
+          host: host,
+        );
+        controller.setLocale(const Locale('zh', 'TW'));
+
+        await controller.synchronize();
+
+        expect(host.started, hasLength(1));
+        expect(host.started.single.progress.percent, 36);
+        expect(host.started.single.body, contains('36%（18/50）'));
+        expect(host.started.single.body, contains('涼森れむ'));
+        controller.dispose();
+        tracking.dispose();
+      } finally {
+        await fixture.dispose();
+      }
+    },
+  );
+}
+
+final class _FakeTrackingController extends NewWorkTrackingController {
+  _FakeTrackingController({
+    required super.db,
+    required super.coordinator,
+    required this.fakeBatch,
+  });
+
+  final TrackingBatch fakeBatch;
+
+  @override
+  TrackingBatch? get batch => fakeBatch;
+
+  @override
+  bool get isRunning => true;
+
+  @override
+  String? get currentActressName => '涼森れむ';
 }
 
 class _FakeScrapeBackgroundHost implements ScrapeBackgroundHost {

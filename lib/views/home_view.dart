@@ -12,6 +12,7 @@ import '../components/frame_image.dart';
 import '../components/local_work_image.dart';
 import '../components/app_glass_components.dart';
 import '../components/app_scaffold.dart';
+import '../components/new_work_tracking_button.dart';
 import '../components/random_work_dialog.dart';
 import '../controllers/home_controller.dart';
 import '../controllers/settings_controller.dart';
@@ -21,16 +22,28 @@ import '../core/layout.dart';
 import '../core/shapes.dart';
 import '../models/actress_label.dart';
 import '../models/global_search.dart';
+import '../models/new_work_tracking.dart';
+import '../services/new_work_tracking_controller.dart';
+import 'new_work_inbox_view.dart';
 import 'work_detail_view.dart';
 
 /// 首頁畫面。
 ///
 /// 負責顯示收藏資料、搜尋列、篩選排序選單，以及導向新增、設定與詳細頁。
 class HomeView extends StatefulWidget {
-  const HomeView({super.key, required this.db, this.settingsController});
+  const HomeView({
+    super.key,
+    required this.db,
+    this.settingsController,
+    this.trackingController,
+  });
 
   final AppDatabase db;
   final SettingsController? settingsController;
+
+  /// Manual new-work tracking entry point. Null in previews/tests that do
+  /// not exercise it, which hides the tracking row.
+  final NewWorkTrackingController? trackingController;
 
   @override
   State<HomeView> createState() => _HomeViewState();
@@ -207,6 +220,7 @@ class _HomeViewState extends State<HomeView> {
               : 0,
         ),
         _buildSearchBar(tokens),
+        _buildTrackingRow(tokens),
         Expanded(
           child: _activeSearchQuery.isEmpty
               ? _buildGalleryFuture(tokens)
@@ -284,6 +298,61 @@ class _HomeViewState extends State<HomeView> {
         ),
       ],
     );
+  }
+
+  /// Home is the collection root, so the manual new-work check lives here
+  /// as one compact row above the gallery: its label carries the honest
+  /// batch percentage, which an app-bar icon could not.
+  Widget _buildTrackingRow(AppLayoutTokens tokens) {
+    final tracking = widget.trackingController;
+    if (tracking == null) return const SizedBox.shrink();
+    return ListenableBuilder(
+      listenable: tracking,
+      builder: (context, _) => Padding(
+        padding: EdgeInsets.fromLTRB(
+          tokens.gridPadding.left + 5,
+          tokens.gridGap,
+          tokens.gridPadding.right + 5,
+          0,
+        ),
+        child: NewWorkTrackingButton(
+          batch: tracking.batch,
+          unseenCount: tracking.unseenCount,
+          currentActressName: tracking.currentActressName,
+          onPrimaryTap: () => unawaited(_onTrackingPrimaryTap()),
+          onInboxTap: () => unawaited(_openTrackingInbox()),
+          onRecheckTap: () => unawaited(tracking.start()),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _onTrackingPrimaryTap() async {
+    final tracking = widget.trackingController;
+    if (tracking == null) return;
+    _dismissKeyboard();
+    switch (tracking.batch?.state) {
+      case TrackingBatchState.running || TrackingBatchState.completed:
+        await _openTrackingInbox();
+      case TrackingBatchState.paused ||
+          TrackingBatchState.rateLimited ||
+          TrackingBatchState.failed:
+        await tracking.resume();
+      case TrackingBatchState.cancelled || null:
+        await tracking.start();
+    }
+  }
+
+  Future<void> _openTrackingInbox() async {
+    final tracking = widget.trackingController;
+    if (tracking == null) return;
+    _dismissKeyboard();
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => NewWorkInboxView(db: widget.db, controller: tracking),
+      ),
+    );
+    if (mounted) refreshGallery();
   }
 
   Widget _buildGalleryFuture(AppLayoutTokens tokens) {

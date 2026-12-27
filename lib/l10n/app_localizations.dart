@@ -3157,6 +3157,174 @@ abstract class AppLocalizations {
   /// In zh_TW, this message translates to:
   /// **'已找到 {count} 個候選'**
   String scrapeJobFoundCandidates(int count);
+
+  /// No description provided for @trackingCheckNewWorks.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'檢查新作'**
+  String get trackingCheckNewWorks;
+
+  /// No description provided for @trackingChecking.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'檢查中 {percent}%（{done}/{total}）'**
+  String trackingChecking(int percent, int done, int total);
+
+  /// No description provided for @trackingCheckingActress.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'檢查中 {percent}%（{done}/{total}）· {name}'**
+  String trackingCheckingActress(int percent, int done, int total, String name);
+
+  /// No description provided for @trackingResumePercent.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'繼續檢查 {percent}%（{done}/{total}）'**
+  String trackingResumePercent(int percent, int done, int total);
+
+  /// No description provided for @trackingRateLimitedPercent.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'來源限流，稍後繼續 {percent}%（{done}/{total}）'**
+  String trackingRateLimitedPercent(int percent, int done, int total);
+
+  /// No description provided for @trackingFailedPercent.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'檢查中斷，繼續 {percent}%（{done}/{total}）'**
+  String trackingFailedPercent(int percent, int done, int total);
+
+  /// No description provided for @trackingDoneNewWorks.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'新作 {count} 部'**
+  String trackingDoneNewWorks(int count);
+
+  /// No description provided for @trackingInboxTitle.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'新作'**
+  String get trackingInboxTitle;
+
+  /// No description provided for @trackingInboxEmpty.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'目前沒有新作'**
+  String get trackingInboxEmpty;
+
+  /// No description provided for @trackingStartCheck.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'開始檢查'**
+  String get trackingStartCheck;
+
+  /// No description provided for @trackingRecheck.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'重新檢查'**
+  String get trackingRecheck;
+
+  /// No description provided for @trackingPause.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'暫停'**
+  String get trackingPause;
+
+  /// No description provided for @trackingResume.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'繼續'**
+  String get trackingResume;
+
+  /// No description provided for @trackingCancelCheck.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'取消檢查'**
+  String get trackingCancelCheck;
+
+  /// No description provided for @trackingFoundSoFar.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'已找到 {count} 部新作'**
+  String trackingFoundSoFar(int count);
+
+  /// No description provided for @trackingSkippedTitle.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'跳過的女優'**
+  String get trackingSkippedTitle;
+
+  /// No description provided for @trackingSkipVerification.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'需要來源驗證'**
+  String get trackingSkipVerification;
+
+  /// No description provided for @trackingSkipNoSource.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'沒有可用的作品來源'**
+  String get trackingSkipNoSource;
+
+  /// No description provided for @trackingSkipScrapeInProgress.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'有刮削工作進行中'**
+  String get trackingSkipScrapeInProgress;
+
+  /// No description provided for @trackingSkipActressRemoved.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'已從收藏移除'**
+  String get trackingSkipActressRemoved;
+
+  /// No description provided for @trackingSkipError.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'檢查失敗'**
+  String get trackingSkipError;
+
+  /// No description provided for @trackingNote.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'輕量檢查可能漏掉網站後來補上的舊作；需要完整結果時，仍可對單一女優完整刮削。'**
+  String get trackingNote;
+
+  /// No description provided for @trackingMarkSeen.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'標為已看'**
+  String get trackingMarkSeen;
+
+  /// No description provided for @trackingMarkAllSeen.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'全部標為已看'**
+  String get trackingMarkAllSeen;
+
+  /// No description provided for @trackingDismiss.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'忽略'**
+  String get trackingDismiss;
+
+  /// No description provided for @trackingClearSeen.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'清除已看'**
+  String get trackingClearSeen;
+
+  /// No description provided for @trackingOpenInbox.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'查看新作'**
+  String get trackingOpenInbox;
+
+  /// No description provided for @trackingNotificationTitle.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'檢查新作中'**
+  String get trackingNotificationTitle;
 }
 
 class _AppLocalizationsDelegate

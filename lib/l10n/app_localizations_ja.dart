@@ -1655,6 +1655,110 @@ class AppLocalizationsJa extends AppLocalizations {
   String scrapeJobFoundCandidates(int count) {
     return '候補 $count 件を発見';
   }
+
+  @override
+  String get trackingCheckNewWorks => '新作をチェック';
+
+  @override
+  String trackingChecking(int percent, int done, int total) {
+    return 'チェック中 $percent%（$done/$total）';
+  }
+
+  @override
+  String trackingCheckingActress(
+    int percent,
+    int done,
+    int total,
+    String name,
+  ) {
+    return 'チェック中 $percent%（$done/$total）· $name';
+  }
+
+  @override
+  String trackingResumePercent(int percent, int done, int total) {
+    return 'チェックを再開 $percent%（$done/$total）';
+  }
+
+  @override
+  String trackingRateLimitedPercent(int percent, int done, int total) {
+    return 'レート制限中、後で再開 $percent%（$done/$total）';
+  }
+
+  @override
+  String trackingFailedPercent(int percent, int done, int total) {
+    return 'チェック中断、再開 $percent%（$done/$total）';
+  }
+
+  @override
+  String trackingDoneNewWorks(int count) {
+    return '新作 $count 本';
+  }
+
+  @override
+  String get trackingInboxTitle => '新作';
+
+  @override
+  String get trackingInboxEmpty => '新作はまだありません';
+
+  @override
+  String get trackingStartCheck => 'チェック開始';
+
+  @override
+  String get trackingRecheck => '再チェック';
+
+  @override
+  String get trackingPause => '一時停止';
+
+  @override
+  String get trackingResume => '再開';
+
+  @override
+  String get trackingCancelCheck => 'チェックをキャンセル';
+
+  @override
+  String trackingFoundSoFar(int count) {
+    return '新作 $count 本が見つかりました';
+  }
+
+  @override
+  String get trackingSkippedTitle => 'スキップした女優';
+
+  @override
+  String get trackingSkipVerification => 'ソースの認証が必要です';
+
+  @override
+  String get trackingSkipNoSource => '利用できる作品ソースがありません';
+
+  @override
+  String get trackingSkipScrapeInProgress => 'スクレイピング作業が進行中です';
+
+  @override
+  String get trackingSkipActressRemoved => 'コレクションから削除済み';
+
+  @override
+  String get trackingSkipError => 'チェックに失敗しました';
+
+  @override
+  String get trackingNote =>
+      'この軽量チェックでは、サイトが後から追加した旧作を見逃す場合があります。完全な結果が必要な場合は、女優ごとにフルスクレイピングしてください。';
+
+  @override
+  String get trackingMarkSeen => '既読にする';
+
+  @override
+  String get trackingMarkAllSeen => 'すべて既読にする';
+
+  @override
+  String get trackingDismiss => '無視';
+
+  @override
+  String get trackingClearSeen => '既読をクリア';
+
+  @override
+  String get trackingOpenInbox => '新作を見る';
+
+  @override
+  String get trackingNotificationTitle => '新作をチェック中';
 }
 
 /// The translations for Japanese, as used in Japan (`ja_JP`).
@@ -3308,4 +3412,108 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String scrapeJobFoundCandidates(int count) {
     return '候補 $count 件を発見';
   }
+
+  @override
+  String get trackingCheckNewWorks => '新作をチェック';
+
+  @override
+  String trackingChecking(int percent, int done, int total) {
+    return 'チェック中 $percent%（$done/$total）';
+  }
+
+  @override
+  String trackingCheckingActress(
+    int percent,
+    int done,
+    int total,
+    String name,
+  ) {
+    return 'チェック中 $percent%（$done/$total）· $name';
+  }
+
+  @override
+  String trackingResumePercent(int percent, int done, int total) {
+    return 'チェックを再開 $percent%（$done/$total）';
+  }
+
+  @override
+  String trackingRateLimitedPercent(int percent, int done, int total) {
+    return 'レート制限中、後で再開 $percent%（$done/$total）';
+  }
+
+  @override
+  String trackingFailedPercent(int percent, int done, int total) {
+    return 'チェック中断、再開 $percent%（$done/$total）';
+  }
+
+  @override
+  String trackingDoneNewWorks(int count) {
+    return '新作 $count 本';
+  }
+
+  @override
+  String get trackingInboxTitle => '新作';
+
+  @override
+  String get trackingInboxEmpty => '新作はまだありません';
+
+  @override
+  String get trackingStartCheck => 'チェック開始';
+
+  @override
+  String get trackingRecheck => '再チェック';
+
+  @override
+  String get trackingPause => '一時停止';
+
+  @override
+  String get trackingResume => '再開';
+
+  @override
+  String get trackingCancelCheck => 'チェックをキャンセル';
+
+  @override
+  String trackingFoundSoFar(int count) {
+    return '新作 $count 本が見つかりました';
+  }
+
+  @override
+  String get trackingSkippedTitle => 'スキップした女優';
+
+  @override
+  String get trackingSkipVerification => 'ソースの認証が必要です';
+
+  @override
+  String get trackingSkipNoSource => '利用できる作品ソースがありません';
+
+  @override
+  String get trackingSkipScrapeInProgress => 'スクレイピング作業が進行中です';
+
+  @override
+  String get trackingSkipActressRemoved => 'コレクションから削除済み';
+
+  @override
+  String get trackingSkipError => 'チェックに失敗しました';
+
+  @override
+  String get trackingNote =>
+      'この軽量チェックでは、サイトが後から追加した旧作を見逃す場合があります。完全な結果が必要な場合は、女優ごとにフルスクレイピングしてください。';
+
+  @override
+  String get trackingMarkSeen => '既読にする';
+
+  @override
+  String get trackingMarkAllSeen => 'すべて既読にする';
+
+  @override
+  String get trackingDismiss => '無視';
+
+  @override
+  String get trackingClearSeen => '既読をクリア';
+
+  @override
+  String get trackingOpenInbox => '新作を見る';
+
+  @override
+  String get trackingNotificationTitle => '新作をチェック中';
 }

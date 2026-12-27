@@ -7,7 +7,10 @@ import 'package:flutter/widgets.dart';
 
 import '../core/platform_adapter.dart';
 import '../l10n/app_localizations.dart';
+import '../models/new_work_tracking.dart';
 import '../models/scrape_job.dart';
+import '../models/work_scrape_options.dart';
+import 'new_work_tracking_controller.dart';
 import 'scrape_job_coordinator.dart';
 
 /// The progress representation used by the Android notification.
@@ -207,12 +210,17 @@ ScrapeBackgroundHost createScrapeBackgroundHost() {
 class ScrapeBackgroundController {
   ScrapeBackgroundController({
     required this.coordinator,
+    this.trackingController,
     this.host,
     this.onNotificationTap,
   }) : _host = host ?? createScrapeBackgroundHost(),
        _localizations = _localizationsFor(null);
 
   final ScrapeJobCoordinator coordinator;
+
+  /// When a tracking batch is running, the notification shows the batch
+  /// percentage (settled actresses / total) instead of per-job progress.
+  final NewWorkTrackingController? trackingController;
   final ScrapeBackgroundHost? host;
   final void Function(String jobId)? onNotificationTap;
 
@@ -242,6 +250,7 @@ class ScrapeBackgroundController {
     if (_attached || _disposed) return;
     _attached = true;
     coordinator.addListener(_handleCoordinatorChanged);
+    trackingController?.addListener(_handleCoordinatorChanged);
     _notificationTapSubscription = _host.notificationTaps.listen(
       _handleNotificationTap,
     );
@@ -313,9 +322,10 @@ class ScrapeBackgroundController {
   Future<void> _synchronizeOnce() async {
     final jobs = await coordinator.listJobs();
     final runnable = _selectRunnableJob(jobs);
-    if (runnable != null) {
+    final trackingPayload = _trackingPayload(runnable);
+    if (runnable != null || trackingPayload != null) {
       _lastVerificationJobId = null;
-      final payload = _payloadFor(runnable);
+      final payload = trackingPayload ?? _payloadFor(runnable!);
       if (!_permissionRequested) {
         _permissionRequested = true;
         try {
@@ -402,6 +412,42 @@ class ScrapeBackgroundController {
     return null;
   }
 
+  /// Batch-percentage payload while tracking runs, including the gaps
+  /// between actresses when no scrape job is runnable. A manual job
+  /// running alongside (the batch yields to it) keeps its own payload.
+  ScrapeNotificationPayload? _trackingPayload(ScrapeJob? runnable) {
+    final tracking = trackingController;
+    final batch = tracking?.batch;
+    if (tracking == null ||
+        batch == null ||
+        !tracking.isRunning ||
+        batch.state != TrackingBatchState.running) {
+      return null;
+    }
+    if (runnable != null &&
+        !WorkScrapeOptions.decode(runnable.optionsSnapshot).trackingCheck) {
+      return null;
+    }
+    final name = tracking.currentActressName;
+    return ScrapeNotificationPayload(
+      jobId: runnable?.id ?? batch.currentItem?.jobId ?? '',
+      title: _localizations.trackingNotificationTitle,
+      body: name == null || name.isEmpty
+          ? _localizations.trackingChecking(
+              batch.percent,
+              batch.settledCount,
+              batch.totalCount,
+            )
+          : _localizations.trackingCheckingActress(
+              batch.percent,
+              batch.settledCount,
+              batch.totalCount,
+              name,
+            ),
+      progress: ScrapeNotificationProgress(percent: batch.percent),
+    );
+  }
+
   ScrapeNotificationPayload _payloadFor(ScrapeJob job) {
     return ScrapeNotificationPayload(
       jobId: job.id,
@@ -449,7 +495,10 @@ class ScrapeBackgroundController {
     _disposed = true;
     _syncTimer?.cancel();
     _syncTimer = null;
-    if (_attached) coordinator.removeListener(_handleCoordinatorChanged);
+    if (_attached) {
+      coordinator.removeListener(_handleCoordinatorChanged);
+      trackingController?.removeListener(_handleCoordinatorChanged);
+    }
     unawaited(_notificationTapSubscription?.cancel());
     _notificationTapSubscription = null;
     unawaited(_host.dispose());

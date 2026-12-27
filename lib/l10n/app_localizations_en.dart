@@ -1703,4 +1703,108 @@ class AppLocalizationsEn extends AppLocalizations {
   String scrapeJobFoundCandidates(int count) {
     return '$count candidates found';
   }
+
+  @override
+  String get trackingCheckNewWorks => 'Check for new works';
+
+  @override
+  String trackingChecking(int percent, int done, int total) {
+    return 'Checking $percent% ($done/$total)';
+  }
+
+  @override
+  String trackingCheckingActress(
+    int percent,
+    int done,
+    int total,
+    String name,
+  ) {
+    return 'Checking $percent% ($done/$total) · $name';
+  }
+
+  @override
+  String trackingResumePercent(int percent, int done, int total) {
+    return 'Resume check $percent% ($done/$total)';
+  }
+
+  @override
+  String trackingRateLimitedPercent(int percent, int done, int total) {
+    return 'Rate limited, resume later $percent% ($done/$total)';
+  }
+
+  @override
+  String trackingFailedPercent(int percent, int done, int total) {
+    return 'Check interrupted, resume $percent% ($done/$total)';
+  }
+
+  @override
+  String trackingDoneNewWorks(int count) {
+    return '$count new works';
+  }
+
+  @override
+  String get trackingInboxTitle => 'New works';
+
+  @override
+  String get trackingInboxEmpty => 'No new works yet';
+
+  @override
+  String get trackingStartCheck => 'Start check';
+
+  @override
+  String get trackingRecheck => 'Check again';
+
+  @override
+  String get trackingPause => 'Pause';
+
+  @override
+  String get trackingResume => 'Resume';
+
+  @override
+  String get trackingCancelCheck => 'Cancel check';
+
+  @override
+  String trackingFoundSoFar(int count) {
+    return '$count new works found so far';
+  }
+
+  @override
+  String get trackingSkippedTitle => 'Skipped performers';
+
+  @override
+  String get trackingSkipVerification => 'Source verification required';
+
+  @override
+  String get trackingSkipNoSource => 'No usable work source';
+
+  @override
+  String get trackingSkipScrapeInProgress => 'A scrape job is in progress';
+
+  @override
+  String get trackingSkipActressRemoved => 'Removed from the collection';
+
+  @override
+  String get trackingSkipError => 'Check failed';
+
+  @override
+  String get trackingNote =>
+      'This lightweight check can miss older works a site adds later; run a full scrape for one performer when you need complete results.';
+
+  @override
+  String get trackingMarkSeen => 'Mark as seen';
+
+  @override
+  String get trackingMarkAllSeen => 'Mark all as seen';
+
+  @override
+  String get trackingDismiss => 'Ignore';
+
+  @override
+  String get trackingClearSeen => 'Clear seen';
+
+  @override
+  String get trackingOpenInbox => 'View new works';
+
+  @override
+  String get trackingNotificationTitle => 'Checking for new works';
 }
