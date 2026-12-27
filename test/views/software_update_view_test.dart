@@ -111,11 +111,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(AlertDialog), findsOneWidget);
-      expect(find.text('Update available'), findsOneWidget);
+      expect(find.text('AVACA 0.8.2'), findsOneWidget);
       expect(
         find.descendant(
           of: find.byType(AlertDialog),
-          matching: find.text('0.8.1'),
+          matching: find.text('0.8.1 \u2192 0.8.2'),
         ),
         findsOneWidget,
       );
@@ -136,6 +136,77 @@ void main() {
       );
     },
   );
+
+  testWidgets(
+    'update dialog shows version, scrollable bullets, equal buttons',
+    (tester) async {
+      final notes = List.generate(30, (i) => '- Change number ${i + 1}');
+      final controller = await _buildController(
+        releaseBody: '## Notes\n${notes.join('\n')}',
+      );
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(_SettingsHarness(controller: controller));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('System & About'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Software update'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('software-update-check')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('AVACA 0.8.2'), findsOneWidget);
+      expect(find.text('0.8.1 → 0.8.2'), findsOneWidget);
+      expect(find.text('Change number 1'), findsOneWidget);
+      final notesView = find.byKey(const ValueKey('software-update-notes'));
+      expect(notesView, findsOneWidget);
+      expect(
+        tester.getSize(notesView).height,
+        lessThanOrEqualTo(240),
+        reason: 'bullet area height must stay bounded',
+      );
+      // Bullets scroll inside their bounded area.
+      await tester.drag(notesView, const Offset(0, -400));
+      await tester.pumpAndSettle();
+      expect(find.text('Change number 30'), findsOneWidget);
+
+      final closeSize = tester.getSize(
+        find.ancestor(
+          of: find.text('Later'),
+          matching: find.byType(OutlinedButton),
+        ),
+      );
+      final updateSize = tester.getSize(
+        find.byKey(const ValueKey('software-update-now')),
+      );
+      expect(closeSize.width, closeTo(updateSize.width, 0.5));
+      expect(closeSize.height, closeTo(updateSize.height, 0.5));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('update dialog omits notes area for a non-bullet body', (
+    tester,
+  ) async {
+    final controller = await _buildController(
+      releaseBody: 'Old style release without bullets.',
+    );
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(_SettingsHarness(controller: controller));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('System & About'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Software update'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('software-update-check')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('AVACA 0.8.2'), findsOneWidget);
+    expect(find.byKey(const ValueKey('software-update-notes')), findsNothing);
+    expect(find.text('Old style release without bullets.'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('download progress indicator follows intermediate percentages', (
     tester,
@@ -275,7 +346,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Update available'), findsOneWidget);
+    expect(find.text('AVACA 0.8.2'), findsOneWidget);
     final backdrop = find.descendant(
       of: find.byType(Dialog),
       matching: find.byType(BackdropFilter),
@@ -293,6 +364,7 @@ void main() {
 
 Future<SoftwareUpdateController> _buildController({
   _FakeInstaller? installer,
+  String? releaseBody,
   Future<DownloadedUpdate> Function(
     SoftwareUpdateResult result, {
     UpdateProgressCallback? onProgress,
@@ -323,6 +395,7 @@ Future<SoftwareUpdateController> _buildController({
     return http.Response(
       jsonEncode({
         'tag_name': 'v0.8.2',
+        'body': ?releaseBody,
         'draft': false,
         'prerelease': false,
         'assets': [

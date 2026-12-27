@@ -35,9 +35,21 @@ archive 不屬於 workflow 資產清單。
 GitHub Release 的 SHA-256 與 ZIP 內容，再替換程式；收藏資料仍保存在
 `%LOCALAPPDATA%\AVACA`，不會被更新覆寫。
 
+## Release Notes
+
+每一版都必須附簡單條列的更新說明，格式比照 WMP：
+
+- 檔案固定為 `docs/release-notes-X.Y.Z.md`（`X.Y.Z` 與 tag 版本一致）。
+- 內容以條列行（`-`、`*` 或 `•` 開頭）逐項列出本版變更，一項一行、講人話。
+- `release.yml` 在 metadata 階段檢查此檔案：缺檔或沒有任何條列行，
+  workflow 直接失敗，不建置也不發布；沒有 `--generate-notes` 後備。
+- GitHub Release 的 body 就是這份檔案；應用內更新彈窗會把條列逐項顯示
+  在可捲動區域。舊版沒有條列 body 時，彈窗只顯示版本，不顯示說明區。
+
 ## 發布方式
 
 1. 更新 `pubspec.yaml` 的版本與遞增 build number。
-2. 建立並推送對應的 `vX.Y.Z` tag。
-3. 由 `release.yml` 建置兩個平台、產生 checksum 並發布 GitHub Release。
-4. 以 workflow 的資產清單與 checksum 驗證結果作為發布完成條件；不要手動補檔或改名。
+2. 寫好 `docs/release-notes-X.Y.Z.md` 條列說明並一併 commit。
+3. 建立並推送對應的 `vX.Y.Z` tag。
+4. 由 `release.yml` 建置兩個平台、產生 checksum 並發布 GitHub Release。
+5. 以 workflow 的資產清單與 checksum 驗證結果作為發布完成條件；不要手動補檔或改名。

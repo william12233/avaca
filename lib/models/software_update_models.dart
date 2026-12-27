@@ -114,7 +114,68 @@ class SoftwareRelease {
     required this.tagName,
     required this.version,
     required this.assets,
+    this.notes = const [],
   });
+
+  /// Parses a GitHub release body into plain bullet lines.
+  ///
+  /// Accepts `-`, `*`, and `•` bullets, strips markdown emphasis, links,
+  /// inline code, and headings, and ignores every non-bullet line, so an
+  /// old release with an empty or prose-only body yields no notes instead
+  /// of fake content. Indented continuation lines join the bullet above.
+  static List<String> parseReleaseNotes(String? body) {
+    if (body == null || body.trim().isEmpty) return const [];
+    final bulletPattern = RegExp(r'^\s*[-*•]\s+(.*)$');
+    final notes = <String>[];
+    for (final rawLine in body.split('\n')) {
+      final line = rawLine.trimRight();
+      final bullet = bulletPattern.firstMatch(line);
+      if (bullet != null) {
+        final text = _stripMarkdown(bullet.group(1)!);
+        if (text.isNotEmpty) notes.add(text);
+        continue;
+      }
+      final continuation = line.trim();
+      if (continuation.isEmpty ||
+          notes.isEmpty ||
+          !line.startsWith(RegExp(r'\s')) ||
+          continuation.startsWith('#')) {
+        continue;
+      }
+      final text = _stripMarkdown(continuation);
+      if (text.isNotEmpty) {
+        notes[notes.length - 1] = '${notes.last} $text';
+      }
+    }
+    return List.unmodifiable(notes);
+  }
+
+  static String _stripMarkdown(String value) {
+    var text = value.trim();
+    text = text.replaceAll(RegExp(r'^#{1,6}\s+'), '');
+    // Images keep their alt text; links keep their label.
+    text = text.replaceAllMapped(
+      RegExp(r'!\[([^\]]*)\]\([^)]*\)'),
+      (match) => match.group(1)!,
+    );
+    text = text.replaceAllMapped(
+      RegExp(r'\[([^\]]+)\]\([^)]*\)'),
+      (match) => match.group(1)!,
+    );
+    text = text.replaceAllMapped(
+      RegExp(r'\[([^\]]+)\]\[[^\]]*\]'),
+      (match) => match.group(1)!,
+    );
+    text = text.replaceAll(RegExp(r'<[^>]+>'), '');
+    text = text.replaceAll('**', '').replaceAll('__', '');
+    text = text.replaceAll('~~', '').replaceAll('`', '');
+    // Single-asterisk emphasis, without eating a lone multiplication sign.
+    text = text.replaceAllMapped(
+      RegExp(r'\*([^*\s][^*]*)\*'),
+      (match) => match.group(1)!,
+    );
+    return text.replaceAll(RegExp(r'\s+'), ' ').trim();
+  }
 
   factory SoftwareRelease.fromJson(Map<String, dynamic> json) {
     final tagName = json['tag_name'];
@@ -142,16 +203,22 @@ class SoftwareRelease {
       );
     }
 
+    final body = json['body'];
     return SoftwareRelease(
       tagName: tagName,
       version: version,
       assets: List.unmodifiable(assets),
+      notes: parseReleaseNotes(body is String ? body : null),
     );
   }
 
   final String tagName;
   final SemanticVersion version;
   final List<ReleaseAsset> assets;
+
+  /// Plain bullet lines parsed from the GitHub release body; empty when
+  /// the release has no bullet notes.
+  final List<String> notes;
 }
 
 enum UpdateStatus {

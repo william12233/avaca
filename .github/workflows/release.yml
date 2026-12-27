@@ -62,6 +62,23 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "version_code=$version_code" >> "$GITHUB_OUTPUT"
 
+      - name: Validate release notes bullets
+        shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          notes_file="docs/release-notes-$VERSION.md"
+          if [[ ! -f "$notes_file" ]]; then
+            echo "Missing release notes: $notes_file" >&2
+            echo "Every release must ship simple bullet notes; see docs/release.md." >&2
+            exit 1
+          fi
+          if ! grep -Eq '^[[:space:]]*[-*•][[:space:]]+[^[:space:]]' "$notes_file"; then
+            echo "Release notes contain no bullet lines: $notes_file" >&2
+            exit 1
+          fi
+
   android:
     name: Android ARMv8-A APK
     needs: metadata
@@ -327,22 +344,17 @@ jobs:
           tag="${{ needs.metadata.outputs.tag }}"
           version="${{ needs.metadata.outputs.version }}"
           notes_file="$GITHUB_WORKSPACE/docs/release-notes-$version.md"
-          create_notes_args=(--generate-notes)
-          if [[ -f "$notes_file" ]]; then
-            create_notes_args=(--notes-file "$notes_file")
+          if [[ ! -f "$notes_file" ]] || \
+              ! grep -Eq '^[[:space:]]*[-*•][[:space:]]+[^[:space:]]' "$notes_file"; then
+            echo "Release notes must exist with bullet lines: $notes_file" >&2
+            exit 1
           fi
 
           if gh release view "$tag" --repo "$GH_REPO" >/dev/null 2>&1; then
-            if [[ -f "$notes_file" ]]; then
-              gh release edit "$tag" \
-                --repo "$GH_REPO" \
-                --title "AVACA $version" \
-                --notes-file "$notes_file"
-            else
-              gh release edit "$tag" \
-                --repo "$GH_REPO" \
-                --title "AVACA $version"
-            fi
+            gh release edit "$tag" \
+              --repo "$GH_REPO" \
+              --title "AVACA $version" \
+              --notes-file "$notes_file"
             gh release upload "$tag" \
               --repo "$GH_REPO" \
               "dist/avaca-$version-arm64-v8a.apk" \
@@ -358,5 +370,5 @@ jobs:
               "dist/avaca-$version.zip" \
               "dist/avaca-$version.zip.sha256" \
               --title "AVACA $version" \
-              "${create_notes_args[@]}"
+              --notes-file "$notes_file"
           fi

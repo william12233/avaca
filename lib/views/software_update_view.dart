@@ -7,6 +7,7 @@ import '../components/app_glass_components.dart';
 import '../controllers/software_update_controller.dart';
 import '../core/app_motion.dart';
 import '../core/layout.dart';
+import '../core/shapes.dart';
 import '../models/software_update_models.dart';
 
 class SoftwareUpdateView extends StatefulWidget {
@@ -143,59 +144,53 @@ Future<void> showSoftwareUpdateDialog(
               ? _failureDescription(l10n, controller.error ?? liveResult.error)
               : null;
           final release = liveResult.release;
-          final content = switch (status) {
-            UpdateStatus.downloading => _DownloadProgressView(
-              progress: controller.downloadProgress,
-            ),
-            UpdateStatus.updateAvailable ||
-            UpdateStatus.upToDate ||
-            UpdateStatus.unavailable when release != null => Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 6,
-              children: [
-                _VersionRow(
-                  label: l10n.currentVersion,
-                  value: liveResult.current.version,
+          final showRelease =
+              release != null &&
+              (status == UpdateStatus.updateAvailable ||
+                  status == UpdateStatus.upToDate ||
+                  status == UpdateStatus.unavailable);
+          final content = Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 10,
+            children: [
+              if (status == UpdateStatus.downloading)
+                _DownloadProgressView(progress: controller.downloadProgress)
+              else if (showRelease) ...[
+                Text(
+                  '${liveResult.current.version} \u2192 ${release.version}',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
                 ),
-                _VersionRow(
-                  label: l10n.latestVersion,
-                  value: release.version.toString(),
-                ),
+                if (release.notes.isNotEmpty)
+                  _ReleaseNotesView(notes: release.notes),
                 if (canUpdate)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text(
-                      l10n.updateDataPreserved,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
+                  Text(
+                    l10n.updateDataPreserved,
+                    style: Theme.of(context).textTheme.bodySmall,
                   ),
-              ],
-            ),
-            _ when failure != null => Text(failure),
-            _ => null,
-          };
+              ] else if (failure != null)
+                Text(failure),
+              _UpdateDialogActions(
+                canUpdate: canUpdate,
+                closeEnabled: !controller.isBusy,
+                onClose: () => Navigator.pop(dialogContext),
+                onUpdate: () => unawaited(
+                  _startUpdate(hostContext, dialogContext, controller),
+                ),
+              ),
+            ],
+          );
           return appAlertDialog(
             context,
             scrollable: true,
-            title: Text(_statusTitle(l10n, status, failure: failure)),
+            title: Text(
+              status == UpdateStatus.updateAvailable && release != null
+                  ? 'AVACA ${release.version}'
+                  : _statusTitle(l10n, status, failure: failure),
+            ),
             content: content,
-            actions: [
-              TextButton(
-                onPressed: controller.isBusy
-                    ? null
-                    : () => Navigator.pop(dialogContext),
-                child: Text(l10n.updateLater),
-              ),
-              if (canUpdate)
-                FilledButton(
-                  key: const ValueKey('software-update-now'),
-                  onPressed: () => unawaited(
-                    _startUpdate(hostContext, dialogContext, controller),
-                  ),
-                  child: Text(l10n.updateNow),
-                ),
-            ],
           );
         },
       );
@@ -263,6 +258,95 @@ Future<void> _showInstallPermission(BuildContext context) {
       ],
     ),
   );
+}
+
+/// Scrollable release-note bullets with a bounded height, sitting between
+/// the version line and the dialog actions.
+class _ReleaseNotesView extends StatelessWidget {
+  const _ReleaseNotesView({required this.notes});
+
+  final List<String> notes;
+
+  @override
+  Widget build(BuildContext context) {
+    final textStyle = Theme.of(context).textTheme.bodyMedium;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxHeight: 240),
+      child: Scrollbar(
+        child: SingleChildScrollView(
+          key: const ValueKey('software-update-notes'),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 4,
+            children: [
+              for (final note in notes)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('•  ', style: textStyle),
+                    Expanded(child: Text(note, style: textStyle)),
+                  ],
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Equal-size close/update buttons with matching frames.
+class _UpdateDialogActions extends StatelessWidget {
+  const _UpdateDialogActions({
+    required this.canUpdate,
+    required this.closeEnabled,
+    required this.onClose,
+    required this.onUpdate,
+  });
+
+  final bool canUpdate;
+  final bool closeEnabled;
+  final VoidCallback onClose;
+  final VoidCallback onUpdate;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colorScheme = Theme.of(context).colorScheme;
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AppShapeTokens.inputRadius),
+    );
+    const minimumSize = Size(0, 40);
+    return Row(
+      spacing: 8,
+      children: [
+        Expanded(
+          child: OutlinedButton(
+            onPressed: closeEnabled ? onClose : null,
+            style: OutlinedButton.styleFrom(
+              minimumSize: minimumSize,
+              shape: shape,
+              side: BorderSide(color: colorScheme.outline),
+            ),
+            child: Text(l10n.updateLater),
+          ),
+        ),
+        if (canUpdate)
+          Expanded(
+            child: FilledButton(
+              key: const ValueKey('software-update-now'),
+              onPressed: onUpdate,
+              style: FilledButton.styleFrom(
+                minimumSize: minimumSize,
+                shape: shape,
+                side: BorderSide(color: colorScheme.primary),
+              ),
+              child: Text(l10n.updateNow),
+            ),
+          ),
+      ],
+    );
+  }
 }
 
 class _VersionRow extends StatelessWidget {
