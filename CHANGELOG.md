@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.7.16 - 2026-12-28
+
+- Add a per-actress "include in new-work check" switch on the actress page,
+  on by default; retired performers can be switched off and are skipped by
+  the batch check.
+- Speed up the new-work check: works decisively excluded by category
+  settings are remembered, so repeat checks stop paging early instead of
+  re-scanning the whole catalog and re-fetching detail and category
+  evidence for every excluded candidate; two actresses are now checked at
+  once without raising per-host request rates.
+- Show per-actress diagnostics in the check result: duration, catalog
+  works discovered, and candidates actually processed.
+
 ## 1.7.15 - 2026-12-27
 
 - Search the whole collection from home: actresses by name, alias, or tag,

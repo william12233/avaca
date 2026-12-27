@@ -595,5 +595,11 @@
   "trackingDismiss": "Ignore",
   "trackingClearSeen": "Clear seen",
   "trackingOpenInbox": "View new works",
-  "trackingNotificationTitle": "Checking for new works"
+  "trackingNotificationTitle": "Checking for new works",
+  "trackingIncludeActress": "Include in new-work check",
+  "trackingIncludeActressHint": "Turn off for retired performers",
+  "trackingExcludedCount": "{count} excluded (sync off)",
+  "@trackingExcludedCount": {"placeholders": {"count": {"type": "int"}}},
+  "trackingItemDiagnostic": "{seconds}s · catalog {discovered} · processed {processed} (excluded {excluded})",
+  "@trackingItemDiagnostic": {"placeholders": {"seconds": {"type": "int"}, "discovered": {"type": "int"}, "processed": {"type": "int"}, "excluded": {"type": "int"}}}
 }

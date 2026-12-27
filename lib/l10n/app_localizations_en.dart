@@ -1807,4 +1807,25 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get trackingNotificationTitle => 'Checking for new works';
+
+  @override
+  String get trackingIncludeActress => 'Include in new-work check';
+
+  @override
+  String get trackingIncludeActressHint => 'Turn off for retired performers';
+
+  @override
+  String trackingExcludedCount(int count) {
+    return '$count excluded (sync off)';
+  }
+
+  @override
+  String trackingItemDiagnostic(
+    int seconds,
+    int discovered,
+    int processed,
+    int excluded,
+  ) {
+    return '${seconds}s · catalog $discovered · processed $processed (excluded $excluded)';
+  }
 }

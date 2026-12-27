@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/cupertino.dart';
 
@@ -623,10 +624,63 @@ class _DetailViewState extends State<DetailView> {
             radius: controlRadius,
           ),
           const SizedBox(height: 12),
+          _buildTrackingSwitch(radius: controlRadius),
           if (isEditing) ...[
             const SizedBox(height: 12),
             _buildPhotoEditRow(radius: controlRadius),
           ],
+        ],
+      ),
+    );
+  }
+
+  /// Per-actress opt-out for the batch new-work check, placed in the
+  /// blank space under the works/rating actions. Default on; retired
+  /// performers can be switched off. Applies from the next check.
+  Widget _buildTrackingSwitch({required double radius}) {
+    final l10n = AppLocalizations.of(context);
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    return Container(
+      key: const Key('detail-tracking-switch-row'),
+      height: _detailActionHeight,
+      padding: const EdgeInsets.only(left: 16, right: 8),
+      decoration: BoxDecoration(
+        border: Border.all(color: colorScheme.outline, width: 1.1),
+        borderRadius: BorderRadius.circular(radius),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    l10n.trackingIncludeActress,
+                    style: textTheme.bodyMedium,
+                    maxLines: 1,
+                  ),
+                ),
+                Text(
+                  l10n.trackingIncludeActressHint,
+                  style: textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+          Switch(
+            key: const Key('detail-tracking-switch'),
+            value: controller.actressData.trackingEnabled,
+            onChanged: (value) =>
+                unawaited(controller.setTrackingEnabled(value)),
+          ),
         ],
       ),
     );
@@ -832,6 +886,8 @@ class _DetailViewState extends State<DetailView> {
                       onPressed: _openRatings,
                       radius: controlRadius,
                     ),
+                    const SizedBox(height: 12),
+                    _buildTrackingSwitch(radius: controlRadius),
                     if (isEditing) ...[
                       const SizedBox(height: 12),
                       _buildPhotoEditRow(radius: controlRadius),

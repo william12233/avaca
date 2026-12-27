@@ -27,6 +27,7 @@ final class DetailActressData {
     this.chestRating,
     this.bodyRating,
     this.charmRating,
+    this.trackingEnabled = true,
     List<String> aliases = const [],
   }) : aliases = List.unmodifiable(aliases);
 
@@ -44,6 +45,7 @@ final class DetailActressData {
       chestRating = null,
       bodyRating = null,
       charmRating = null,
+      trackingEnabled = true,
       aliases = const [];
 
   factory DetailActressData.fromRow(Map<String, Object?> row) {
@@ -69,6 +71,9 @@ final class DetailActressData {
       chestRating: _ratingValue(row['rating_chest']),
       bodyRating: _ratingValue(row['rating_body']),
       charmRating: _ratingValue(row['rating_charm']),
+      trackingEnabled: row['tracking_enabled'] is num
+          ? (row['tracking_enabled'] as num) != 0
+          : true,
       aliases: aliases,
     );
   }
@@ -86,6 +91,10 @@ final class DetailActressData {
   final int? chestRating;
   final int? bodyRating;
   final int? charmRating;
+
+  /// Whether the batch new-work check includes her (default on; retired
+  /// performers can be switched off on the detail page).
+  final bool trackingEnabled;
   final List<String> aliases;
 
   double? get ratingAverage {
@@ -99,7 +108,11 @@ final class DetailActressData {
     return ratings.reduce((total, value) => total + value) / ratings.length;
   }
 
-  DetailActressData copyWith({String? imgPath, List<String>? aliases}) {
+  DetailActressData copyWith({
+    String? imgPath,
+    List<String>? aliases,
+    bool? trackingEnabled,
+  }) {
     return DetailActressData(
       name: name,
       imgPath: imgPath ?? this.imgPath,
@@ -114,6 +127,7 @@ final class DetailActressData {
       chestRating: chestRating,
       bodyRating: bodyRating,
       charmRating: charmRating,
+      trackingEnabled: trackingEnabled ?? this.trackingEnabled,
       aliases: aliases ?? this.aliases,
     );
   }
@@ -247,6 +261,24 @@ class DetailController extends ChangeNotifier {
     } on Object {
       return false;
     }
+  }
+
+  /// Persists the per-actress sync switch immediately (independent of
+  /// edit mode). Takes effect on the next batch check.
+  Future<bool> setTrackingEnabled(bool enabled) async {
+    final previous = actressData.trackingEnabled;
+    if (previous == enabled) return true;
+    actressData = actressData.copyWith(trackingEnabled: enabled);
+    _notifyIfActive();
+    final success = await db.updateActressTrackingEnabled(
+      actressId: actressId,
+      enabled: enabled,
+    );
+    if (!success) {
+      actressData = actressData.copyWith(trackingEnabled: previous);
+      _notifyIfActive();
+    }
+    return success;
   }
 
   Future<void> refreshWorkCount({bool notify = true}) async {

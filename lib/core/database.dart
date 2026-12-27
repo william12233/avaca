@@ -493,7 +493,8 @@ class AppDatabase {
     final rows = await db.rawQuery(
       '''
       SELECT id, name, img_path, main_type, memo, height, weight, bwh, cup,
-             birth_date, rating_face, rating_chest, rating_body, rating_charm
+             birth_date, rating_face, rating_chest, rating_body, rating_charm,
+             tracking_enabled
       FROM actresses
       WHERE id = ?
       ''',
@@ -522,6 +523,7 @@ class AppDatabase {
       'rating_chest': row['rating_chest'],
       'rating_body': row['rating_body'],
       'rating_charm': row['rating_charm'],
+      'tracking_enabled': row['tracking_enabled'],
       'aliases': aliases,
     };
   }
@@ -617,6 +619,29 @@ class AppDatabase {
         WHERE id = ?
         ''',
         [face, chest, body, charm, actressId],
+      );
+      return changed > 0;
+    } on DatabaseException {
+      return false;
+    }
+  }
+
+  /// Sets whether the batch new-work check includes this actress.
+  /// Manual single-actress scraping is unaffected.
+  Future<bool> updateActressTrackingEnabled({
+    required int actressId,
+    required bool enabled,
+  }) async {
+    try {
+      final db = await database;
+      final changed = await db.update(
+        'actresses',
+        {
+          'tracking_enabled': enabled ? 1 : 0,
+          'modified_at': DateTime.now().toUtc().toIso8601String(),
+        },
+        where: 'id = ?',
+        whereArgs: [actressId],
       );
       return changed > 0;
     } on DatabaseException {

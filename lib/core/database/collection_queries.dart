@@ -57,7 +57,7 @@ extension _CollectionQueries on AppDatabase {
     };
 
     final rows = await db.rawQuery('''
-      SELECT id, name, img_path, main_type,
+      SELECT id, name, img_path, main_type, tracking_enabled,
              rating_face, rating_chest, rating_body, rating_charm,
              $ratingAverage AS rating_average
       FROM actresses
@@ -72,6 +72,7 @@ extension _CollectionQueries on AppDatabase {
             'name': row['name'],
             'img_path': row['img_path'],
             'main_type': row['main_type'],
+            'tracking_enabled': row['tracking_enabled'],
             'rating_face': row['rating_face'],
             'rating_chest': row['rating_chest'],
             'rating_body': row['rating_body'],

@@ -594,5 +594,11 @@
   "trackingDismiss": "無視",
   "trackingClearSeen": "既読をクリア",
   "trackingOpenInbox": "新作を見る",
-  "trackingNotificationTitle": "新作をチェック中"
+  "trackingNotificationTitle": "新作をチェック中",
+  "trackingIncludeActress": "新作チェックに含める",
+  "trackingIncludeActressHint": "引退した場合はオフ",
+  "trackingExcludedCount": "{count} 人を除外（同期オフ）",
+  "@trackingExcludedCount": {"placeholders": {"count": {"type": "int"}}},
+  "trackingItemDiagnostic": "{seconds}秒 · 目録 {discovered} · 処理 {processed}（除外 {excluded}）",
+  "@trackingItemDiagnostic": {"placeholders": {"seconds": {"type": "int"}, "discovered": {"type": "int"}, "processed": {"type": "int"}, "excluded": {"type": "int"}}}
 }

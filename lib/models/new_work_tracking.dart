@@ -103,6 +103,7 @@ final class TrackingBatch {
     required this.id,
     required this.state,
     required this.totalCount,
+    this.excludedCount = 0,
     required this.foundCount,
     required this.createdAt,
     required this.updatedAt,
@@ -119,6 +120,11 @@ final class TrackingBatch {
   /// later are covered by the next check, not this batch.
   final int totalCount;
 
+  /// Actresses left out of this batch because their per-actress sync
+  /// switch was off when the batch started (snapshot; toggling during
+  /// the batch takes effect on the next check).
+  final int excludedCount;
+
   /// New inbox works found by this batch so far.
   final int foundCount;
   final DateTime createdAt;
@@ -133,12 +139,13 @@ final class TrackingBatch {
   /// Honest progress: settled actresses over the batch total.
   int get percent => totalCount <= 0 ? 100 : (settledCount * 100) ~/ totalCount;
 
-  TrackingBatchItem? get currentItem {
-    for (final item in items) {
-      if (item.state == TrackingItemState.running) return item;
-    }
-    return null;
-  }
+  TrackingBatchItem? get currentItem => runningItems.firstOrNull;
+
+  /// Actresses being checked right now (up to two concurrently).
+  List<TrackingBatchItem> get runningItems => [
+    for (final item in items)
+      if (item.state == TrackingItemState.running) item,
+  ];
 
   List<TrackingBatchItem> get skippedItems => [
     for (final item in items)
@@ -158,6 +165,7 @@ final class TrackingBatch {
     id: id,
     state: state ?? this.state,
     totalCount: totalCount,
+    excludedCount: excludedCount,
     foundCount: foundCount ?? this.foundCount,
     createdAt: createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -178,6 +186,10 @@ final class TrackingBatchItem {
     this.reasonDetail,
     this.foundCount = 0,
     this.jobId,
+    this.durationMs,
+    this.discoveredCount,
+    this.processedCount,
+    this.excludedWorkCount,
     this.baselineCodes = const [],
     required this.updatedAt,
   });
@@ -192,6 +204,16 @@ final class TrackingBatchItem {
 
   /// The scrape job currently (or most recently) checking this actress.
   final String? jobId;
+
+  /// Plain diagnostics from her last check attempt: wall time, catalog
+  /// works discovered, candidates actually processed (detail/evidence),
+  /// and how many of those were excluded. A healthy repeat check shows
+  /// few discovered and near-zero processed; large numbers mean the
+  /// early stop is not stopping.
+  final int? durationMs;
+  final int? discoveredCount;
+  final int? processedCount;
+  final int? excludedWorkCount;
 
   /// Codes linked to the actress before her check started. Persisted only
   /// while she is being checked so works saved before a pause, cancel, or
@@ -208,6 +230,10 @@ final class TrackingBatchItem {
     int? foundCount,
     String? jobId,
     bool clearJob = false,
+    int? durationMs,
+    int? discoveredCount,
+    int? processedCount,
+    int? excludedWorkCount,
     List<String>? baselineCodes,
     DateTime? updatedAt,
   }) => TrackingBatchItem(
@@ -219,6 +245,10 @@ final class TrackingBatchItem {
     reasonDetail: clearReason ? null : reasonDetail ?? this.reasonDetail,
     foundCount: foundCount ?? this.foundCount,
     jobId: clearJob ? null : jobId ?? this.jobId,
+    durationMs: durationMs ?? this.durationMs,
+    discoveredCount: discoveredCount ?? this.discoveredCount,
+    processedCount: processedCount ?? this.processedCount,
+    excludedWorkCount: excludedWorkCount ?? this.excludedWorkCount,
     baselineCodes: baselineCodes ?? this.baselineCodes,
     updatedAt: updatedAt ?? this.updatedAt,
   );

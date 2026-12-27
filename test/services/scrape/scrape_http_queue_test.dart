@@ -30,6 +30,29 @@ void main() {
     expect(order, ['slow', 'fast', 'next']);
   });
 
+  test('two queues never overlap requests to the same host', () async {
+    // Concurrent tracking checks each own a queue; the per-host gate is
+    // process-wide so aggregate rate stays at one request per host.
+    final queueA = ScrapeHttpQueue(isStopped: () => false);
+    final queueB = ScrapeHttpQueue(isStopped: () => false);
+    final host = Uri.https('shared.example');
+    var active = 0;
+    var maxActive = 0;
+    Future<void> hit() async {
+      active++;
+      maxActive = active > maxActive ? active : maxActive;
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      active--;
+    }
+
+    await Future.wait([
+      queueA.run(host, hit),
+      queueB.run(host, hit),
+      queueA.run(Uri.https('other.example'), hit),
+    ]);
+    expect(maxActive, 2, reason: 'same host serial, other host parallel');
+  });
+
   test('a stopped job drains queued requests without starting them', () async {
     var stopped = false;
     final queue = ScrapeHttpQueue(isStopped: () => stopped, concurrency: 1);

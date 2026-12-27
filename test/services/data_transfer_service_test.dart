@@ -558,11 +558,15 @@ void main() {
       'code': 'OLD-001',
       'created_at': now.toIso8601String(),
     });
+    await source.updateActressTrackingEnabled(
+      actressId: otherId,
+      enabled: false,
+    );
     final repository = NewWorkTrackingRepository(db: source);
-    final created = await repository.createBatch([
-      (actressId: actressId, actressName: 'Tracking Actor'),
-      (actressId: otherId, actressName: 'Other Actor'),
-    ]);
+    final created = await repository.createBatch(
+      [(actressId: actressId, actressName: 'Tracking Actor')],
+      excludedCount: 1,
+    );
     await repository.updateItem(
       created.items
           .firstWhere((item) => item.actressId == actressId)
@@ -609,13 +613,27 @@ void main() {
     final batch = await targetRepository.latestBatch();
     expect(batch, isNotNull);
     expect(batch!.state, TrackingBatchState.paused);
-    expect(batch.totalCount, 2);
+    expect(batch.totalCount, 1);
+    expect(batch.excludedCount, 1);
     expect(batch.settledCount, 1);
-    expect(batch.percent, 50);
+    expect(batch.percent, 100);
+    final targetRows = await target.getAllActresses();
+    expect(
+      targetRows.firstWhere(
+        (row) => row['name'] == 'Tracking Actor',
+      )['tracking_enabled'],
+      1,
+    );
+    expect(
+      targetRows.firstWhere(
+        (row) => row['name'] == 'Other Actor',
+      )['tracking_enabled'],
+      0,
+    );
     expect(batch.foundCount, 1);
     expect(
       batch.items.map((item) => item.state),
-      containsAll([TrackingItemState.completed, TrackingItemState.pending]),
+      [TrackingItemState.completed],
     );
   });
 
@@ -659,5 +677,10 @@ void main() {
     expect(await repository.listInbox(), isEmpty);
     expect(await repository.latestBatch(), isNull);
     expect((await target.getAllActresses()).single['name'], 'Legacy Actor');
+    // Old backups have no sync flag: imports as enabled.
+    expect(
+      (await target.getAllActresses()).single['tracking_enabled'],
+      1,
+    );
   });
 }

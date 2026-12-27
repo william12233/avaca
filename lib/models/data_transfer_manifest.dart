@@ -278,6 +278,7 @@ class DataTransferActress {
     this.chestRating,
     this.bodyRating,
     this.charmRating,
+    this.trackingEnabled = true,
   });
 
   final String id;
@@ -297,6 +298,10 @@ class DataTransferActress {
   final int? bodyRating;
   final int? charmRating;
 
+  /// Per-actress batch new-work check opt-out. Absent in older backups,
+  /// which import as enabled.
+  final bool trackingEnabled;
+
   Map<String, Object?> toJson() => {
     'id': id,
     'name': name,
@@ -314,6 +319,7 @@ class DataTransferActress {
     'chestRating': chestRating,
     'bodyRating': bodyRating,
     'charmRating': charmRating,
+    if (!trackingEnabled) 'trackingEnabled': false,
   };
 
   factory DataTransferActress.fromJson(Object? source) {
@@ -335,6 +341,7 @@ class DataTransferActress {
       chestRating: _ratingInt(map, 'chestRating'),
       bodyRating: _ratingInt(map, 'bodyRating'),
       charmRating: _ratingInt(map, 'charmRating'),
+      trackingEnabled: map['trackingEnabled'] != false,
     );
   }
 }
@@ -633,6 +640,7 @@ class DataTransferTrackingBatch {
   const DataTransferTrackingBatch({
     required this.state,
     required this.totalCount,
+    this.excludedCount = 0,
     required this.foundCount,
     required this.createdAt,
     this.startedAt,
@@ -643,6 +651,7 @@ class DataTransferTrackingBatch {
 
   final TrackingBatchState state;
   final int totalCount;
+  final int excludedCount;
   final int foundCount;
   final String createdAt;
   final String? startedAt;
@@ -653,6 +662,7 @@ class DataTransferTrackingBatch {
   Map<String, Object?> toJson() => {
     'state': state.storageValue,
     'totalCount': totalCount,
+    if (excludedCount > 0) 'excludedCount': excludedCount,
     'foundCount': foundCount,
     'createdAt': createdAt,
     if (startedAt != null) 'startedAt': startedAt,
@@ -672,6 +682,9 @@ class DataTransferTrackingBatch {
     return DataTransferTrackingBatch(
       state: TrackingBatchState.parse(state),
       totalCount: _requiredInt(map, 'totalCount'),
+      excludedCount: map['excludedCount'] is int
+          ? map['excludedCount'] as int
+          : 0,
       foundCount: _requiredInt(map, 'foundCount'),
       createdAt: _requiredString(map, 'createdAt'),
       startedAt: _nullableString(map, 'startedAt'),

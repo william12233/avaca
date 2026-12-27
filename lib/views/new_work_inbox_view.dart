@@ -111,10 +111,44 @@ class _NewWorkInboxViewState extends State<NewWorkInboxView> {
     final controller = widget.controller;
     final batch = controller.batch;
     final skipped = batch?.skippedItems ?? const <TrackingBatchItem>[];
+    final diagnosed = [
+      for (final item in batch?.items ?? const <TrackingBatchItem>[])
+        if (item.durationMs != null) item,
+    ];
     return ListView(
       padding: EdgeInsets.only(bottom: tokens.pagePadding.bottom),
       children: [
         _buildStatusCard(context, tokens),
+        if (diagnosed.isNotEmpty) ...[
+          SizedBox(height: tokens.sectionGap),
+          for (final item in diagnosed)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 3),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      item.actressName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Text(
+                    l10n.trackingItemDiagnostic(
+                      (item.durationMs! / 1000).round(),
+                      item.discoveredCount ?? 0,
+                      item.processedCount ?? 0,
+                      item.excludedWorkCount ?? 0,
+                    ),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
         if (skipped.isNotEmpty) ...[
           SizedBox(height: tokens.sectionGap),
           Text(
@@ -218,6 +252,15 @@ class _NewWorkInboxViewState extends State<NewWorkInboxView> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(statusText, style: theme.textTheme.titleSmall),
+            if (batch != null && batch.excludedCount > 0) ...[
+              const SizedBox(height: 4),
+              Text(
+                l10n.trackingExcludedCount(batch.excludedCount),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
             if (batch != null && batch.foundCount > 0) ...[
               const SizedBox(height: 4),
               Text(

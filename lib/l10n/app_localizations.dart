@@ -3325,6 +3325,35 @@ abstract class AppLocalizations {
   /// In zh_TW, this message translates to:
   /// **'檢查新作中'**
   String get trackingNotificationTitle;
+
+  /// No description provided for @trackingIncludeActress.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'檢查新作時同步'**
+  String get trackingIncludeActress;
+
+  /// No description provided for @trackingIncludeActressHint.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'退役可關閉'**
+  String get trackingIncludeActressHint;
+
+  /// No description provided for @trackingExcludedCount.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'已排除 {count} 位（同步已關閉）'**
+  String trackingExcludedCount(int count);
+
+  /// No description provided for @trackingItemDiagnostic.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'{seconds} 秒 · 目錄 {discovered} 部 · 處理 {processed} 部（排除 {excluded}）'**
+  String trackingItemDiagnostic(
+    int seconds,
+    int discovered,
+    int processed,
+    int excluded,
+  );
 }
 
 class _AppLocalizationsDelegate

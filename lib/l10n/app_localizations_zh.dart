@@ -1743,6 +1743,27 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get trackingNotificationTitle => '檢查新作中';
+
+  @override
+  String get trackingIncludeActress => '檢查新作時同步';
+
+  @override
+  String get trackingIncludeActressHint => '退役可關閉';
+
+  @override
+  String trackingExcludedCount(int count) {
+    return '已排除 $count 位（同步已關閉）';
+  }
+
+  @override
+  String trackingItemDiagnostic(
+    int seconds,
+    int discovered,
+    int processed,
+    int excluded,
+  ) {
+    return '$seconds 秒 · 目錄 $discovered 部 · 處理 $processed 部（排除 $excluded）';
+  }
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -3484,6 +3505,27 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get trackingNotificationTitle => '检查新作中';
+
+  @override
+  String get trackingIncludeActress => '检查新作时同步';
+
+  @override
+  String get trackingIncludeActressHint => '退役可关闭';
+
+  @override
+  String trackingExcludedCount(int count) {
+    return '已排除 $count 位（同步已关闭）';
+  }
+
+  @override
+  String trackingItemDiagnostic(
+    int seconds,
+    int discovered,
+    int processed,
+    int excluded,
+  ) {
+    return '$seconds 秒 · 目录 $discovered 部 · 处理 $processed 部（排除 $excluded）';
+  }
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -5225,4 +5267,25 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get trackingNotificationTitle => '檢查新作中';
+
+  @override
+  String get trackingIncludeActress => '檢查新作時同步';
+
+  @override
+  String get trackingIncludeActressHint => '退役可關閉';
+
+  @override
+  String trackingExcludedCount(int count) {
+    return '已排除 $count 位（同步已關閉）';
+  }
+
+  @override
+  String trackingItemDiagnostic(
+    int seconds,
+    int discovered,
+    int processed,
+    int excluded,
+  ) {
+    return '$seconds 秒 · 目錄 $discovered 部 · 處理 $processed 部（排除 $excluded）';
+  }
 }

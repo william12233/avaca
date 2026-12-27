@@ -5,7 +5,12 @@ final class _WorkRequests {
 
   final Duration delay;
   final bool Function() isStopped;
-  final _schedulers = <ScrapeSourceId, _SourceDetailScheduler>{};
+
+  /// Detail pacing is shared process-wide per source: concurrent
+  /// tracking checks fill each other's gaps only up to the same
+  /// aggregate detail rate a single scrape would send.
+  static final _schedulers =
+      <(ScrapeSourceId, Duration), _SourceDetailScheduler>{};
   final _details = <(ScrapeSourceId, Uri, bool), Future<ScrapeWorkDetails>>{};
   final _exact = <(ScrapeSourceId, String, bool), Future<ScrapeWorkDetails?>>{};
   final _prepared = <Future<void>>[];
@@ -49,17 +54,14 @@ final class _WorkRequests {
     Future<T> Function() operation, {
     required bool optional,
   }) {
-    final scheduler = _schedulers.putIfAbsent(
+    final pacing =
+        id == ScrapeSourceId.javbus || id == ScrapeSourceId.avbase || id.isFc2
+        ? delay
+        : Duration.zero;
+    final scheduler = _schedulers.putIfAbsent((
       id,
-      () => _SourceDetailScheduler(
-        delay:
-            id == ScrapeSourceId.javbus ||
-                id == ScrapeSourceId.avbase ||
-                id.isFc2
-            ? delay
-            : Duration.zero,
-      ),
-    );
+      pacing,
+    ), () => _SourceDetailScheduler(delay: pacing));
     return scheduler.add(() async {
       if (isStopped()) throw const _ScrapeCancelled();
       final blocked = _unavailable[(id, optional)] ?? _unavailable[(id, false)];
@@ -98,12 +100,19 @@ final class _SourceDetailScheduler {
         final wait = delay - DateTime.now().difference(finished);
         if (wait > Duration.zero) await Future<void>.delayed(wait);
       }
+      final startedAt = DateTime.now();
       try {
         result.complete(await operation());
       } on Object catch (error, stackTrace) {
         result.completeError(error, stackTrace);
       } finally {
-        _finished = DateTime.now();
+        // An operation stopped before it really ran must not impose its
+        // pacing gap on the next (possibly another job's) request.
+        if (!isStopped() ||
+            DateTime.now().difference(startedAt) >
+                const Duration(milliseconds: 50)) {
+          _finished = DateTime.now();
+        }
       }
     });
     return result.future;

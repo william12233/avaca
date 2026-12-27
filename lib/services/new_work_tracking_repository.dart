@@ -5,7 +5,37 @@ import 'package:sqflite/sqflite.dart';
 
 import '../core/database.dart';
 import '../models/new_work_tracking.dart';
+import '../models/scrape_exclusion_policy.dart';
+import '../models/scrape_source_settings.dart';
+import '../models/scrape_work_category.dart';
+import '../models/work_scrape_options.dart';
+import 'scrape/scrape_category_classifier.dart';
 import 'scrape/work_identity.dart';
+
+/// Identity of the category/policy settings an exclusion decision was
+/// made under. Changing selected categories, exact rules, derived-work
+/// exclusion, work/evidence sources, or the classifier/policy version
+/// changes the key, so previously excluded works are re-evaluated.
+String trackingSeenSettingsKey({
+  required WorkScrapeOptions options,
+  required Iterable<ScrapeSourceId> worksSources,
+  required Iterable<ScrapeSourceId> evidenceSources,
+}) {
+  final categories = options.selectedCategories.storageValues.toList()..sort();
+  final works = worksSources.map((s) => s.storageValue).toList()..sort();
+  final evidence = evidenceSources.map((s) => s.storageValue).toList()..sort();
+  return jsonEncode({
+    'categories': categories,
+    'autoExcludeDerivedWorks': options.autoExcludeDerivedWorks,
+    'exactAllows': options.exactAllows.map((r) => r.toJson()).toList(),
+    'exactDenies': options.exactDenies.map((r) => r.toJson()).toList(),
+    'worksSources': works,
+    'evidenceSources': evidence,
+    'classifier': ScrapeCategoryClassifier.version,
+    'policy': ScrapePolicySnapshot.currentPolicyVersion,
+    'policyClassifier': ScrapePolicySnapshot.currentClassifierVersion,
+  });
+}
 
 /// Persistence for manual new-work tracking: the latest batch, its
 /// per-actress items, the new-work inbox, and dismissed-work ignores.
@@ -26,14 +56,16 @@ class NewWorkTrackingRepository {
   }
 
   Future<TrackingBatch> createBatch(
-    List<({int actressId, String actressName})> actresses,
-  ) async {
+    List<({int actressId, String actressName})> actresses, {
+    int excludedCount = 0,
+  }) async {
     final database = await db.database;
     final now = DateTime.now().toUtc();
     final batch = TrackingBatch(
       id: _newBatchId(),
       state: TrackingBatchState.running,
       totalCount: actresses.length,
+      excludedCount: excludedCount,
       foundCount: 0,
       createdAt: now,
       updatedAt: now,
@@ -82,6 +114,10 @@ class NewWorkTrackingRepository {
         'reason_detail': item.reasonDetail,
         'found_count': item.foundCount,
         'job_id': item.jobId,
+        'duration_ms': item.durationMs,
+        'discovered_count': item.discoveredCount,
+        'processed_count': item.processedCount,
+        'excluded_work_count': item.excludedWorkCount,
         'baseline_codes': jsonEncode(item.baselineCodes),
         'updated_at': DateTime.now().toUtc().toIso8601String(),
       },
@@ -90,19 +126,31 @@ class NewWorkTrackingRepository {
     );
   }
 
-  /// A batch left `running` by an app exit becomes resumable `paused`; the
-  /// actress who was mid-check returns to pending so resume re-checks her
-  /// (her saved works are already diffed into the inbox by the caller).
-  /// Returns the interrupted item, if any, before resetting it.
-  Future<TrackingBatchItem?> recoverInterruptedBatch() async {
+  /// Atomically adds to the batch found count. Concurrent workers must
+  /// not read-modify-write the whole batch row or increments are lost.
+  Future<void> addFoundCount(String batchId, int delta) async {
+    if (delta == 0) return;
+    final database = await db.database;
+    await database.rawUpdate(
+      'UPDATE tracking_batches SET found_count = found_count + ?, '
+      'updated_at = ? WHERE id = ?',
+      [delta, DateTime.now().toUtc().toIso8601String(), batchId],
+    );
+  }
+
+  /// A batch left `running` by an app exit becomes resumable `paused`;
+  /// actresses who were mid-check return to pending so resume re-checks
+  /// them (their saved works are diffed into the inbox by the caller).
+  /// Returns the interrupted items before resetting them.
+  Future<List<TrackingBatchItem>> recoverInterruptedBatch() async {
     final batch = await latestBatch();
     if (batch == null || batch.state != TrackingBatchState.running) {
-      return null;
+      return const [];
     }
-    final interrupted = batch.currentItem;
-    if (interrupted != null) {
+    final interrupted = batch.runningItems;
+    for (final item in interrupted) {
       await updateItem(
-        interrupted.copyWith(
+        item.copyWith(
           state: TrackingItemState.pending,
           clearJob: true,
           baselineCodes: const [],
@@ -113,11 +161,38 @@ class NewWorkTrackingRepository {
     return interrupted;
   }
 
+  /// Records a decisive exclusion so repeat tracking checks treat the
+  /// work as known under the same settings key. Called for manual
+  /// scrapes too: a full manual scrape seeds the next check.
+  Future<void> recordSeenExcluded({
+    required int actressId,
+    required String code,
+    required String settingsKey,
+  }) async {
+    final database = await db.database;
+    await database.insert('tracking_seen_works', {
+      'actress_id': actressId,
+      'code': code,
+      'outcome': 'excluded',
+      'settings_key': settingsKey,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
   /// Uppercase canonical code keys already known for the actress: works
-  /// linked to her plus works she dismissed. The tracking catalog scan
-  /// stops paging after a page made only of these, and the pipeline never
-  /// re-fetches them.
-  Future<Set<String>> knownCodeKeys(int actressId) async {
+  /// linked to her, works she dismissed, and works decisively excluded
+  /// under the same category/policy settings. The tracking catalog scan
+  /// stops paging after a page made only of these, and the pipeline
+  /// never re-fetches them. Without the excluded set, every catalog page
+  /// containing an excluded work looks "unknown", so the scan pages the
+  /// whole catalog and re-fetches detail + category evidence for every
+  /// excluded candidate on every check.
+  Future<Set<String>> knownCodeKeys(
+    int actressId, {
+    WorkScrapeOptions? options,
+    Iterable<ScrapeSourceId> worksSources = const [],
+    Iterable<ScrapeSourceId> evidenceSources = const [],
+  }) async {
     final database = await db.database;
     final linked = await database.rawQuery(
       '''
@@ -133,12 +208,60 @@ class NewWorkTrackingRepository {
       where: 'actress_id = ?',
       whereArgs: [actressId],
     );
-    return {
+    final known = <String>{
       for (final row in [...linked, ...ignored])
         if (row['code']?.toString().trim() case final String code
             when code.isNotEmpty)
           _codeKey(code),
     };
+    if (options == null) return known;
+    final settingsKey = trackingSeenSettingsKey(
+      options: options,
+      worksSources: worksSources,
+      evidenceSources: evidenceSources,
+    );
+    final seen = await database.query(
+      'tracking_seen_works',
+      columns: const ['code'],
+      where: 'actress_id = ? AND outcome = ? AND settings_key = ?',
+      whereArgs: [actressId, 'excluded', settingsKey],
+    );
+    for (final row in seen) {
+      final code = row['code']?.toString().trim() ?? '';
+      if (code.isNotEmpty) known.add(_codeKey(code));
+    }
+    // Seed from past scrape jobs (including manual full scrapes from
+    // before the seen table existed): an item a previous job excluded
+    // under the same selected categories, with at least the current
+    // work sources, is decisive under these settings too. Changing the
+    // category selection re-evaluates everything.
+    final pastExcluded = await database.rawQuery(
+      '''
+      SELECT i.canonical_code AS code, j.options_snapshot AS options,
+             j.source_settings_snapshot AS sources
+      FROM scrape_job_items i
+      JOIN scrape_jobs j ON j.id = i.job_id
+      WHERE j.actress_id = ? AND i.state = 'excluded'
+      ''',
+      [actressId],
+    );
+    final selected = options.selectedCategories.toSet();
+    final currentWorks = worksSources.toSet();
+    for (final row in pastExcluded) {
+      final code = row['code']?.toString().trim() ?? '';
+      if (code.isEmpty || known.contains(_codeKey(code))) continue;
+      final pastOptions = WorkScrapeOptions.decode(row['options']?.toString());
+      if (pastOptions.selectedCategories.toSet().length != selected.length ||
+          !pastOptions.selectedCategories.toSet().containsAll(selected)) {
+        continue;
+      }
+      final pastWorks = ScrapeSourceSettings.decode(
+        row['sources']?.toString(),
+      ).worksSources.toSet();
+      if (!pastWorks.containsAll(currentWorks)) continue;
+      known.add(_codeKey(code));
+    }
+    return known;
   }
 
   /// Codes currently linked to the actress, as stored.
@@ -304,6 +427,7 @@ class NewWorkTrackingRepository {
       id: id,
       state: TrackingBatchState.parse(row['state']),
       totalCount: (row['total_count'] as num?)?.toInt() ?? 0,
+      excludedCount: (row['excluded_count'] as num?)?.toInt() ?? 0,
       foundCount: (row['found_count'] as num?)?.toInt() ?? 0,
       createdAt: _date(row['created_at']) ?? DateTime.now().toUtc(),
       updatedAt: _date(row['updated_at']) ?? DateTime.now().toUtc(),
@@ -321,6 +445,10 @@ class NewWorkTrackingRepository {
             reasonDetail: item['reason_detail']?.toString(),
             foundCount: (item['found_count'] as num?)?.toInt() ?? 0,
             jobId: item['job_id']?.toString(),
+            durationMs: (item['duration_ms'] as num?)?.toInt(),
+            discoveredCount: (item['discovered_count'] as num?)?.toInt(),
+            processedCount: (item['processed_count'] as num?)?.toInt(),
+            excludedWorkCount: (item['excluded_work_count'] as num?)?.toInt(),
             baselineCodes: _strings(item['baseline_codes']),
             updatedAt: _date(item['updated_at']) ?? DateTime.now().toUtc(),
           ),
@@ -333,6 +461,7 @@ class NewWorkTrackingRepository {
     'state': batch.state.storageValue,
     'scope': 'all',
     'total_count': batch.totalCount,
+    'excluded_count': batch.excludedCount,
     'found_count': batch.foundCount,
     'created_at': batch.createdAt.toUtc().toIso8601String(),
     'started_at': batch.startedAt?.toUtc().toIso8601String(),

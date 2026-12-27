@@ -68,6 +68,15 @@ extension _DatabaseSchema on AppDatabase {
       );
     }
 
+    if (!columns.contains('tracking_enabled')) {
+      // Per-actress opt-out for the batch new-work check (retired
+      // performers). Default ON for existing and new actresses.
+      await db.execute(
+        'ALTER TABLE actresses ADD COLUMN tracking_enabled '
+        'INTEGER NOT NULL DEFAULT 1',
+      );
+    }
+
     const ratingColumns = {
       'rating_face',
       'rating_chest',
@@ -388,6 +397,7 @@ extension _DatabaseSchema on AppDatabase {
         state TEXT NOT NULL,
         scope TEXT NOT NULL DEFAULT 'all',
         total_count INTEGER NOT NULL DEFAULT 0,
+        excluded_count INTEGER NOT NULL DEFAULT 0,
         found_count INTEGER NOT NULL DEFAULT 0,
         created_at TEXT NOT NULL,
         started_at TEXT,
@@ -396,6 +406,13 @@ extension _DatabaseSchema on AppDatabase {
         last_error TEXT
       )
     ''');
+    final batchColumns = await _getTableColumns(db, 'tracking_batches');
+    if (!batchColumns.contains('excluded_count')) {
+      await db.execute(
+        'ALTER TABLE tracking_batches ADD COLUMN excluded_count '
+        'INTEGER NOT NULL DEFAULT 0',
+      );
+    }
     await db.execute('''
       CREATE TABLE IF NOT EXISTS tracking_batch_items (
         batch_id TEXT NOT NULL,
@@ -406,6 +423,10 @@ extension _DatabaseSchema on AppDatabase {
         reason_detail TEXT,
         found_count INTEGER NOT NULL DEFAULT 0,
         job_id TEXT,
+        duration_ms INTEGER,
+        discovered_count INTEGER,
+        processed_count INTEGER,
+        excluded_work_count INTEGER,
         baseline_codes TEXT NOT NULL DEFAULT '[]',
         updated_at TEXT NOT NULL,
         PRIMARY KEY (batch_id, actress_id),
@@ -435,6 +456,35 @@ extension _DatabaseSchema on AppDatabase {
       'CREATE INDEX IF NOT EXISTS idx_new_work_inbox_discovered '
       'ON new_work_inbox(discovered_at DESC, id DESC)',
     );
+    // Works a scrape decisively excluded for this actress under a given
+    // category/policy settings key. Tracking treats them as known so
+    // repeat checks stop paging and never re-fetch their details or
+    // category evidence; changing category settings changes the key and
+    // they are re-evaluated.
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS tracking_seen_works (
+        actress_id INTEGER NOT NULL,
+        code TEXT NOT NULL COLLATE NOCASE,
+        outcome TEXT NOT NULL,
+        settings_key TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (actress_id, code, settings_key),
+        FOREIGN KEY (actress_id) REFERENCES actresses(id) ON DELETE CASCADE
+      )
+    ''');
+    final itemColumns = await _getTableColumns(db, 'tracking_batch_items');
+    for (final column in const [
+      'duration_ms',
+      'discovered_count',
+      'processed_count',
+      'excluded_work_count',
+    ]) {
+      if (!itemColumns.contains(column)) {
+        await db.execute(
+          'ALTER TABLE tracking_batch_items ADD COLUMN $column INTEGER',
+        );
+      }
+    }
     await db.execute('''
       CREATE TABLE IF NOT EXISTS new_work_ignores (
         actress_id INTEGER NOT NULL,

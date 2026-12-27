@@ -111,9 +111,11 @@ enum _CheckOutcome { continueBatch, stopBatch }
 
 /// Drives the manual new-work tracking batch.
 ///
-/// Actresses are checked one at a time through the existing scrape job
-/// coordinator, so rate limits, the HTTP queue, checkpoints, and the
-/// Android foreground service all behave exactly like a manual scrape.
+/// Up to two actresses are checked at once through the existing scrape
+/// job coordinator. Per-host HTTP rate does not increase: the HTTP
+/// queue's host gate and detail pacing are process-wide, so concurrency
+/// only fills idle time (other hosts, detail gaps, slow-source tails).
+/// Manual scrapes still run exclusively and take priority.
 /// The batch only runs in the session where the user tapped start/resume;
 /// closing the app leaves a resumable paused batch, never an auto-run.
 class NewWorkTrackingController extends ChangeNotifier {
@@ -135,7 +137,15 @@ class NewWorkTrackingController extends ChangeNotifier {
   Future<void>? _loopFuture;
   bool _pauseRequested = false;
   bool _cancelRequested = false;
-  String? _waitingForActressName;
+
+  /// First stop reason observed by any worker; applied to the batch once
+  /// all in-flight checks have settled.
+  TrackingBatchState? _stopReason;
+
+  /// Actresses claimed by a worker in this run (synchronous claim, so
+  /// two workers never take the same pending item).
+  final _claimedActressIds = <int>{};
+  final _waitingForActressNames = <String>{};
   bool _disposed = false;
 
   TrackingBatch? get batch => _batch;
@@ -144,9 +154,17 @@ class NewWorkTrackingController extends ChangeNotifier {
   bool get pauseRequested => _pauseRequested;
   bool get cancelRequested => _cancelRequested;
 
-  /// Actress currently being checked (or yielded to a manual scrape).
-  String? get currentActressName =>
-      _batch?.currentItem?.actressName ?? _waitingForActressName;
+  /// Actresses currently being checked (or yielded to a manual scrape).
+  String? get currentActressName {
+    final running = _batch?.runningItems ?? const [];
+    if (running.isNotEmpty) {
+      return running.map((item) => item.actressName).join('、');
+    }
+    if (_waitingForActressNames.isNotEmpty) {
+      return _waitingForActressNames.join('、');
+    }
+    return null;
+  }
 
   Future<void> initialize() => _initialization ??= _initialize();
 
@@ -156,8 +174,8 @@ class NewWorkTrackingController extends ChangeNotifier {
     // auto-resuming on launch. Works saved before the app closed are
     // diffed into the inbox from the persisted baseline.
     final interrupted = await repository.recoverInterruptedBatch();
-    if (interrupted != null) {
-      final jobId = interrupted.jobId;
+    for (final item in interrupted) {
+      final jobId = item.jobId;
       if (jobId != null) {
         try {
           await coordinator.cancel(jobId);
@@ -165,24 +183,26 @@ class NewWorkTrackingController extends ChangeNotifier {
           // The job row may already be gone; recovery continues.
         }
       }
+    }
+    if (interrupted.isNotEmpty) {
       final batch = await repository.latestBatch();
       if (batch != null) {
-        final added = await repository.collectNewWorks(
-          actressId: interrupted.actressId,
-          baselineCodes: interrupted.baselineCodes,
-          batchId: batch.id,
-        );
-        if (added > 0) {
-          await repository.updateBatch(
-            batch.copyWith(foundCount: batch.foundCount + added),
+        for (final interruptedItem in interrupted) {
+          final added = await repository.collectNewWorks(
+            actressId: interruptedItem.actressId,
+            baselineCodes: interruptedItem.baselineCodes,
+            batchId: batch.id,
           );
-          final item = batch.items
-              .where((item) => item.actressId == interrupted.actressId)
-              .firstOrNull;
-          if (item != null) {
-            await repository.updateItem(
-              item.copyWith(foundCount: item.foundCount + added),
-            );
+          if (added > 0) {
+            await repository.addFoundCount(batch.id, added);
+            final item = batch.items
+                .where((item) => item.actressId == interruptedItem.actressId)
+                .firstOrNull;
+            if (item != null) {
+              await repository.updateItem(
+                item.copyWith(foundCount: item.foundCount + added),
+              );
+            }
           }
         }
       }
@@ -200,18 +220,33 @@ class NewWorkTrackingController extends ChangeNotifier {
     if (_loopRunning) await _loopFuture;
     if (_batch?.state == TrackingBatchState.running) return;
     final rows = await db.getAllActresses();
-    final actresses = [
-      for (final row in rows)
-        if (row['id'] is num &&
-            row['name']?.toString().trim().isNotEmpty == true)
-          (
-            actressId: (row['id'] as num).toInt(),
-            actressName: row['name'].toString().trim(),
-          ),
-    ]..sort((a, b) => a.actressName.compareTo(b.actressName));
+    // Scope is snapshotted here: actresses whose sync switch is off are
+    // excluded from this batch (denominator included); toggling the
+    // switch during a running/paused batch takes effect next check.
+    var excludedCount = 0;
+    final actresses = <({int actressId, String actressName})>[];
+    for (final row in rows) {
+      if (row['id'] is! num ||
+          row['name']?.toString().trim().isNotEmpty != true) {
+        continue;
+      }
+      final enabled = row['tracking_enabled'];
+      if (enabled is num && enabled == 0) {
+        excludedCount++;
+        continue;
+      }
+      actresses.add((
+        actressId: (row['id'] as num).toInt(),
+        actressName: row['name'].toString().trim(),
+      ));
+    }
+    actresses.sort((a, b) => a.actressName.compareTo(b.actressName));
     _pauseRequested = false;
     _cancelRequested = false;
-    _batch = await repository.createBatch(actresses);
+    _batch = await repository.createBatch(
+      actresses,
+      excludedCount: excludedCount,
+    );
     _notify();
     _loopFuture = _runLoop();
     unawaited(_loopFuture);
@@ -290,30 +325,83 @@ class NewWorkTrackingController extends ChangeNotifier {
   Future<void> _runLoop() async {
     if (_loopRunning) return;
     _loopRunning = true;
+    _stopReason = null;
+    _claimedActressIds.clear();
     _notify();
     try {
-      while (!_disposed) {
-        final batch = await repository.latestBatch();
-        _batch = batch;
-        if (batch == null || batch.state != TrackingBatchState.running) {
-          break;
+      Object? workerError;
+      // Two workers; each claims pending actresses until none remain or
+      // a stop reason (pause/cancel/rate-limit/external cancel) is set.
+      // In-flight checks always settle and collect their works first.
+      Future<void> worker() async {
+        while (!_disposed && !_stopRequested) {
+          final batch = await repository.latestBatch();
+          _batch = batch;
+          if (batch == null || batch.state != TrackingBatchState.running) {
+            return;
+          }
+          final item = batch.items
+              .where(
+                (item) =>
+                    item.state == TrackingItemState.pending &&
+                    !_claimedActressIds.contains(item.actressId),
+              )
+              .firstOrNull;
+          if (item == null) return;
+          // Synchronous claim: no await between selection and marking,
+          // so the other worker cannot take the same actress.
+          _claimedActressIds.add(item.actressId);
+          try {
+            final outcome = await _checkActress(batch, item);
+            if (outcome == _CheckOutcome.stopBatch) return;
+          } finally {
+            _claimedActressIds.remove(item.actressId);
+            await _refresh();
+          }
         }
-        final item = batch.items
-            .where((item) => item.state == TrackingItemState.pending)
-            .firstOrNull;
-        if (item == null) {
-          final completed = batch.copyWith(
-            state: TrackingBatchState.completed,
-            finishedAt: DateTime.now().toUtc(),
-            clearError: true,
-          );
-          await repository.updateBatch(completed);
-          _batch = completed;
-          break;
-        }
-        final outcome = await _checkActress(batch, item);
-        await _refresh();
-        if (outcome == _CheckOutcome.stopBatch) break;
+      }
+
+      await Future.wait([
+        for (var i = 0; i < 2; i++)
+          worker().onError((Object error, StackTrace _) {
+            workerError ??= error;
+            _stopReason ??= TrackingBatchState.failed;
+          }),
+      ]);
+      if (workerError != null) throw workerError!;
+
+      final batch = await repository.latestBatch();
+      _batch = batch;
+      if (batch == null || batch.state != TrackingBatchState.running) return;
+      if (_stopRequested) {
+        final state =
+            _stopReason ??
+            (_cancelRequested
+                ? TrackingBatchState.cancelled
+                : TrackingBatchState.paused);
+        final stopped = batch.copyWith(
+          state: state,
+          finishedAt: state == TrackingBatchState.cancelled
+              ? DateTime.now().toUtc()
+              : null,
+        );
+        await repository.updateBatch(stopped);
+        _batch = stopped;
+        return;
+      }
+      final unsettled = batch.items.any(
+        (item) =>
+            item.state == TrackingItemState.pending ||
+            item.state == TrackingItemState.running,
+      );
+      if (!unsettled) {
+        final completed = batch.copyWith(
+          state: TrackingBatchState.completed,
+          finishedAt: DateTime.now().toUtc(),
+          clearError: true,
+        );
+        await repository.updateBatch(completed);
+        _batch = completed;
       }
     } on Object catch (error) {
       final batch = _batch;
@@ -334,9 +422,18 @@ class NewWorkTrackingController extends ChangeNotifier {
       _loopRunning = false;
       _pauseRequested = false;
       _cancelRequested = false;
-      _waitingForActressName = null;
+      _stopReason = null;
+      _claimedActressIds.clear();
+      _waitingForActressNames.clear();
       await _refresh();
     }
+  }
+
+  bool get _stopRequested =>
+      _pauseRequested || _cancelRequested || _stopReason != null;
+
+  void _requestStop(TrackingBatchState reason) {
+    _stopReason ??= reason;
   }
 
   Future<_CheckOutcome> _checkActress(
@@ -373,7 +470,12 @@ class NewWorkTrackingController extends ChangeNotifier {
     // verification-waiting one skips her for this batch.
     while (true) {
       if (_cancelRequested || _pauseRequested) {
-        return _stopForControl(batch);
+        _requestStop(
+          _cancelRequested
+              ? TrackingBatchState.cancelled
+              : TrackingBatchState.paused,
+        );
+        return _CheckOutcome.stopBatch;
       }
       final active = await coordinator.latestForActress(item.actressId);
       if (active == null) break;
@@ -388,12 +490,12 @@ class NewWorkTrackingController extends ChangeNotifier {
       }
       if (active.state == ScrapeJobState.queued ||
           active.state == ScrapeJobState.running) {
-        _waitingForActressName = item.actressName;
+        _waitingForActressNames.add(item.actressName);
         _notify();
         await Future<void>.delayed(const Duration(milliseconds: 400));
         continue;
       }
-      _waitingForActressName = null;
+      _waitingForActressNames.remove(item.actressName);
       await repository.updateItem(
         item.copyWith(
           state: TrackingItemState.skipped,
@@ -404,7 +506,7 @@ class NewWorkTrackingController extends ChangeNotifier {
       );
       return _CheckOutcome.continueBatch;
     }
-    _waitingForActressName = null;
+    _waitingForActressNames.remove(item.actressName);
 
     final baseline = await repository.linkedCodes(item.actressId);
     var current = item.copyWith(
@@ -437,7 +539,9 @@ class NewWorkTrackingController extends ChangeNotifier {
     current = current.copyWith(jobId: job.id);
     await repository.updateItem(current);
 
+    final stopwatch = Stopwatch()..start();
     final settled = await _waitForJob(job.id);
+    stopwatch.stop();
     // Clear paused/verification-waiting jobs so the queue moves on; the
     // batch records the outcome itself.
     if (settled != null &&
@@ -457,33 +561,44 @@ class NewWorkTrackingController extends ChangeNotifier {
       batchId: batch.id,
     );
     if (added > 0) {
-      final fresh = await repository.latestBatch();
-      if (fresh != null) {
-        await repository.updateBatch(
-          fresh.copyWith(foundCount: fresh.foundCount + added),
-        );
-      }
+      await repository.addFoundCount(batch.id, added);
     }
     current = current.copyWith(
       foundCount: current.foundCount + added,
       baselineCodes: const [],
+      // Diagnostics shown in the batch detail: if a repeat check is
+      // slow, discovered/processed/excluded show whether the catalog
+      // early stop actually stopped.
+      durationMs: stopwatch.elapsedMilliseconds,
+      discoveredCount: settled?.discoveredCount,
+      processedCount: settled?.processedCount,
+      excludedWorkCount: settled?.excludedCount,
     );
 
-    if (_cancelRequested || _pauseRequested) {
+    // A check that finished successfully before the pause/cancel landed
+    // stays completed; only a job that actually wound down paused or
+    // cancelled returns to pending for resume.
+    if ((_cancelRequested || _pauseRequested) &&
+        (settled?.state == ScrapeJobState.paused ||
+            settled?.state == ScrapeJobState.cancelled)) {
       await repository.updateItem(
         current.copyWith(state: TrackingItemState.pending, clearJob: true),
       );
-      return _stopForControl(batch);
+      _requestStop(
+        _cancelRequested
+            ? TrackingBatchState.cancelled
+            : TrackingBatchState.paused,
+      );
+      return _CheckOutcome.stopBatch;
     }
     if (sourceStates.contains('rateLimited')) {
       // Stop the whole batch gracefully; resume re-checks this actress.
       await repository.updateItem(
         current.copyWith(state: TrackingItemState.pending, clearJob: true),
       );
-      final fresh = await repository.latestBatch() ?? batch;
-      final stopped = fresh.copyWith(state: TrackingBatchState.rateLimited);
-      await repository.updateBatch(stopped);
-      _batch = stopped;
+      // The other in-flight check settles and collects normally; no new
+      // actress is claimed after this point.
+      _requestStop(TrackingBatchState.rateLimited);
       return _CheckOutcome.stopBatch;
     }
     if (settled == null || settled.state == ScrapeJobState.failed) {
@@ -514,29 +629,13 @@ class NewWorkTrackingController extends ChangeNotifier {
       await repository.updateItem(
         current.copyWith(state: TrackingItemState.pending, clearJob: true),
       );
-      final fresh = await repository.latestBatch() ?? batch;
-      final paused = fresh.copyWith(state: TrackingBatchState.paused);
-      await repository.updateBatch(paused);
-      _batch = paused;
+      _requestStop(TrackingBatchState.paused);
       return _CheckOutcome.stopBatch;
     }
     await repository.updateItem(
       current.copyWith(state: TrackingItemState.completed, clearJob: true),
     );
     return _CheckOutcome.continueBatch;
-  }
-
-  Future<_CheckOutcome> _stopForControl(TrackingBatch batch) async {
-    final fresh = await repository.latestBatch() ?? batch;
-    final stopped = _cancelRequested
-        ? fresh.copyWith(
-            state: TrackingBatchState.cancelled,
-            finishedAt: DateTime.now().toUtc(),
-          )
-        : fresh.copyWith(state: TrackingBatchState.paused);
-    await repository.updateBatch(stopped);
-    _batch = stopped;
-    return _CheckOutcome.stopBatch;
   }
 
   /// Waits until the job reaches a state the batch can settle on and its
@@ -556,7 +655,7 @@ class NewWorkTrackingController extends ChangeNotifier {
       }
       final job = await coordinator.repository.get(jobId);
       if (job == null) return null;
-      final stillRunning = coordinator.runningJobId == jobId;
+      final stillRunning = coordinator.runningJobIds.contains(jobId);
       final settleable = switch (job.state) {
         ScrapeJobState.succeeded ||
         ScrapeJobState.partial ||
@@ -573,7 +672,7 @@ class NewWorkTrackingController extends ChangeNotifier {
   }
 
   Future<void> _waitJobNotRunning(String jobId) async {
-    while (!_disposed && coordinator.runningJobId == jobId) {
+    while (!_disposed && coordinator.runningJobIds.contains(jobId)) {
       await Future<void>.delayed(const Duration(milliseconds: 250));
     }
   }

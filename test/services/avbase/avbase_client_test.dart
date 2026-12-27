@@ -30,6 +30,15 @@ void main() {
         transport.requests.any((uri) => uri.queryParameters['page'] == '1'),
         isTrue,
       );
+      // Search already downloaded the actress page; fetching it again
+      // must reuse that body instead of a second identical GET.
+      expect(
+        transport.requests
+            .where((uri) => uri.path.startsWith('/talents/'))
+            .length,
+        2,
+        reason: 'search page + page 2 only',
+      );
     },
   );
 

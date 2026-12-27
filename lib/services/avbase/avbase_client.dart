@@ -25,6 +25,11 @@ final class AvBaseClient {
   final int maxPages;
   List<AvBasePageIssue> _lastWorkCollectionIssues = const [];
 
+  /// Page body fetched by the latest [searchActresses], keyed by URI.
+  /// The search already downloads the actress page; [fetchActressPage]
+  /// for the same URI reuses it instead of a second identical GET.
+  final _searchedPageBodies = <String, String>{};
+
   List<AvBasePageIssue> get lastWorkCollectionIssues =>
       List.unmodifiable(_lastWorkCollectionIssues);
 
@@ -45,6 +50,7 @@ final class AvBaseClient {
       ],
     );
     final source = await _transport.get(uri);
+    _searchedPageBodies[uri.toString()] = source;
     final result = _parser.parseActressSearchResult(
       source,
       pageUri: uri,
@@ -55,7 +61,8 @@ final class AvBaseClient {
 
   Future<AvBaseActressPage> fetchActressPage(Uri uri) async {
     _validateNavigationUri(uri);
-    final source = await _transport.get(uri);
+    final source =
+        _searchedPageBodies.remove(uri.toString()) ?? await _transport.get(uri);
     final page = _parser.parseActressPage(source, pageUri: uri);
     if (page.details.name == null || page.details.name!.trim().isEmpty) {
       throw AvBaseRequestException(

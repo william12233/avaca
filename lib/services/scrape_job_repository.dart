@@ -51,15 +51,30 @@ class ScrapeJobRepository {
   }
 
   Future<ScrapeJob?> nextQueued() async {
+    final jobs = await queuedJobs(limit: 1);
+    return jobs.isEmpty ? null : jobs.first;
+  }
+
+  /// Queued jobs in FIFO order, skipping [excludeIds] (jobs already
+  /// claimed by the coordinator whose rows have not flipped to running
+  /// yet).
+  Future<List<ScrapeJob>> queuedJobs({
+    Set<String> excludeIds = const {},
+    int limit = 10,
+  }) async {
     final database = await db.database;
     final rows = await database.query(
       'scrape_jobs',
       where: 'state = ?',
       whereArgs: [ScrapeJobState.queued.storageValue],
       orderBy: 'created_at ASC, id ASC',
-      limit: 1,
+      limit: limit + excludeIds.length,
     );
-    return rows.isEmpty ? null : ScrapeJob.fromRow(rows.first);
+    return rows
+        .map(ScrapeJob.fromRow)
+        .where((job) => !excludeIds.contains(job.id))
+        .take(limit)
+        .toList(growable: false);
   }
 
   Future<void> deleteTerminalJobs(Iterable<String> ids) async {

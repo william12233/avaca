@@ -1759,6 +1759,27 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get trackingNotificationTitle => '新作をチェック中';
+
+  @override
+  String get trackingIncludeActress => '新作チェックに含める';
+
+  @override
+  String get trackingIncludeActressHint => '引退した場合はオフ';
+
+  @override
+  String trackingExcludedCount(int count) {
+    return '$count 人を除外（同期オフ）';
+  }
+
+  @override
+  String trackingItemDiagnostic(
+    int seconds,
+    int discovered,
+    int processed,
+    int excluded,
+  ) {
+    return '$seconds秒 · 目録 $discovered · 処理 $processed（除外 $excluded）';
+  }
 }
 
 /// The translations for Japanese, as used in Japan (`ja_JP`).
@@ -3516,4 +3537,25 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get trackingNotificationTitle => '新作をチェック中';
+
+  @override
+  String get trackingIncludeActress => '新作チェックに含める';
+
+  @override
+  String get trackingIncludeActressHint => '引退した場合はオフ';
+
+  @override
+  String trackingExcludedCount(int count) {
+    return '$count 人を除外（同期オフ）';
+  }
+
+  @override
+  String trackingItemDiagnostic(
+    int seconds,
+    int discovered,
+    int processed,
+    int excluded,
+  ) {
+    return '$seconds秒 · 目録 $discovered · 処理 $processed（除外 $excluded）';
+  }
 }

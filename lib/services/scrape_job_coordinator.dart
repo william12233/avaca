@@ -318,6 +318,7 @@ class ScrapeJobCoordinator extends ChangeNotifier {
     ScrapeRulesRepository? rulesRepository,
     WorksScrapeSessionFactory? sessionFactory,
     this.verificationHandler,
+    this.maxConcurrentTrackingJobs = 2,
   }) : repository = repository ?? ScrapeJobRepository(db: db),
        rulesRepository = rulesRepository ?? ScrapeRulesRepository(db: db),
        sessionFactory = sessionFactory ?? WorksScrapeSessionFactory(db: db);
@@ -328,11 +329,20 @@ class ScrapeJobCoordinator extends ChangeNotifier {
   final WorksScrapeSessionFactory sessionFactory;
   JavBusVerificationHandler? verificationHandler;
 
+  /// Tracking checks may run this many actresses at once. Manual jobs
+  /// always run exclusively. Per-host HTTP rate is unchanged because
+  /// the HTTP queue's host gate and detail pacing are process-wide.
+  final int maxConcurrentTrackingJobs;
+
   bool _initialized = false;
   Future<void>? _initializationFuture;
   bool _pumpRunning = false;
   bool _pumpRequested = false;
-  String? _runningJobId;
+
+  /// Jobs executing right now, mapped to whether they are tracking
+  /// checks. At most [maxConcurrentTrackingJobs] tracking jobs, or one
+  /// manual job, run at a time.
+  final _runningJobs = <String, bool>{};
   final _tokens = <String, WorksScrapeCancellationToken>{};
   final _retryingJobIds = <String>{};
   Future<void> _writeQueue = Future<void>.value();
@@ -530,11 +540,11 @@ class ScrapeJobCoordinator extends ChangeNotifier {
   Future<ScrapeJob?> latestForActress(int actressId) =>
       repository.findActiveForActress(actressId);
 
-  /// The job whose scrape is executing right now, if any. Job rows flip to
+  /// Jobs whose scrapes are executing right now. Job rows flip to
   /// paused/cancelled as soon as the user asks, before the scrape has
   /// actually wound down; callers that must wait for real completion (the
   /// tracking batch diffing saved works) check this too.
-  String? get runningJobId => _runningJobId;
+  Set<String> get runningJobIds => Set.unmodifiable(_runningJobs.keys);
 
   Future<void> recheckReview(String jobId) async {
     if (!_retryingJobIds.add(jobId)) return;
@@ -596,19 +606,47 @@ class ScrapeJobCoordinator extends ChangeNotifier {
     try {
       while (_pumpRequested && !_disposed) {
         _pumpRequested = false;
-        while (_runningJobId == null && !_disposed) {
-          final next = await repository.nextQueued();
-          if (next == null) break;
-          _runningJobId = next.id;
-          await _run(next);
-          _runningJobId = null;
-        }
+        await _claimQueuedJobs();
       }
     } finally {
       _pumpRunning = false;
       if (_pumpRequested && !_disposed) {
         unawaited(_pump());
       }
+    }
+  }
+
+  /// Starts queued jobs while slots allow. Head-of-queue decides: a
+  /// manual job at the head waits for running tracking checks to drain
+  /// and blocks tracking jobs behind it (manual priority, no
+  /// starvation); tracking jobs at the head fill up to
+  /// [maxConcurrentTrackingJobs] slots.
+  Future<void> _claimQueuedJobs() async {
+    while (!_disposed) {
+      final queued = await repository.queuedJobs(
+        excludeIds: _runningJobs.keys.toSet(),
+        limit: maxConcurrentTrackingJobs + 1,
+      );
+      if (queued.isEmpty) return;
+      final head = queued.first;
+      final headIsTracking = WorkScrapeOptions.decode(
+        head.optionsSnapshot,
+      ).trackingCheck;
+      final runningTracking = _runningJobs.values.where((t) => t).length;
+      final manualRunning = _runningJobs.values.any((t) => !t);
+      final canStart = headIsTracking
+          ? !manualRunning && runningTracking < maxConcurrentTrackingJobs
+          : _runningJobs.isEmpty;
+      if (!canStart) return;
+      // Claim synchronously before launching so the next claim round
+      // cannot take the same job while its row is still queued.
+      _runningJobs[head.id] = headIsTracking;
+      unawaited(
+        _run(head).whenComplete(() {
+          _runningJobs.remove(head.id);
+          unawaited(_pump());
+        }),
+      );
     }
   }
 
@@ -620,6 +658,12 @@ class ScrapeJobCoordinator extends ChangeNotifier {
     _JobObserver? observer;
     var workDataChanged = false;
     try {
+      // Cancelled/paused while claimed but before starting: leave the
+      // row as the user set it instead of resurrecting it to running.
+      final current = await repository.get(queued.id);
+      if (current == null || current.state != ScrapeJobState.queued) {
+        return;
+      }
       final sourceSettings = ScrapeSourceSettings.decode(
         queued.sourceSettingsSnapshot,
       );
@@ -791,7 +835,10 @@ class ScrapeJobCoordinator extends ChangeNotifier {
           }
         });
       } finally {
-        if (session.javBusTransport?.cookieHeader.isNotEmpty == true) {
+        // Tracking checks never verify, so they have no fresher cookies
+        // to persist; skipping also avoids concurrent writeback races.
+        if (!WorkScrapeOptions.decode(queued.optionsSnapshot).trackingCheck &&
+            session.javBusTransport?.cookieHeader.isNotEmpty == true) {
           await db.setSetting(
             'javbus_cookies',
             session.javBusTransport!.cookieHeader,

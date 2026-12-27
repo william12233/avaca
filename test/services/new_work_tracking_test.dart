@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:avaca/core/database.dart';
 import 'package:avaca/models/new_work_tracking.dart';
 import 'package:avaca/models/scrape_source_settings.dart';
+import 'package:avaca/models/scrape_work_category.dart';
 import 'package:avaca/models/scraped_actress_details.dart';
 import 'package:avaca/models/work.dart';
 import 'package:avaca/models/work_scrape_options.dart';
@@ -82,9 +83,9 @@ void main() {
       );
 
       final interrupted = await repository.recoverInterruptedBatch();
-      expect(interrupted?.actressId, a);
-      expect(interrupted?.jobId, 'job-1');
-      expect(interrupted?.baselineCodes, ['OLD-001']);
+      expect(interrupted.single.actressId, a);
+      expect(interrupted.single.jobId, 'job-1');
+      expect(interrupted.single.baselineCodes, ['OLD-001']);
 
       final recovered = await repository.latestBatch();
       expect(recovered!.state, TrackingBatchState.paused);
@@ -271,6 +272,146 @@ void main() {
     expect(await repository.linkedCodes(a), isEmpty);
   });
 
+  test('excluded works are known under the same category settings and '
+      're-evaluated when settings change', () async {
+    final a = await addActress('甲');
+    const options = WorkScrapeOptions(
+      selectedCategories: [ScrapeWorkCategory.single],
+      trackingCheck: true,
+    );
+    await repository.recordSeenExcluded(
+      actressId: a,
+      code: 'EXC-001',
+      settingsKey: trackingSeenSettingsKey(
+        options: options,
+        worksSources: const [ScrapeSourceId.javbus],
+        evidenceSources: const [],
+      ),
+    );
+    final same = await repository.knownCodeKeys(
+      a,
+      options: options,
+      worksSources: const [ScrapeSourceId.javbus],
+    );
+    expect(same, contains('EXC-001'));
+    final changed = await repository.knownCodeKeys(
+      a,
+      options: const WorkScrapeOptions(
+        selectedCategories: [
+          ScrapeWorkCategory.single,
+          ScrapeWorkCategory.retrospective,
+        ],
+        trackingCheck: true,
+      ),
+      worksSources: const [ScrapeSourceId.javbus],
+    );
+    expect(changed, isNot(contains('EXC-001')));
+  });
+
+  test(
+    'past job exclusions seed the known set under matching settings',
+    () async {
+      final a = await addActress('甲');
+      final database = await db.database;
+      final now = DateTime.now().toUtc().toIso8601String();
+      await database.insert('scrape_jobs', {
+        'id': 'past-job',
+        'actress_id': a,
+        'actress_name_snapshot': '甲',
+        'state': 'succeeded',
+        'phase': 'completed',
+        'options_snapshot': const WorkScrapeOptions(
+          selectedCategories: [ScrapeWorkCategory.single],
+        ).encode(),
+        'source_settings_snapshot': const ScrapeSourceSettings(
+          worksSources: [ScrapeSourceId.javbus, ScrapeSourceId.avbase],
+        ).encode(),
+        'rules_version_snapshot': 'test',
+        'rules_snapshot': '{}',
+        'created_at': now,
+        'updated_at': now,
+      });
+      await database.insert('scrape_job_items', {
+        'job_id': 'past-job',
+        'canonical_code': 'EXC-002',
+        'state': 'excluded',
+        'created_at': now,
+        'updated_at': now,
+      });
+      final known = await repository.knownCodeKeys(
+        a,
+        options: const WorkScrapeOptions(
+          selectedCategories: [ScrapeWorkCategory.single],
+          trackingCheck: true,
+        ),
+        worksSources: const [ScrapeSourceId.javbus],
+      );
+      expect(known, contains('EXC-002'));
+      final changed = await repository.knownCodeKeys(
+        a,
+        options: const WorkScrapeOptions(trackingCheck: true),
+        worksSources: const [ScrapeSourceId.javbus],
+      );
+      expect(changed, isNot(contains('EXC-002')));
+    },
+  );
+
+  test('tracking scrape records exclusions so the next check stops on '
+      'the first page without detail fetches', () async {
+    final a = await addActress('甲');
+    await linkWork(a, 'OLD-001');
+    await linkWork(a, 'OLD-002');
+    Future<_PagedSource> run() async {
+      final source = _PagedSource(
+        pages: const [
+          ['EXC-001', 'OLD-001'],
+          ['OLD-002'],
+        ],
+        genresByCode: const {
+          'EXC-001': ['総集編'],
+        },
+      );
+      final service = WorksScrapeService(
+        db: db,
+        sources: {source.id: source},
+        workImageDownloader: _NoImageDownloader(),
+        actressImageDownloader: _NoPortraitDownloader(),
+      );
+      addTearDown(service.close);
+      final result = await service.scrape(
+        actressId: a,
+        actressName: '甲',
+        options: const WorkScrapeOptions(
+          syncDetails: false,
+          replaceActressImageByGroup: {
+            ScrapeWorksGroup.japanese: false,
+            ScrapeWorksGroup.fc2: false,
+            ScrapeWorksGroup.western: false,
+          },
+          selectedCategories: [ScrapeWorkCategory.single],
+          trackingCheck: true,
+        ),
+        sourceSettings: const ScrapeSourceSettings(
+          worksSources: [ScrapeSourceId.javbus],
+        ),
+      );
+      expect(result.excluded, source.detailRequests.isEmpty ? 0 : 1);
+      return source;
+    }
+
+    // First check: EXC-001 is unknown, so paging continues past page 1
+    // and its detail is fetched and excluded.
+    final first = await run();
+    expect(first.pagesRead, 2);
+    expect(first.detailRequests, ['EXC-001']);
+    expect(await repository.linkedCodes(a), isNot(contains('EXC-001')));
+
+    // Second check: the recorded exclusion makes page 1 all-known.
+    final second = await run();
+    expect(second.pagesRead, 1);
+    expect(second.detailRequests, isEmpty);
+  });
+
   test(
     'confirmed catalog sources (FC2/western) stop after an all-known page',
     () async {
@@ -309,9 +450,10 @@ void main() {
 /// A newest-first paged catalog honoring the tracking early stop the same
 /// way the real sources do.
 final class _PagedSource implements ScrapeSource {
-  _PagedSource({required this.pages});
+  _PagedSource({required this.pages, this.genresByCode = const {}});
 
   final List<List<String>> pages;
+  final Map<String, List<String>> genresByCode;
   int pagesRead = 0;
   final detailRequests = <String>[];
 
@@ -382,6 +524,7 @@ final class _PagedSource implements ScrapeSource {
       title: work.title,
       releaseDate: work.releaseDate,
       performers: const [WorkPerformer(name: '甲')],
+      genres: genresByCode[work.code] ?? const [],
     );
   }
 

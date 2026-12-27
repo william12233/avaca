@@ -272,6 +272,7 @@ class DataTransferService {
         'rating_chest',
         'rating_body',
         'rating_charm',
+        'tracking_enabled',
       ],
       orderBy: 'name COLLATE NOCASE ASC, name ASC, id ASC',
     );
@@ -438,6 +439,7 @@ class DataTransferService {
           chestRating: _asInt(row['rating_chest']),
           bodyRating: _asInt(row['rating_body']),
           charmRating: _asInt(row['rating_charm']),
+          trackingEnabled: _asInt(row['tracking_enabled']) != 0,
           aliases: List.unmodifiable(aliasesByActress[id] ?? const []),
         ),
       );
@@ -525,6 +527,7 @@ class DataTransferService {
           chestRating: draft.chestRating,
           bodyRating: draft.bodyRating,
           charmRating: draft.charmRating,
+          trackingEnabled: draft.trackingEnabled,
           aliases: [...draft.aliases]
             ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase())),
         ),
@@ -611,6 +614,7 @@ class DataTransferService {
               chestRating: item.chestRating,
               bodyRating: item.bodyRating,
               charmRating: item.charmRating,
+              trackingEnabled: item.trackingEnabled,
               aliases: item.aliases,
             ),
           )
@@ -1322,6 +1326,7 @@ class DataTransferService {
           'rating_chest': actress.chestRating,
           'rating_body': actress.bodyRating,
           'rating_charm': actress.charmRating,
+          'tracking_enabled': actress.trackingEnabled ? 1 : 0,
           'modified_at': DateTime.now().toUtc().toIso8601String(),
         });
         actressIds[actress.id] = id;
@@ -1366,6 +1371,7 @@ class DataTransferService {
             'rating_chest': actress.chestRating,
             'rating_body': actress.bodyRating,
             'rating_charm': actress.charmRating,
+            'tracking_enabled': actress.trackingEnabled ? 1 : 0,
             'modified_at': DateTime.now().toUtc().toIso8601String(),
           },
           where: 'id = ?',
@@ -1581,6 +1587,7 @@ class DataTransferService {
           : DataTransferTrackingBatch(
               state: TrackingBatchState.parse(batchRow['state']),
               totalCount: _asInt(batchRow['total_count']) ?? 0,
+              excludedCount: _asInt(batchRow['excluded_count']) ?? 0,
               foundCount: _asInt(batchRow['found_count']) ?? 0,
               createdAt: batchRow['created_at']?.toString() ?? '',
               startedAt: _asNullableString(batchRow['started_at']),
@@ -1684,6 +1691,7 @@ class DataTransferService {
       'state': state.storageValue,
       'scope': 'all',
       'total_count': batch.totalCount,
+      'excluded_count': batch.excludedCount,
       'found_count': batch.foundCount,
       'created_at': batch.createdAt,
       'started_at': batch.startedAt,
@@ -1885,6 +1893,7 @@ class _ExportActressDraft {
     required this.chestRating,
     required this.bodyRating,
     required this.charmRating,
+    required this.trackingEnabled,
   });
 
   final int sourceId;
@@ -1903,6 +1912,7 @@ class _ExportActressDraft {
   final int? chestRating;
   final int? bodyRating;
   final int? charmRating;
+  final bool trackingEnabled;
 }
 
 class _ExportWorkDraft {

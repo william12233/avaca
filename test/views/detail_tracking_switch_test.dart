@@ -1,0 +1,74 @@
+import 'package:avaca/core/config.dart';
+import 'package:avaca/core/database.dart';
+import 'package:avaca/l10n/app_localizations.dart';
+import 'package:avaca/views/detail_view.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+class _TrackingDatabase extends AppDatabase {
+  bool? trackingEnabled;
+  bool? savedValue;
+
+  @override
+  Future<int> getWorkCountForActress(int actressId) async => 0;
+
+  @override
+  Future<Map<String, Object?>?> getActressById(int actressId) async {
+    return {
+      'id': actressId,
+      'name': '同步測試',
+      'img_path': '',
+      'main_type': '',
+      'memo': '',
+      'height': '',
+      'weight': '',
+      'bwh': '',
+      'cup': '',
+      'birth_date': null,
+      'rating_face': null,
+      'rating_chest': null,
+      'rating_body': null,
+      'rating_charm': null,
+      if (trackingEnabled != null)
+        'tracking_enabled': trackingEnabled! ? 1 : 0,
+    };
+  }
+
+  @override
+  Future<bool> updateActressTrackingEnabled({
+    required int actressId,
+    required bool enabled,
+  }) async {
+    savedValue = enabled;
+    trackingEnabled = enabled;
+    return true;
+  }
+}
+
+void main() {
+  testWidgets('sync switch defaults on and persists toggling off', (
+    tester,
+  ) async {
+    final database = _TrackingDatabase();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.fromPalette(AppPalettes.light),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('zh', 'TW'),
+        home: DetailView(db: database, actressId: 1),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('檢查新作時同步'), findsOneWidget);
+    final toggle = find.byKey(const Key('detail-tracking-switch'));
+    expect(toggle, findsOneWidget);
+    expect(tester.widget<Switch>(toggle).value, isTrue);
+
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(database.savedValue, isFalse);
+    expect(tester.widget<Switch>(toggle).value, isFalse);
+  });
+}

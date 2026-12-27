@@ -495,12 +495,22 @@ class WorksScrapeService {
       for (final entry in settledWorks.entries)
         _workCodeKey(entry.key): entry.value,
     };
-    // Tracking check: codes already linked to this actress (or dismissed
-    // by her) are known. Catalogs stop paging after the first page made
-    // only of known codes, and known works skip detail fetch, category
-    // re-check, and image work entirely.
+    // Tracking check: codes already linked to this actress, dismissed
+    // by her, or decisively excluded under the same category settings
+    // are known. Catalogs stop paging after the first page made only of
+    // known codes, and known works skip detail fetch, category
+    // re-check, and image work entirely. Excluded works must be in this
+    // set: otherwise every page containing one looks unknown, the scan
+    // pages the whole catalog, and every excluded candidate is
+    // re-fetched (detail + supplemental evidence, serially paced) on
+    // every check.
     final knownCodeKeys = options.trackingCheck
-        ? await NewWorkTrackingRepository(db: db).knownCodeKeys(actressId)
+        ? await NewWorkTrackingRepository(db: db).knownCodeKeys(
+            actressId,
+            options: options,
+            worksSources: requestedWorkIds,
+            evidenceSources: categoryEvidenceSources,
+          )
         : const <String>{};
     bool isKnownSummary(ScrapeWorkSummary summary) {
       final code = scrapeWorkCanonicalStorageCode(
@@ -1055,6 +1065,22 @@ class WorksScrapeService {
               : 'primary_uncertain',
       };
       if (decision.finalAction == ScrapeFinalAction.exclude) {
+        // Persist the decisive exclusion (manual scrapes seed this too)
+        // so repeat tracking checks skip this work entirely. Keyed by
+        // the category/policy settings: changing them re-evaluates.
+        try {
+          await NewWorkTrackingRepository(db: db).recordSeenExcluded(
+            actressId: actressId,
+            code: code,
+            settingsKey: trackingSeenSettingsKey(
+              options: options,
+              worksSources: _worksSources,
+              evidenceSources: categoryEvidenceSources,
+            ),
+          );
+        } on Object {
+          // A failed seen-record only costs speed on the next check.
+        }
         progress.record(
           identityKey: resolved.identityKey,
           code: code,

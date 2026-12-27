@@ -595,5 +595,11 @@
   "trackingDismiss": "忽略",
   "trackingClearSeen": "清除已看",
   "trackingOpenInbox": "查看新作",
-  "trackingNotificationTitle": "检查新作中"
+  "trackingNotificationTitle": "检查新作中",
+  "trackingIncludeActress": "检查新作时同步",
+  "trackingIncludeActressHint": "退役可关闭",
+  "trackingExcludedCount": "已排除 {count} 位（同步已关闭）",
+  "@trackingExcludedCount": {"placeholders": {"count": {"type": "int"}}},
+  "trackingItemDiagnostic": "{seconds} 秒 · 目录 {discovered} 部 · 处理 {processed} 部（排除 {excluded}）",
+  "@trackingItemDiagnostic": {"placeholders": {"seconds": {"type": "int"}, "discovered": {"type": "int"}, "processed": {"type": "int"}, "excluded": {"type": "int"}}}
 }

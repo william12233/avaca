@@ -2,6 +2,11 @@ import 'dart:async';
 import 'dart:io';
 
 /// Shares a HTTP budget across one scrape, including redirects and retries.
+///
+/// The per-host gate and Retry-After deferrals are process-wide: when two
+/// tracking checks run concurrently, requests to the same host still go
+/// one at a time in FIFO order, so aggregate per-host rate never exceeds
+/// what a single scrape would send.
 final class ScrapeHttpQueue {
   ScrapeHttpQueue({required this.isStopped, this.concurrency = 6});
 
@@ -16,8 +21,16 @@ final class ScrapeHttpQueue {
   final int concurrency;
   final _ready = <_HttpRequest>[];
   final _activeHosts = <String>{};
-  final _retryAt = <String, DateTime>{};
   Timer? _wake;
+
+  /// Hosts with a request in flight in any queue, and FIFO waiters for
+  /// each host. Static so concurrent scrapes share the per-host limit.
+  static final _globalActiveHosts = <String>{};
+  static final _hostWaiters = <String, List<Completer<void>>>{};
+
+  /// Retry-After deferrals shared across queues: a 429 pauses that host
+  /// for every concurrent scrape, not just the one that saw it.
+  static final _retryAt = <String, DateTime>{};
 
   Future<T> scope<T>(Future<T> Function() operation) =>
       runZoned(operation, zoneValues: {_queueKey: this});
@@ -36,7 +49,7 @@ final class ScrapeHttpQueue {
             return;
           }
           try {
-            result.complete(await operation());
+            result.complete(await _withHostGate(uri, operation));
           } on Object catch (error, trace) {
             result.completeError(error, trace);
           }
@@ -45,6 +58,37 @@ final class ScrapeHttpQueue {
     );
     _pump();
     return result.future;
+  }
+
+  /// Runs [operation] holding the process-wide slot for [uri]'s host.
+  /// Waiters are FIFO per host; a waiter whose job stopped while queued
+  /// abandons its place instead of sending.
+  Future<T> _withHostGate<T>(Uri uri, Future<T> Function() operation) async {
+    final host = _hostKey(uri);
+    while (_globalActiveHosts.contains(host)) {
+      if (isStopped()) throw const ScrapeRequestStopped();
+      final waiter = Completer<void>();
+      (_hostWaiters[host] ??= []).add(waiter);
+      // Wake periodically so a stopped waiter can abandon its place.
+      final timer = Timer(const Duration(milliseconds: 250), () {
+        if (!waiter.isCompleted) waiter.complete();
+      });
+      await waiter.future;
+      timer.cancel();
+      _hostWaiters[host]?.remove(waiter);
+    }
+    if (isStopped()) throw const ScrapeRequestStopped();
+    _globalActiveHosts.add(host);
+    try {
+      return await operation();
+    } finally {
+      _globalActiveHosts.remove(host);
+      final waiters = _hostWaiters[host];
+      if (waiters != null && waiters.isNotEmpty) {
+        final next = waiters.removeAt(0);
+        if (!next.isCompleted) next.complete();
+      }
+    }
   }
 
   void deferHost(Uri uri, String? retryAfter) {

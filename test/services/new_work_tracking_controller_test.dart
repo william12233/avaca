@@ -179,8 +179,10 @@ void main() {
       controller.pause();
       gate.complete();
       await waitFor(() => controller.batch?.state == TrackingBatchState.paused);
-      expect(controller.batch!.percent, 0);
-      expect(coordinator.enqueueCounts[b], isNull);
+      // B was already in flight beside A and completes normally; A
+      // returns to pending for resume.
+      expect(controller.batch!.percent, 50);
+      expect(coordinator.enqueueCounts[b], 1);
 
       await controller.resume();
       await waitFor(
@@ -222,6 +224,77 @@ void main() {
     expect(item.state, TrackingItemState.skipped);
     expect(item.reason, TrackingSkipReason.noSource);
   });
+
+  test('sync switch off excludes her from the batch and denominator; '
+      'toggling mid-batch applies next check', () async {
+    final a = await addActress('A甲');
+    final b = await addActress('B乙');
+    final c = await addActress('C丙');
+    // Default is on for everyone.
+    expect(
+      (await db.getAllActresses()).every((row) => row['tracking_enabled'] == 1),
+      isTrue,
+    );
+    await db.updateActressTrackingEnabled(actressId: c, enabled: false);
+    coordinator.scripts[a] = (job) async {
+      // Turning B off mid-batch does not remove her from this snapshot.
+      await db.updateActressTrackingEnabled(actressId: b, enabled: false);
+      coordinator.finish(job, ScrapeJobState.succeeded);
+    };
+    coordinator.scripts[b] = (job) async {
+      coordinator.finish(job, ScrapeJobState.succeeded);
+    };
+    coordinator.scripts[c] = (job) async {
+      coordinator.finish(job, ScrapeJobState.succeeded);
+    };
+
+    await controller.start();
+    await waitFor(
+      () => controller.batch?.state == TrackingBatchState.completed,
+    );
+    expect(controller.batch!.totalCount, 2);
+    expect(controller.batch!.excludedCount, 1);
+    expect(controller.batch!.percent, 100);
+    expect(coordinator.enqueueCounts, {a: 1, b: 1});
+
+    // Next check: B is excluded too.
+    await controller.start();
+    await waitFor(
+      () => controller.batch?.state == TrackingBatchState.completed,
+    );
+    expect(controller.batch!.totalCount, 1);
+    expect(controller.batch!.excludedCount, 2);
+    expect(coordinator.enqueueCounts, {a: 2, b: 1});
+  });
+
+  test(
+    'checks two actresses at once, never more, and sums found works',
+    () async {
+      final ids = <int>[];
+      for (final name in ['A甲', 'B乙', 'C丙', 'D丁']) {
+        final id = await addActress(name);
+        ids.add(id);
+        coordinator.scripts[id] = (job) async {
+          await Future<void>.delayed(const Duration(milliseconds: 120));
+          await linkWork(id, 'NEW-$id');
+          coordinator.finish(job, ScrapeJobState.succeeded);
+        };
+      }
+
+      await controller.start();
+      var lastPercent = 0;
+      while (controller.batch?.state != TrackingBatchState.completed) {
+        final percent = controller.batch?.percent ?? 0;
+        expect(percent, greaterThanOrEqualTo(lastPercent));
+        lastPercent = percent;
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+      expect(coordinator.maxActiveJobs, 2);
+      expect(controller.batch!.percent, 100);
+      expect(controller.batch!.foundCount, 4);
+      expect(coordinator.enqueueCounts, {for (final id in ids) id: 1});
+    },
+  );
 
   test('interrupted batch resumes after relaunch without re-running '
       'completed actresses and diffs partial saves', () async {
@@ -313,11 +386,13 @@ final class _FakeCoordinator extends ScrapeJobCoordinator {
   final activeManualJobs = <int, ScrapeJob>{};
   final enqueueCounts = <int, int>{};
   final cancelledIds = <String>[];
-  String? _runningJobId;
+  final _runningJobIds = <String>{};
+  int activeJobs = 0;
+  int maxActiveJobs = 0;
   int _sequence = 0;
 
   @override
-  String? get runningJobId => _runningJobId;
+  Set<String> get runningJobIds => Set.unmodifiable(_runningJobIds);
 
   ScrapeJob manualJob(
     int actressId,
@@ -348,7 +423,7 @@ final class _FakeCoordinator extends ScrapeJobCoordinator {
       rulesVersionSnapshot: job.rulesVersionSnapshot,
       rulesSnapshot: job.rulesSnapshot,
     );
-    if (_runningJobId == job.id) _runningJobId = null;
+    _runningJobIds.remove(job.id);
   }
 
   @override
@@ -371,16 +446,22 @@ final class _FakeCoordinator extends ScrapeJobCoordinator {
       rulesSnapshot: '{}',
     );
     _jobs.jobs[job.id] = job;
-    _runningJobId = job.id;
+    _runningJobIds.add(job.id);
     final script = scripts[actressId];
     unawaited(
       Future<void>.delayed(const Duration(milliseconds: 10), () async {
-        if (script != null) {
-          await script(job);
-        } else {
-          finish(job, ScrapeJobState.succeeded);
+        activeJobs++;
+        if (activeJobs > maxActiveJobs) maxActiveJobs = activeJobs;
+        try {
+          if (script != null) {
+            await script(job);
+          } else {
+            finish(job, ScrapeJobState.succeeded);
+          }
+        } finally {
+          activeJobs--;
+          _runningJobIds.remove(job.id);
         }
-        if (_runningJobId == job.id) _runningJobId = null;
       }),
     );
     return job;
