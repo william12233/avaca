@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:avaca/components/new_work_tracking_button.dart';
+import 'package:avaca/components/new_work_tracking_icon_button.dart';
 import 'package:avaca/core/app_appearance.dart';
 import 'package:avaca/core/config.dart';
 import 'package:avaca/core/database.dart';
@@ -48,7 +48,6 @@ Widget _buttonApp(
   AppVisualTheme theme, {
   required TrackingBatch? batch,
   int unseen = 0,
-  String? currentName,
   VoidCallback? onPrimary,
 }) {
   return MaterialApp(
@@ -57,17 +56,30 @@ Widget _buttonApp(
     supportedLocales: AppLocalizations.supportedLocales,
     locale: const Locale('zh', 'TW'),
     home: Scaffold(
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: NewWorkTrackingButton(
-          batch: batch,
-          unseenCount: unseen,
-          currentActressName: currentName,
-          onPrimaryTap: onPrimary ?? () {},
-          onInboxTap: () {},
-          onRecheckTap: () {},
-        ),
+      appBar: AppBar(
+        title: const Text('AVACA'),
+        actions: [
+          IconButton(
+            key: const Key('home-search-icon'),
+            icon: const Icon(Icons.search, size: 22),
+            visualDensity: VisualDensity.compact,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(
+              minWidth: NewWorkTrackingIconButton.slotSize,
+              minHeight: NewWorkTrackingIconButton.slotSize,
+              maxWidth: NewWorkTrackingIconButton.slotSize,
+              maxHeight: NewWorkTrackingIconButton.slotSize,
+            ),
+            onPressed: () {},
+          ),
+          NewWorkTrackingIconButton(
+            batch: batch,
+            unseenCount: unseen,
+            onTap: onPrimary ?? () {},
+          ),
+        ],
       ),
+      body: const SizedBox.shrink(),
     ),
   );
 }
@@ -84,34 +96,48 @@ Future<void> _settleReal(WidgetTester tester) async {
 
 void main() {
   for (final theme in AppVisualTheme.values) {
-    testWidgets('tracking button states in $theme', (tester) async {
-      tester.view.physicalSize = const Size(390, 800);
+    testWidgets('tracking icon states in $theme', (tester) async {
+      // Narrow phone width: title + tightened icon row must not overflow.
+      tester.view.physicalSize = const Size(320, 800);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
-      // Idle with unseen badge.
+      // Idle sync icon with unseen badge, right of the search icon.
       await tester.pumpWidget(_buttonApp(theme, batch: null, unseen: 3));
       await tester.pumpAndSettle();
-      expect(find.text('檢查新作'), findsOneWidget);
+      expect(find.byIcon(Icons.sync), findsOneWidget);
+      expect(find.byKey(const Key('new-work-tracking-badge')), findsOneWidget);
       expect(find.text('3'), findsOneWidget);
+      expect(find.text('檢查新作'), findsNothing);
+      final searchX = tester
+          .getCenter(find.byKey(const Key('home-search-icon')))
+          .dx;
+      final syncX = tester
+          .getCenter(find.byKey(const Key('new-work-tracking-button')))
+          .dx;
+      expect(syncX, greaterThan(searchX));
+      expect(syncX - searchX, NewWorkTrackingIconButton.slotSize);
       expect(tester.takeException(), isNull);
 
-      // Running percentage with current actress.
+      // Running: progress ring with the percentage inside the icon.
       await tester.pumpWidget(
         _buttonApp(
           theme,
           batch: _batch(TrackingBatchState.running, settled: 18),
-          currentName: '涼森れむ',
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.textContaining('36%（18/50）'), findsOneWidget);
-      expect(find.textContaining('涼森れむ'), findsOneWidget);
-      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+      expect(find.text('36%'), findsOneWidget);
+      expect(find.byIcon(Icons.sync), findsNothing);
+      final ring = tester.widget<CircularProgressIndicator>(
+        find.byType(CircularProgressIndicator),
+      );
+      expect(ring.value, closeTo(0.36, 0.001));
+      expect(find.bySemanticsLabel('檢查中 36%（18/50）'), findsWidgets);
       expect(tester.takeException(), isNull);
 
-      // Paused resume.
+      // Paused: ring and percentage retained, pause mark shown.
       await tester.pumpWidget(
         _buttonApp(
           theme,
@@ -119,9 +145,11 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.textContaining('繼續檢查 36%（18/50）'), findsOneWidget);
+      expect(find.text('36%'), findsOneWidget);
+      expect(find.byIcon(Icons.pause), findsOneWidget);
+      expect(find.bySemanticsLabel('繼續檢查 36%（18/50）'), findsWidgets);
 
-      // Rate limited resume.
+      // Rate limited: resumable percentage retained.
       await tester.pumpWidget(
         _buttonApp(
           theme,
@@ -129,10 +157,10 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.textContaining('來源限流'), findsOneWidget);
-      expect(find.textContaining('36%（18/50）'), findsOneWidget);
+      expect(find.text('36%'), findsOneWidget);
+      expect(find.byIcon(Icons.pause), findsOneWidget);
 
-      // Done count.
+      // Done: back to sync glyph with unseen badge, no fake progress.
       await tester.pumpWidget(
         _buttonApp(
           theme,
@@ -141,8 +169,9 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('新作 7 部'), findsOneWidget);
-      expect(find.byIcon(Icons.refresh), findsOneWidget);
+      expect(find.byIcon(Icons.sync), findsOneWidget);
+      expect(find.text('7'), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
       expect(tester.takeException(), isNull);
     });
   }

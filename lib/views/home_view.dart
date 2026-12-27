@@ -12,7 +12,7 @@ import '../components/frame_image.dart';
 import '../components/local_work_image.dart';
 import '../components/app_glass_components.dart';
 import '../components/app_scaffold.dart';
-import '../components/new_work_tracking_button.dart';
+import '../components/new_work_tracking_icon_button.dart';
 import '../components/random_work_dialog.dart';
 import '../controllers/home_controller.dart';
 import '../controllers/settings_controller.dart';
@@ -42,7 +42,7 @@ class HomeView extends StatefulWidget {
   final SettingsController? settingsController;
 
   /// Manual new-work tracking entry point. Null in previews/tests that do
-  /// not exercise it, which hides the tracking row.
+  /// not exercise it, which hides the tracking icon.
   final NewWorkTrackingController? trackingController;
 
   @override
@@ -220,7 +220,6 @@ class _HomeViewState extends State<HomeView> {
               : 0,
         ),
         _buildSearchBar(tokens),
-        _buildTrackingRow(tokens),
         Expanded(
           child: _activeSearchQuery.isEmpty
               ? _buildGalleryFuture(tokens)
@@ -255,20 +254,29 @@ class _HomeViewState extends State<HomeView> {
         ),
       ),
       actions: [
-        IconButton(
+        _appBarIconButton(
           tooltip: l10n.search,
-          icon: const Icon(Icons.search),
+          icon: Icons.search,
           onPressed: toggleSearch,
         ),
-        IconButton(
+        if (widget.trackingController != null) _buildTrackingIcon(),
+        _appBarIconButton(
           tooltip: l10n.filterAndSort,
-          icon: const Icon(Icons.tune),
+          icon: Icons.tune,
           onPressed: openFilterSheet,
         ),
         PopupMenuButton<String>(
           key: const Key('home-add-menu'),
           tooltip: l10n.add,
-          icon: const Icon(Icons.add),
+          icon: const Icon(Icons.add, size: 22),
+          iconSize: 22,
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(
+            minWidth: NewWorkTrackingIconButton.slotSize,
+            minHeight: NewWorkTrackingIconButton.slotSize,
+            maxWidth: NewWorkTrackingIconButton.slotSize,
+            maxHeight: NewWorkTrackingIconButton.slotSize,
+          ),
           onOpened: _dismissKeyboard,
           onSelected: (route) async {
             if (route == '/add') {
@@ -291,38 +299,48 @@ class _HomeViewState extends State<HomeView> {
             ),
           ],
         ),
-        IconButton(
+        _appBarIconButton(
           tooltip: l10n.settings,
-          icon: const Icon(Icons.settings),
+          icon: Icons.settings,
           onPressed: goSettings,
         ),
       ],
     );
   }
 
-  /// Home is the collection root, so the manual new-work check lives here
-  /// as one compact row above the gallery: its label carries the honest
-  /// batch percentage, which an app-bar icon could not.
-  Widget _buildTrackingRow(AppLayoutTokens tokens) {
-    final tracking = widget.trackingController;
-    if (tracking == null) return const SizedBox.shrink();
+  /// Tightened app-bar icon slot shared by the whole action row so the
+  /// icons sit compactly without losing a comfortable tap target.
+  Widget _appBarIconButton({
+    required String tooltip,
+    required IconData icon,
+    required VoidCallback onPressed,
+  }) {
+    return IconButton(
+      tooltip: tooltip,
+      icon: Icon(icon, size: 22),
+      visualDensity: VisualDensity.compact,
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints(
+        minWidth: NewWorkTrackingIconButton.slotSize,
+        minHeight: NewWorkTrackingIconButton.slotSize,
+        maxWidth: NewWorkTrackingIconButton.slotSize,
+        maxHeight: NewWorkTrackingIconButton.slotSize,
+      ),
+      onPressed: onPressed,
+    );
+  }
+
+  /// The manual new-work check lives as one small sync icon immediately
+  /// right of search; the icon itself turns into a progress ring with
+  /// the batch percentage while it runs in the background.
+  Widget _buildTrackingIcon() {
+    final tracking = widget.trackingController!;
     return ListenableBuilder(
       listenable: tracking,
-      builder: (context, _) => Padding(
-        padding: EdgeInsets.fromLTRB(
-          tokens.gridPadding.left + 5,
-          tokens.gridGap,
-          tokens.gridPadding.right + 5,
-          0,
-        ),
-        child: NewWorkTrackingButton(
-          batch: tracking.batch,
-          unseenCount: tracking.unseenCount,
-          currentActressName: tracking.currentActressName,
-          onPrimaryTap: () => unawaited(_onTrackingPrimaryTap()),
-          onInboxTap: () => unawaited(_openTrackingInbox()),
-          onRecheckTap: () => unawaited(tracking.start()),
-        ),
+      builder: (context, _) => NewWorkTrackingIconButton(
+        batch: tracking.batch,
+        unseenCount: tracking.unseenCount,
+        onTap: () => unawaited(_onTrackingPrimaryTap()),
       ),
     );
   }
