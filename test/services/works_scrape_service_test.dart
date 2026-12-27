@@ -815,6 +815,7 @@ class _FakeJavBusClient extends JavBusClient {
     JavBusActressPage? firstPage,
     void Function(int currentPage, int totalPages, int discovered)? onProgress,
     void Function(List<JavBusWorkSummary>)? onPage,
+    bool Function(List<JavBusWorkSummary>)? shouldStopAfterPage,
   }) async {
     return [
       JavBusWorkSummary(
@@ -864,6 +865,7 @@ class _CategoryJavBusClient extends _FakeJavBusClient {
     JavBusActressPage? firstPage,
     void Function(int currentPage, int totalPages, int discovered)? onProgress,
     void Function(List<JavBusWorkSummary>)? onPage,
+    bool Function(List<JavBusWorkSummary>)? shouldStopAfterPage,
   }) async {
     return ['SINGLE-001', 'MULTI-001', 'UNKNOWN-001']
         .map(
@@ -914,6 +916,7 @@ class _OverlapJavBusClient extends _FakeJavBusClient {
     JavBusActressPage? firstPage,
     void Function(int currentPage, int totalPages, int discovered)? onProgress,
     void Function(List<JavBusWorkSummary>)? onPage,
+    bool Function(List<JavBusWorkSummary>)? shouldStopAfterPage,
   }) async {
     return [
       JavBusWorkSummary(
@@ -1060,6 +1063,7 @@ class _MergedJavBusClient extends JavBusClient {
     JavBusActressPage? firstPage,
     void Function(int currentPage, int totalPages, int discovered)? onProgress,
     void Function(List<JavBusWorkSummary>)? onPage,
+    bool Function(List<JavBusWorkSummary>)? shouldStopAfterPage,
   }) async {
     final second = actressUri.pathSegments.last == 'zh5';
     return (second
@@ -1163,6 +1167,7 @@ class _AliasAwareJavBusClient extends JavBusClient {
     JavBusActressPage? firstPage,
     void Function(int currentPage, int totalPages, int discovered)? onProgress,
     void Function(List<JavBusWorkSummary>)? onPage,
+    bool Function(List<JavBusWorkSummary>)? shouldStopAfterPage,
   }) async {
     final canonical = actressUri.pathSegments.last == 'canonical';
     return (canonical ? ['DUP-001', 'CAN-002'] : ['dup-001', 'ALIAS-003'])
