@@ -10,6 +10,7 @@ import 'package:sqflite/sqflite.dart';
 import '../core/database.dart';
 import '../models/data_transfer_manifest.dart';
 import '../models/data_transfer_models.dart';
+import '../models/new_work_tracking.dart';
 import '../models/scrape_source_settings.dart';
 import '../models/work_storage.dart';
 import 'javbus/work_image_policy.dart';
@@ -347,6 +348,27 @@ class DataTransferService {
       'actress_catalog_profiles',
       orderBy: 'actress_id ASC, source ASC',
     );
+    final inboxRows = await database.query(
+      'new_work_inbox',
+      orderBy: 'discovered_at ASC, id ASC',
+    );
+    final ignoreRows = await database.query(
+      'new_work_ignores',
+      orderBy: 'actress_id ASC, code COLLATE NOCASE ASC',
+    );
+    final trackingBatchRows = await database.query(
+      'tracking_batches',
+      orderBy: 'created_at DESC, id DESC',
+      limit: 1,
+    );
+    final trackingItemRows = trackingBatchRows.isEmpty
+        ? const <Map<String, Object?>>[]
+        : await database.query(
+            'tracking_batch_items',
+            where: 'batch_id = ?',
+            whereArgs: [trackingBatchRows.first['id']],
+            orderBy: 'actress_id ASC',
+          );
     final linkedWorkIds = relationRows.map((row) => row['work_id']).toSet();
     final unidentifiedRows = await database.query(
       'unidentified_works',
@@ -646,6 +668,13 @@ class DataTransferService {
           if (!linkedWorkIds.contains(row['work_id']))
             if (workIds[_asInt(row['work_id'])] case final String id) id,
       ],
+      tracking: _exportTracking(
+        actressIds: actressIds,
+        inboxRows: inboxRows,
+        ignoreRows: ignoreRows,
+        batchRow: trackingBatchRows.firstOrNull,
+        itemRows: trackingItemRows,
+      ),
     );
 
     final manifestBytes = Uint8List.fromList(utf8.encode(manifest.encode()));
@@ -1512,6 +1541,172 @@ class DataTransferService {
         'external_id': profile.externalId,
         'actress_id': actressIds[profile.actressId]!,
         'name': profile.name,
+      }, conflictAlgorithm: ConflictAlgorithm.ignore);
+    }
+    final tracking = prepared.manifest.tracking;
+    if (tracking != null) {
+      await _importTracking(transaction, tracking, actressIds);
+    }
+  }
+
+  DataTransferTracking? _exportTracking({
+    required Map<int, String> actressIds,
+    required List<Map<String, Object?>> inboxRows,
+    required List<Map<String, Object?>> ignoreRows,
+    required Map<String, Object?>? batchRow,
+    required List<Map<String, Object?>> itemRows,
+  }) {
+    final tracking = DataTransferTracking(
+      inbox: [
+        for (final row in inboxRows)
+          if (actressIds[_asInt(row['actress_id'])] case final String actressId)
+            DataTransferInboxEntry(
+              actressId: actressId,
+              code: row['code']?.toString() ?? '',
+              discoveredAt: row['discovered_at']?.toString() ?? '',
+              seenAt: _asNullableString(row['seen_at']),
+            ),
+      ],
+      ignores: [
+        for (final row in ignoreRows)
+          if (actressIds[_asInt(row['actress_id'])] case final String actressId)
+            DataTransferIgnore(
+              actressId: actressId,
+              code: row['code']?.toString() ?? '',
+              createdAt: row['created_at']?.toString() ?? '',
+            ),
+      ],
+      batch: batchRow == null
+          ? null
+          : DataTransferTrackingBatch(
+              state: TrackingBatchState.parse(batchRow['state']),
+              totalCount: _asInt(batchRow['total_count']) ?? 0,
+              foundCount: _asInt(batchRow['found_count']) ?? 0,
+              createdAt: batchRow['created_at']?.toString() ?? '',
+              startedAt: _asNullableString(batchRow['started_at']),
+              finishedAt: _asNullableString(batchRow['finished_at']),
+              lastError: _asNullableString(batchRow['last_error']),
+              items: [
+                for (final row in itemRows)
+                  if (actressIds[_asInt(row['actress_id'])]
+                      case final String actressId)
+                    DataTransferTrackingItem(
+                      actressId: actressId,
+                      actressName:
+                          row['actress_name_snapshot']?.toString() ?? '',
+                      state: TrackingItemState.parse(row['state']),
+                      reason: TrackingSkipReason.parse(row['reason']),
+                      reasonDetail: _asNullableString(row['reason_detail']),
+                      foundCount: _asInt(row['found_count']) ?? 0,
+                    ),
+              ],
+            ),
+    );
+    return tracking.isEmpty ? null : tracking;
+  }
+
+  /// Merges imported tracking state. Ignores land first and always win, so
+  /// restoring never resurrects a dismissed work; existing local inbox
+  /// rows keep their seen state. The batch is only adopted when there is
+  /// no local batch in progress, and an imported running batch becomes
+  /// resumable paused (never auto-run).
+  Future<void> _importTracking(
+    DatabaseExecutor transaction,
+    DataTransferTracking tracking,
+    Map<String, int> actressIds,
+  ) async {
+    for (final ignore in tracking.ignores) {
+      await transaction.insert('new_work_ignores', {
+        'actress_id': actressIds[ignore.actressId]!,
+        'code': ignore.code.trim().toUpperCase(),
+        'created_at': ignore.createdAt,
+      }, conflictAlgorithm: ConflictAlgorithm.ignore);
+    }
+    for (final entry in tracking.inbox) {
+      final actressId = actressIds[entry.actressId]!;
+      final code = entry.code.trim().toUpperCase();
+      final works = await transaction.query(
+        'works',
+        columns: const ['id'],
+        where: 'code = ? COLLATE NOCASE',
+        whereArgs: [code],
+        limit: 1,
+      );
+      if (works.isEmpty) continue;
+      final workId = _asInt(works.first['id']);
+      if (workId == null) continue;
+      final linked = await transaction.query(
+        'actress_works',
+        where: 'actress_id = ? AND work_id = ?',
+        whereArgs: [actressId, workId],
+        limit: 1,
+      );
+      if (linked.isEmpty) continue;
+      final ignored = await transaction.query(
+        'new_work_ignores',
+        where: 'actress_id = ? AND code = ? COLLATE NOCASE',
+        whereArgs: [actressId, code],
+        limit: 1,
+      );
+      if (ignored.isNotEmpty) continue;
+      await transaction.insert('new_work_inbox', {
+        'actress_id': actressId,
+        'work_id': workId,
+        'code': code,
+        'batch_id': null,
+        'discovered_at': entry.discoveredAt,
+        'seen_at': entry.seenAt,
+      }, conflictAlgorithm: ConflictAlgorithm.ignore);
+    }
+
+    final batch = tracking.batch;
+    if (batch == null) return;
+    final local = await transaction.query(
+      'tracking_batches',
+      orderBy: 'created_at DESC, id DESC',
+      limit: 1,
+    );
+    if (local.isNotEmpty) {
+      final localState = TrackingBatchState.parse(local.first['state']);
+      if (localState != TrackingBatchState.completed &&
+          localState != TrackingBatchState.cancelled) {
+        return;
+      }
+      await transaction.delete('tracking_batches');
+    }
+    final now = DateTime.now().toUtc();
+    final batchId = 'tracking-imported-${now.microsecondsSinceEpoch}';
+    final state = batch.state == TrackingBatchState.running
+        ? TrackingBatchState.paused
+        : batch.state;
+    await transaction.insert('tracking_batches', {
+      'id': batchId,
+      'state': state.storageValue,
+      'scope': 'all',
+      'total_count': batch.totalCount,
+      'found_count': batch.foundCount,
+      'created_at': batch.createdAt,
+      'started_at': batch.startedAt,
+      'updated_at': now.toIso8601String(),
+      'finished_at': batch.finishedAt,
+      'last_error': batch.lastError,
+    });
+    for (final item in batch.items) {
+      await transaction.insert('tracking_batch_items', {
+        'batch_id': batchId,
+        'actress_id': actressIds[item.actressId]!,
+        'actress_name_snapshot': item.actressName,
+        'state':
+            (item.state == TrackingItemState.running
+                    ? TrackingItemState.pending
+                    : item.state)
+                .storageValue,
+        'reason': item.reason?.storageValue,
+        'reason_detail': item.reasonDetail,
+        'found_count': item.foundCount,
+        'job_id': null,
+        'baseline_codes': '[]',
+        'updated_at': now.toIso8601String(),
       }, conflictAlgorithm: ConflictAlgorithm.ignore);
     }
   }

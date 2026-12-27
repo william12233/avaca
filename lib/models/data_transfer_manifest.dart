@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'catalog_identity.dart';
+import 'new_work_tracking.dart';
 import 'scrape_source_settings.dart';
 import 'work_storage.dart';
 
@@ -9,9 +10,14 @@ class DataTransferLimits {
   const DataTransferLimits._();
 
   static const format = 'avaca-data';
-  static const version = 4;
+
+  /// Latest manifest version (adds the tracking section).
+  static const version = 5;
+
+  /// Version that added catalog profiles / unidentified works.
+  static const catalogVersion = 4;
   static const baseVersion = 3;
-  static const supportedVersions = {1, 2, baseVersion, version};
+  static const supportedVersions = {1, 2, baseVersion, catalogVersion, version};
   static const maxArchiveBytes = 1 << 30;
   static const maxEntries = 10000;
   static const maxSingleEntryBytes = 128 << 20;
@@ -34,6 +40,7 @@ class DataTransferManifest {
     required this.assets,
     this.catalogProfiles = const [],
     this.unidentifiedWorkIds = const [],
+    this.tracking,
   });
 
   final String exportedAt;
@@ -44,11 +51,18 @@ class DataTransferManifest {
   final List<DataTransferCatalogProfile> catalogProfiles;
   final List<String> unidentifiedWorkIds;
 
+  /// Manual new-work tracking state (inbox, ignores, latest batch).
+  /// Null in backups written before tracking existed; those import with
+  /// empty tracking state.
+  final DataTransferTracking? tracking;
+
   Map<String, Object?> toJson() => {
     'format': DataTransferLimits.format,
-    'version': catalogProfiles.isEmpty && unidentifiedWorkIds.isEmpty
+    'version': tracking != null
+        ? DataTransferLimits.version
+        : catalogProfiles.isEmpty && unidentifiedWorkIds.isEmpty
         ? DataTransferLimits.baseVersion
-        : DataTransferLimits.version,
+        : DataTransferLimits.catalogVersion,
     'exportedAt': exportedAt,
     'actresses': actresses.map((item) => item.toJson()).toList(),
     'works': works.map((item) => item.toJson()).toList(),
@@ -58,6 +72,7 @@ class DataTransferManifest {
       'catalogProfiles': catalogProfiles.map((item) => item.toJson()).toList(),
     if (unidentifiedWorkIds.isNotEmpty)
       'unidentifiedWorkIds': unidentifiedWorkIds,
+    if (tracking != null) 'tracking': tracking!.toJson(),
   };
 
   String encode() => jsonEncode(toJson());
@@ -81,6 +96,9 @@ class DataTransferManifest {
     final catalogProfiles = map.containsKey('catalogProfiles')
         ? _list(map, 'catalogProfiles', DataTransferCatalogProfile.fromJson)
         : const <DataTransferCatalogProfile>[];
+    final tracking = map.containsKey('tracking')
+        ? DataTransferTracking.fromJson(map['tracking'])
+        : null;
     final unidentifiedWorkIds = map.containsKey('unidentifiedWorkIds')
         ? _list(map, 'unidentifiedWorkIds', (id) {
             if (id is! String || id.isEmpty) {
@@ -144,6 +162,34 @@ class DataTransferManifest {
         throw const FormatException('Relation points to an unknown record.');
       }
     }
+    if (tracking != null) {
+      _ensureUnique(
+        tracking.inbox.map(
+          (item) => '${item.actressId}\u0000${item.code.toLowerCase()}',
+        ),
+        'tracking inbox entry',
+      );
+      _ensureUnique(
+        tracking.ignores.map(
+          (item) => '${item.actressId}\u0000${item.code.toLowerCase()}',
+        ),
+        'tracking ignore',
+      );
+      _ensureUnique(
+        tracking.batch?.items.map((item) => item.actressId) ?? const [],
+        'tracking batch item',
+      );
+      final referenced = <String>{
+        ...tracking.inbox.map((item) => item.actressId),
+        ...tracking.ignores.map((item) => item.actressId),
+        ...?tracking.batch?.items.map((item) => item.actressId),
+      };
+      if (referenced.any((id) => !actressIds.contains(id))) {
+        throw const FormatException(
+          'Tracking data points to an unknown actress.',
+        );
+      }
+    }
     for (final actress in actresses) {
       if (actress.aliases.length > DataTransferLimits.maxAliasesPerActress) {
         throw const FormatException('Too many aliases for an actress.');
@@ -173,6 +219,7 @@ class DataTransferManifest {
       assets: List.unmodifiable(assets),
       catalogProfiles: List.unmodifiable(catalogProfiles),
       unidentifiedWorkIds: List.unmodifiable(unidentifiedWorkIds),
+      tracking: tracking,
     );
   }
 }
@@ -486,6 +533,194 @@ class DataTransferAsset {
       path: _requiredString(map, 'path'),
       size: size,
       sha256: sha256,
+    );
+  }
+}
+
+/// Manual new-work tracking state carried by a backup: the inbox,
+/// dismissed-work ignores, and the latest batch (without job ids or
+/// baselines, which are session-local).
+class DataTransferTracking {
+  const DataTransferTracking({
+    this.inbox = const [],
+    this.ignores = const [],
+    this.batch,
+  });
+
+  final List<DataTransferInboxEntry> inbox;
+  final List<DataTransferIgnore> ignores;
+  final DataTransferTrackingBatch? batch;
+
+  bool get isEmpty => inbox.isEmpty && ignores.isEmpty && batch == null;
+
+  Map<String, Object?> toJson() => {
+    'inbox': inbox.map((item) => item.toJson()).toList(growable: false),
+    'ignores': ignores.map((item) => item.toJson()).toList(growable: false),
+    if (batch != null) 'batch': batch!.toJson(),
+  };
+
+  factory DataTransferTracking.fromJson(Object? source) {
+    final map = _asMap(source, 'tracking');
+    return DataTransferTracking(
+      inbox: _optionalList(map, 'inbox', DataTransferInboxEntry.fromJson),
+      ignores: _optionalList(map, 'ignores', DataTransferIgnore.fromJson),
+      batch: map['batch'] == null
+          ? null
+          : DataTransferTrackingBatch.fromJson(map['batch']),
+    );
+  }
+}
+
+class DataTransferInboxEntry {
+  const DataTransferInboxEntry({
+    required this.actressId,
+    required this.code,
+    required this.discoveredAt,
+    this.seenAt,
+  });
+
+  final String actressId;
+  final String code;
+  final String discoveredAt;
+  final String? seenAt;
+
+  Map<String, Object?> toJson() => {
+    'actressId': actressId,
+    'code': code,
+    'discoveredAt': discoveredAt,
+    if (seenAt != null) 'seenAt': seenAt,
+  };
+
+  factory DataTransferInboxEntry.fromJson(Object? source) {
+    final map = _asMap(source, 'tracking inbox entry');
+    return DataTransferInboxEntry(
+      actressId: _requiredString(map, 'actressId'),
+      code: _requiredString(map, 'code'),
+      discoveredAt: _requiredString(map, 'discoveredAt'),
+      seenAt: _nullableString(map, 'seenAt'),
+    );
+  }
+}
+
+class DataTransferIgnore {
+  const DataTransferIgnore({
+    required this.actressId,
+    required this.code,
+    required this.createdAt,
+  });
+
+  final String actressId;
+  final String code;
+  final String createdAt;
+
+  Map<String, Object?> toJson() => {
+    'actressId': actressId,
+    'code': code,
+    'createdAt': createdAt,
+  };
+
+  factory DataTransferIgnore.fromJson(Object? source) {
+    final map = _asMap(source, 'tracking ignore');
+    return DataTransferIgnore(
+      actressId: _requiredString(map, 'actressId'),
+      code: _requiredString(map, 'code'),
+      createdAt: _requiredString(map, 'createdAt'),
+    );
+  }
+}
+
+class DataTransferTrackingBatch {
+  const DataTransferTrackingBatch({
+    required this.state,
+    required this.totalCount,
+    required this.foundCount,
+    required this.createdAt,
+    this.startedAt,
+    this.finishedAt,
+    this.lastError,
+    this.items = const [],
+  });
+
+  final TrackingBatchState state;
+  final int totalCount;
+  final int foundCount;
+  final String createdAt;
+  final String? startedAt;
+  final String? finishedAt;
+  final String? lastError;
+  final List<DataTransferTrackingItem> items;
+
+  Map<String, Object?> toJson() => {
+    'state': state.storageValue,
+    'totalCount': totalCount,
+    'foundCount': foundCount,
+    'createdAt': createdAt,
+    if (startedAt != null) 'startedAt': startedAt,
+    if (finishedAt != null) 'finishedAt': finishedAt,
+    if (lastError != null) 'lastError': lastError,
+    'items': items.map((item) => item.toJson()).toList(growable: false),
+  };
+
+  factory DataTransferTrackingBatch.fromJson(Object? source) {
+    final map = _asMap(source, 'tracking batch');
+    final state = _requiredString(map, 'state');
+    if (!TrackingBatchState.values.any(
+      (value) => value.storageValue == state,
+    )) {
+      throw FormatException('Unsupported tracking batch state: $state.');
+    }
+    return DataTransferTrackingBatch(
+      state: TrackingBatchState.parse(state),
+      totalCount: _requiredInt(map, 'totalCount'),
+      foundCount: _requiredInt(map, 'foundCount'),
+      createdAt: _requiredString(map, 'createdAt'),
+      startedAt: _nullableString(map, 'startedAt'),
+      finishedAt: _nullableString(map, 'finishedAt'),
+      lastError: _nullableString(map, 'lastError'),
+      items: _optionalList(map, 'items', DataTransferTrackingItem.fromJson),
+    );
+  }
+}
+
+class DataTransferTrackingItem {
+  const DataTransferTrackingItem({
+    required this.actressId,
+    required this.actressName,
+    required this.state,
+    this.reason,
+    this.reasonDetail,
+    this.foundCount = 0,
+  });
+
+  final String actressId;
+  final String actressName;
+  final TrackingItemState state;
+  final TrackingSkipReason? reason;
+  final String? reasonDetail;
+  final int foundCount;
+
+  Map<String, Object?> toJson() => {
+    'actressId': actressId,
+    'actressName': actressName,
+    'state': state.storageValue,
+    if (reason != null) 'reason': reason!.storageValue,
+    if (reasonDetail != null) 'reasonDetail': reasonDetail,
+    'foundCount': foundCount,
+  };
+
+  factory DataTransferTrackingItem.fromJson(Object? source) {
+    final map = _asMap(source, 'tracking batch item');
+    final state = _requiredString(map, 'state');
+    if (!TrackingItemState.values.any((value) => value.storageValue == state)) {
+      throw FormatException('Unsupported tracking item state: $state.');
+    }
+    return DataTransferTrackingItem(
+      actressId: _requiredString(map, 'actressId'),
+      actressName: _requiredString(map, 'actressName'),
+      state: TrackingItemState.parse(state),
+      reason: TrackingSkipReason.parse(map['reason']),
+      reasonDetail: _nullableString(map, 'reasonDetail'),
+      foundCount: _nullableInt(map, 'foundCount') ?? 0,
     );
   }
 }

@@ -9,7 +9,9 @@ import 'package:avaca/models/data_transfer_manifest.dart';
 import 'package:avaca/models/work_storage.dart';
 import 'package:avaca/models/data_transfer_models.dart';
 import 'package:avaca/models/work.dart';
+import 'package:avaca/models/new_work_tracking.dart';
 import 'package:avaca/services/data_transfer_service.dart';
+import 'package:avaca/services/new_work_tracking_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as path;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -510,5 +512,152 @@ void main() {
       path.basename(work['detail_image_path'] as String),
       'start00489pl.jpg',
     );
+  });
+
+  test('tracking inbox, ignores, and paused batch round-trip without '
+      'resurrecting dismissed works', () async {
+    await source.addActress(name: 'Tracking Actor');
+    final sourceDb = await source.database;
+    final actressId = (await sourceDb.query('actresses')).single['id'] as int;
+    await source.addActress(name: 'Other Actor');
+    final otherId =
+        (await sourceDb.query(
+              'actresses',
+              where: 'name = ?',
+              whereArgs: ['Other Actor'],
+            )).single['id']
+            as int;
+    final newWorkId = await source.upsertActressWork(
+      actressId: actressId,
+      work: const Work(code: 'NEW-001', title: 'New Work'),
+    );
+    final dismissedWorkId = await source.upsertActressWork(
+      actressId: actressId,
+      work: const Work(code: 'OLD-001', title: 'Dismissed Work'),
+    );
+    final now = DateTime.utc(2026, 12, 27, 12);
+    await sourceDb.insert('new_work_inbox', {
+      'actress_id': actressId,
+      'work_id': newWorkId,
+      'code': 'NEW-001',
+      'batch_id': 'batch-source',
+      'discovered_at': now.toIso8601String(),
+      'seen_at': null,
+    });
+    // Stale inbox row for a dismissed work must not come back on restore.
+    await sourceDb.insert('new_work_inbox', {
+      'actress_id': actressId,
+      'work_id': dismissedWorkId,
+      'code': 'OLD-001',
+      'batch_id': 'batch-source',
+      'discovered_at': now.toIso8601String(),
+      'seen_at': null,
+    });
+    await sourceDb.insert('new_work_ignores', {
+      'actress_id': actressId,
+      'code': 'OLD-001',
+      'created_at': now.toIso8601String(),
+    });
+    final repository = NewWorkTrackingRepository(db: source);
+    final created = await repository.createBatch([
+      (actressId: actressId, actressName: 'Tracking Actor'),
+      (actressId: otherId, actressName: 'Other Actor'),
+    ]);
+    await repository.updateItem(
+      created.items
+          .firstWhere((item) => item.actressId == actressId)
+          .copyWith(state: TrackingItemState.completed, foundCount: 1),
+    );
+    await repository.updateBatch(
+      created.copyWith(state: TrackingBatchState.paused, foundCount: 1),
+    );
+
+    final exported = await DataTransferService(db: source).buildExport();
+    final manifestJson =
+        jsonDecode(
+              utf8.decode(
+                ZipDecoder()
+                        .decodeBytes(exported.bytes)
+                        .files
+                        .firstWhere((file) => file.name == 'manifest.json')
+                        .content
+                    as List<int>,
+              ),
+            )
+            as Map<String, Object?>;
+    expect(manifestJson['version'], DataTransferLimits.version);
+    expect(manifestJson['tracking'], isNotNull);
+
+    final result = await DataTransferService(
+      db: target,
+    ).importArchive(bytes: exported.bytes);
+    expect(result.succeeded, isTrue, reason: result.error?.toString());
+
+    final targetRepository = NewWorkTrackingRepository(db: target);
+    final inbox = await targetRepository.listInbox();
+    expect(inbox.map((entry) => entry.code), ['NEW-001']);
+    expect(await targetRepository.unseenCount(), 1);
+    final targetActressId =
+        (await target.getAllActresses()).firstWhere(
+              (row) => row['name'] == 'Tracking Actor',
+            )['id']
+            as int;
+    expect(
+      await targetRepository.knownCodeKeys(targetActressId),
+      containsAll(['NEW-001', 'OLD-001']),
+    );
+    final batch = await targetRepository.latestBatch();
+    expect(batch, isNotNull);
+    expect(batch!.state, TrackingBatchState.paused);
+    expect(batch.totalCount, 2);
+    expect(batch.settledCount, 1);
+    expect(batch.percent, 50);
+    expect(batch.foundCount, 1);
+    expect(
+      batch.items.map((item) => item.state),
+      containsAll([TrackingItemState.completed, TrackingItemState.pending]),
+    );
+  });
+
+  test('old backup without tracking data imports as empty', () async {
+    final manifest = DataTransferManifest(
+      exportedAt: '2026-01-01T00:00:00.000Z',
+      actresses: const [
+        DataTransferActress(
+          id: 'a000001',
+          name: 'Legacy Actor',
+          avatarAssetId: null,
+          birthDate: null,
+          mainType: null,
+          tags: null,
+          memo: null,
+          height: null,
+          weight: null,
+          bwh: null,
+          cup: null,
+          aliases: [],
+        ),
+      ],
+      works: const [],
+      relations: const [],
+      assets: const [],
+    );
+    final encoded = jsonDecode(manifest.encode()) as Map<String, Object?>;
+    expect(encoded['version'], DataTransferLimits.baseVersion);
+    expect(encoded.containsKey('tracking'), isFalse);
+    final archive = Archive()
+      ..addFile(
+        ArchiveFile.bytes('manifest.json', utf8.encode(manifest.encode())),
+      );
+
+    final result = await DataTransferService(
+      db: target,
+    ).importArchive(bytes: Uint8List.fromList(ZipEncoder().encode(archive)));
+
+    expect(result.succeeded, isTrue, reason: result.error?.toString());
+    final repository = NewWorkTrackingRepository(db: target);
+    expect(await repository.listInbox(), isEmpty);
+    expect(await repository.latestBatch(), isNull);
+    expect((await target.getAllActresses()).single['name'], 'Legacy Actor');
   });
 }
