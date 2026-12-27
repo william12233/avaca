@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.7.15 - 2026-12-27
+
+- Search the whole collection from home: actresses by name, alias, or tag,
+  and works by code, title, series, studio, publisher, or performer.
+- Add a manual new-work check that runs in the background with percentage
+  progress on its button, using lightweight catalog comparison and collecting
+  newly found works into an inbox with seen and ignore actions.
+- Show bullet release notes in the in-app update dialog, and require bullet
+  release notes before a release can be packaged.
+
 ## 1.7.14 - 2026-12-12
 
 - Open settings choices below their field in a narrower drawer that keeps neighboring rows accessible.
