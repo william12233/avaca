@@ -11,6 +11,7 @@ import '../core/layout.dart';
 import '../l10n/app_localizations.dart';
 import '../models/data_health.dart';
 import '../services/data_health_service.dart';
+import 'actress_merge_view.dart';
 
 class DataHealthView extends StatefulWidget {
   const DataHealthView({super.key, required this.db});
@@ -24,15 +25,28 @@ class DataHealthView extends StatefulWidget {
 class _DataHealthViewState extends State<DataHealthView> {
   late final DataHealthService _service;
   late Future<DataHealthSnapshot> _future;
+  late Future<int> _duplicateCountFuture;
 
   @override
   void initState() {
     super.initState();
     _service = DataHealthService(db: widget.db);
     _future = _service.load();
+    _duplicateCountFuture = _loadDuplicateCount();
   }
 
-  void _refresh() => setState(() => _future = _service.load());
+  Future<int> _loadDuplicateCount() async {
+    try {
+      return (await widget.db.findDuplicateActressCandidates()).length;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  void _refresh() => setState(() {
+    _future = _service.load();
+    _duplicateCountFuture = _loadDuplicateCount();
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -115,6 +129,41 @@ class _DataHealthViewState extends State<DataHealthView> {
                     health.pendingDeletionCount,
                   ),
                 ],
+              ),
+            ),
+            const SizedBox(height: AppLayoutTokens.settingsOptionGap),
+            AppCard(
+              margin: EdgeInsets.zero,
+              child: FutureBuilder<int>(
+                future: _duplicateCountFuture,
+                builder: (context, duplicateSnapshot) {
+                  final count = duplicateSnapshot.data ?? 0;
+                  return ListTile(
+                    key: const Key('data-health-duplicates'),
+                    dense: true,
+                    contentPadding: AppLayoutTokens.settingsTilePadding,
+                    titleAlignment: ListTileTitleAlignment.center,
+                    leading: const Icon(Icons.people_outline),
+                    title: Text(l10n.duplicateActressesTitle),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text('$count'),
+                        const SizedBox(width: 4),
+                        const Icon(Icons.chevron_right, size: 20),
+                      ],
+                    ),
+                    onTap: () async {
+                      await Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (context) =>
+                              DuplicateActressesView(db: widget.db),
+                        ),
+                      );
+                      if (mounted) _refresh();
+                    },
+                  );
+                },
               ),
             ),
             const SizedBox(height: AppLayoutTokens.settingsOptionGap),

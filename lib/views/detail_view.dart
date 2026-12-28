@@ -19,6 +19,7 @@ import '../core/app_motion.dart';
 import '../core/database.dart';
 import '../core/layout.dart';
 import '../core/shapes.dart';
+import 'actress_merge_view.dart';
 import 'avatar_work_picker.dart';
 
 const double _detailPickerOverlayRadius = 6.0;
@@ -27,7 +28,7 @@ const double _detailEditableRowHeight = 40.0;
 const double _detailReadOnlyRowHeight = 28.0;
 const double _detailEditableFieldGap = 8.0;
 
-enum _DetailMenuAction { edit, delete }
+enum _DetailMenuAction { edit, merge, delete }
 
 enum _AvatarPhotoSource { importFile, workImage }
 
@@ -652,25 +653,11 @@ class _DetailViewState extends State<DetailView> {
       child: Row(
         children: [
           Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  l10n.trackingIncludeActress,
-                  style: textTheme.bodyMedium,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                Text(
-                  l10n.trackingIncludeActressHint,
-                  style: textTheme.bodySmall?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
+            child: Text(
+              l10n.trackingIncludeActress,
+              style: textTheme.bodyMedium,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
           ),
           Switch(
@@ -751,6 +738,8 @@ class _DetailViewState extends State<DetailView> {
         switch (action) {
           case _DetailMenuAction.edit:
             _toggleEditMode();
+          case _DetailMenuAction.merge:
+            unawaited(_openMergeFlow());
           case _DetailMenuAction.delete:
             _openDeleteDialog();
         }
@@ -764,6 +753,17 @@ class _DetailViewState extends State<DetailView> {
               const Icon(Icons.edit),
               const SizedBox(width: 12),
               Text(l10n.edit),
+            ],
+          ),
+        ),
+        PopupMenuItem<_DetailMenuAction>(
+          key: const Key('detail-merge-menu-item'),
+          value: _DetailMenuAction.merge,
+          child: Row(
+            children: [
+              const Icon(Icons.merge_type),
+              const SizedBox(width: 12),
+              Text(l10n.mergeActressMenu),
             ],
           ),
         ),
@@ -784,6 +784,37 @@ class _DetailViewState extends State<DetailView> {
         ),
       ],
     );
+  }
+
+  Future<void> _openMergeFlow() async {
+    final other = await showActressMergePicker(
+      context,
+      widget.db,
+      excludeActressId: widget.actressId,
+    );
+    if (other == null || !mounted) return;
+    final summaries = await widget.db.listActressCardSummaries();
+    if (!mounted) return;
+    final current = summaries
+        .where((actress) => actress.id == widget.actressId)
+        .firstOrNull;
+    if (current == null) return;
+    final survivorId = await showActressMergeDialog(
+      context,
+      widget.db,
+      current,
+      other,
+    );
+    if (survivorId == null || !mounted) return;
+    if (survivorId == widget.actressId) {
+      await controller.init();
+      if (mounted) {
+        _syncFieldsFromController();
+        setState(() {});
+      }
+    } else {
+      Navigator.of(context).pop();
+    }
   }
 
   Widget _buildAppBarTitle() {

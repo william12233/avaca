@@ -1745,10 +1745,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get trackingNotificationTitle => '檢查新作中';
 
   @override
-  String get trackingIncludeActress => '檢查新作時同步';
-
-  @override
-  String get trackingIncludeActressHint => '退役可關閉';
+  String get trackingIncludeActress => '新作檢查';
 
   @override
   String trackingExcludedCount(int count) {
@@ -1764,6 +1761,64 @@ class AppLocalizationsZh extends AppLocalizations {
   ) {
     return '$seconds 秒 · 目錄 $discovered 部 · 處理 $processed 部（排除 $excluded）';
   }
+
+  @override
+  String get duplicateActressesTitle => '疑似重複女優';
+
+  @override
+  String get duplicateActressesEmpty => '沒有疑似重複的女優';
+
+  @override
+  String get duplicateReasonSameName => '名稱相同';
+
+  @override
+  String get duplicateReasonNameAlias => '名稱與別名相同';
+
+  @override
+  String get duplicateReasonAlias => '別名相同';
+
+  @override
+  String duplicateReasonSharedWorks(int count) {
+    return '共同作品 $count 部';
+  }
+
+  @override
+  String actressWorksCount(int count) {
+    return '$count 部作品';
+  }
+
+  @override
+  String get mergeActresses => '合併';
+
+  @override
+  String get mergeActressMenu => '合併女優';
+
+  @override
+  String get mergePickOther => '選擇要合併的女優';
+
+  @override
+  String get mergeChooseSurvivor => '保留哪一張？';
+
+  @override
+  String get mergeSummary =>
+      '作品、標籤、別名會合併，另一張的名字會變成別名。評分與資料以保留方為準，空白處用另一張補；備註兩邊都有會接在一起。合併後另一張會被刪除，無法復原。';
+
+  @override
+  String get mergeTrackingDiffers => '兩張的新作檢查開關不同，合併後以保留方為準。';
+
+  @override
+  String get mergeConfirm => '確認合併';
+
+  @override
+  String mergeDone(String name) {
+    return '已合併到 $name';
+  }
+
+  @override
+  String get mergeFailed => '合併失敗';
+
+  @override
+  String get mergeActiveJob => '有刮削工作進行中，先等它結束再合併';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -3507,10 +3562,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get trackingNotificationTitle => '检查新作中';
 
   @override
-  String get trackingIncludeActress => '检查新作时同步';
-
-  @override
-  String get trackingIncludeActressHint => '退役可关闭';
+  String get trackingIncludeActress => '新作检查';
 
   @override
   String trackingExcludedCount(int count) {
@@ -3526,6 +3578,64 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   ) {
     return '$seconds 秒 · 目录 $discovered 部 · 处理 $processed 部（排除 $excluded）';
   }
+
+  @override
+  String get duplicateActressesTitle => '疑似重复女优';
+
+  @override
+  String get duplicateActressesEmpty => '没有疑似重复的女优';
+
+  @override
+  String get duplicateReasonSameName => '名称相同';
+
+  @override
+  String get duplicateReasonNameAlias => '名称与别名相同';
+
+  @override
+  String get duplicateReasonAlias => '别名相同';
+
+  @override
+  String duplicateReasonSharedWorks(int count) {
+    return '共同作品 $count 部';
+  }
+
+  @override
+  String actressWorksCount(int count) {
+    return '$count 部作品';
+  }
+
+  @override
+  String get mergeActresses => '合并';
+
+  @override
+  String get mergeActressMenu => '合并女优';
+
+  @override
+  String get mergePickOther => '选择要合并的女优';
+
+  @override
+  String get mergeChooseSurvivor => '保留哪一张？';
+
+  @override
+  String get mergeSummary =>
+      '作品、标签、别名会合并，另一张的名字会变成别名。评分与资料以保留方为准，空白处用另一张补；备注两边都有会接在一起。合并后另一张会被删除，无法复原。';
+
+  @override
+  String get mergeTrackingDiffers => '两张的新作检查开关不同，合并后以保留方为准。';
+
+  @override
+  String get mergeConfirm => '确认合并';
+
+  @override
+  String mergeDone(String name) {
+    return '已合并到 $name';
+  }
+
+  @override
+  String get mergeFailed => '合并失败';
+
+  @override
+  String get mergeActiveJob => '有刮削工作进行中，先等它结束再合并';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -5269,10 +5379,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get trackingNotificationTitle => '檢查新作中';
 
   @override
-  String get trackingIncludeActress => '檢查新作時同步';
-
-  @override
-  String get trackingIncludeActressHint => '退役可關閉';
+  String get trackingIncludeActress => '新作檢查';
 
   @override
   String trackingExcludedCount(int count) {
@@ -5288,4 +5395,62 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   ) {
     return '$seconds 秒 · 目錄 $discovered 部 · 處理 $processed 部（排除 $excluded）';
   }
+
+  @override
+  String get duplicateActressesTitle => '疑似重複女優';
+
+  @override
+  String get duplicateActressesEmpty => '沒有疑似重複的女優';
+
+  @override
+  String get duplicateReasonSameName => '名稱相同';
+
+  @override
+  String get duplicateReasonNameAlias => '名稱與別名相同';
+
+  @override
+  String get duplicateReasonAlias => '別名相同';
+
+  @override
+  String duplicateReasonSharedWorks(int count) {
+    return '共同作品 $count 部';
+  }
+
+  @override
+  String actressWorksCount(int count) {
+    return '$count 部作品';
+  }
+
+  @override
+  String get mergeActresses => '合併';
+
+  @override
+  String get mergeActressMenu => '合併女優';
+
+  @override
+  String get mergePickOther => '選擇要合併的女優';
+
+  @override
+  String get mergeChooseSurvivor => '保留哪一張？';
+
+  @override
+  String get mergeSummary =>
+      '作品、標籤、別名會合併，另一張的名字會變成別名。評分與資料以保留方為準，空白處用另一張補；備註兩邊都有會接在一起。合併後另一張會被刪除，無法復原。';
+
+  @override
+  String get mergeTrackingDiffers => '兩張的新作檢查開關不同，合併後以保留方為準。';
+
+  @override
+  String get mergeConfirm => '確認合併';
+
+  @override
+  String mergeDone(String name) {
+    return '已合併到 $name';
+  }
+
+  @override
+  String get mergeFailed => '合併失敗';
+
+  @override
+  String get mergeActiveJob => '有刮削工作進行中，先等它結束再合併';
 }

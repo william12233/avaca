@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: '3.44.8'
+
+jobs:
+  analyze-and-test:
+    name: Analyze and test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze
+
+      # Golden/screenshot tests are part of the suite
+      # (test/adaptive_ui_golden_test.dart and friends).
+      # Concurrency is capped: with the default parallelism the full
+      # suite can stall on small runners (observed locally as a hang
+      # around detail_controller_delete_report_test.dart, which passes
+      # on its own), so tests run two files at a time instead of
+      # excluding any file.
+      - name: Test
+        run: flutter test --concurrency=2 --timeout=120s

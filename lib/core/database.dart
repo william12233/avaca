@@ -6,6 +6,7 @@ import 'dart:math';
 import 'package:path/path.dart' as path;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import '../models/actress_merge.dart';
 import '../models/catalog_identity.dart';
 import '../models/global_search.dart';
 import '../models/scrape_source_settings.dart';
@@ -16,6 +17,7 @@ import '../models/work_storage.dart';
 import 'platform_adapter.dart';
 import 'work_code.dart';
 
+part 'database/actress_merge.dart';
 part 'database/collection_queries.dart';
 part 'database/managed_images.dart';
 part 'database/schema.dart';

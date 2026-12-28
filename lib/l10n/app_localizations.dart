@@ -3329,14 +3329,8 @@ abstract class AppLocalizations {
   /// No description provided for @trackingIncludeActress.
   ///
   /// In zh_TW, this message translates to:
-  /// **'檢查新作時同步'**
+  /// **'新作檢查'**
   String get trackingIncludeActress;
-
-  /// No description provided for @trackingIncludeActressHint.
-  ///
-  /// In zh_TW, this message translates to:
-  /// **'退役可關閉'**
-  String get trackingIncludeActressHint;
 
   /// No description provided for @trackingExcludedCount.
   ///
@@ -3354,6 +3348,108 @@ abstract class AppLocalizations {
     int processed,
     int excluded,
   );
+
+  /// No description provided for @duplicateActressesTitle.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'疑似重複女優'**
+  String get duplicateActressesTitle;
+
+  /// No description provided for @duplicateActressesEmpty.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'沒有疑似重複的女優'**
+  String get duplicateActressesEmpty;
+
+  /// No description provided for @duplicateReasonSameName.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'名稱相同'**
+  String get duplicateReasonSameName;
+
+  /// No description provided for @duplicateReasonNameAlias.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'名稱與別名相同'**
+  String get duplicateReasonNameAlias;
+
+  /// No description provided for @duplicateReasonAlias.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'別名相同'**
+  String get duplicateReasonAlias;
+
+  /// No description provided for @duplicateReasonSharedWorks.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'共同作品 {count} 部'**
+  String duplicateReasonSharedWorks(int count);
+
+  /// No description provided for @actressWorksCount.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'{count} 部作品'**
+  String actressWorksCount(int count);
+
+  /// No description provided for @mergeActresses.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'合併'**
+  String get mergeActresses;
+
+  /// No description provided for @mergeActressMenu.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'合併女優'**
+  String get mergeActressMenu;
+
+  /// No description provided for @mergePickOther.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'選擇要合併的女優'**
+  String get mergePickOther;
+
+  /// No description provided for @mergeChooseSurvivor.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'保留哪一張？'**
+  String get mergeChooseSurvivor;
+
+  /// No description provided for @mergeSummary.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'作品、標籤、別名會合併，另一張的名字會變成別名。評分與資料以保留方為準，空白處用另一張補；備註兩邊都有會接在一起。合併後另一張會被刪除，無法復原。'**
+  String get mergeSummary;
+
+  /// No description provided for @mergeTrackingDiffers.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'兩張的新作檢查開關不同，合併後以保留方為準。'**
+  String get mergeTrackingDiffers;
+
+  /// No description provided for @mergeConfirm.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'確認合併'**
+  String get mergeConfirm;
+
+  /// No description provided for @mergeDone.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'已合併到 {name}'**
+  String mergeDone(String name);
+
+  /// No description provided for @mergeFailed.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'合併失敗'**
+  String get mergeFailed;
+
+  /// No description provided for @mergeActiveJob.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'有刮削工作進行中，先等它結束再合併'**
+  String get mergeActiveJob;
 }
 
 class _AppLocalizationsDelegate

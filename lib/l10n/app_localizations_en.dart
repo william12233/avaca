@@ -1809,10 +1809,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get trackingNotificationTitle => 'Checking for new works';
 
   @override
-  String get trackingIncludeActress => 'Include in new-work check';
-
-  @override
-  String get trackingIncludeActressHint => 'Turn off for retired performers';
+  String get trackingIncludeActress => 'New-work check';
 
   @override
   String trackingExcludedCount(int count) {
@@ -1828,4 +1825,64 @@ class AppLocalizationsEn extends AppLocalizations {
   ) {
     return '${seconds}s · catalog $discovered · processed $processed (excluded $excluded)';
   }
+
+  @override
+  String get duplicateActressesTitle => 'Possible duplicate actresses';
+
+  @override
+  String get duplicateActressesEmpty => 'No possible duplicate actresses';
+
+  @override
+  String get duplicateReasonSameName => 'Same name';
+
+  @override
+  String get duplicateReasonNameAlias => 'Name matches alias';
+
+  @override
+  String get duplicateReasonAlias => 'Same alias';
+
+  @override
+  String duplicateReasonSharedWorks(int count) {
+    return '$count shared works';
+  }
+
+  @override
+  String actressWorksCount(int count) {
+    return '$count works';
+  }
+
+  @override
+  String get mergeActresses => 'Merge';
+
+  @override
+  String get mergeActressMenu => 'Merge actress';
+
+  @override
+  String get mergePickOther => 'Choose actress to merge';
+
+  @override
+  String get mergeChooseSurvivor => 'Which card to keep?';
+
+  @override
+  String get mergeSummary =>
+      'Works, tags and aliases are combined, and the other name becomes an alias. Ratings and details keep the kept card, filling blanks from the other; notes from both are joined. The other card is deleted and this cannot be undone.';
+
+  @override
+  String get mergeTrackingDiffers =>
+      'The new-work check switches differ; the kept card wins.';
+
+  @override
+  String get mergeConfirm => 'Merge';
+
+  @override
+  String mergeDone(String name) {
+    return 'Merged into $name';
+  }
+
+  @override
+  String get mergeFailed => 'Merge failed';
+
+  @override
+  String get mergeActiveJob =>
+      'A scrape job is running; wait for it to finish first';
 }

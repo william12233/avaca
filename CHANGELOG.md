@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.7.18 - 2026-12-28
+
+- Add actress merge with duplicate detection: the data-health page lists
+  card pairs that may be the same person (same name, name/alias or alias
+  matches, heavily overlapping works) and merges them after the user
+  picks the surviving card. Works, tags and aliases are unioned (the
+  removed name becomes an alias), ratings and bio fields keep the
+  survivor's values and fill blanks, memos are concatenated, and inbox
+  entries, ignores, seen-work records, tracking batch items, catalog
+  profiles and finished scrape jobs move to the survivor in one
+  transaction. Manual merge is also available from the actress page
+  menu. Merges are refused while a scrape job is active.
+- Shorten the actress-page new-work check switch label to 「新作檢查」
+  and drop its hint line.
+- Add a CI workflow running `flutter analyze` and the full test suite
+  (including golden tests) on pushes to main and pull requests.
+
 ## 1.7.17 - 2026-12-28
 
 - Fix the home add menu being squeezed into a narrow vertical strip: the

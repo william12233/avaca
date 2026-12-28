@@ -1761,10 +1761,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get trackingNotificationTitle => '新作をチェック中';
 
   @override
-  String get trackingIncludeActress => '新作チェックに含める';
-
-  @override
-  String get trackingIncludeActressHint => '引退した場合はオフ';
+  String get trackingIncludeActress => '新作チェック';
 
   @override
   String trackingExcludedCount(int count) {
@@ -1780,6 +1777,64 @@ class AppLocalizationsJa extends AppLocalizations {
   ) {
     return '$seconds秒 · 目録 $discovered · 処理 $processed（除外 $excluded）';
   }
+
+  @override
+  String get duplicateActressesTitle => '重複の可能性がある女優';
+
+  @override
+  String get duplicateActressesEmpty => '重複の可能性がある女優はいません';
+
+  @override
+  String get duplicateReasonSameName => '名前が同じ';
+
+  @override
+  String get duplicateReasonNameAlias => '名前と別名が同じ';
+
+  @override
+  String get duplicateReasonAlias => '別名が同じ';
+
+  @override
+  String duplicateReasonSharedWorks(int count) {
+    return '共通作品 $count 本';
+  }
+
+  @override
+  String actressWorksCount(int count) {
+    return '$count 本';
+  }
+
+  @override
+  String get mergeActresses => '統合';
+
+  @override
+  String get mergeActressMenu => '女優を統合';
+
+  @override
+  String get mergePickOther => '統合する女優を選択';
+
+  @override
+  String get mergeChooseSurvivor => 'どちらを残しますか？';
+
+  @override
+  String get mergeSummary =>
+      '作品・タグ・別名を統合し、もう一方の名前は別名になります。評価と情報は残す方を優先し、空欄はもう一方で補います。メモは両方をつなげます。もう一方は削除され、元に戻せません。';
+
+  @override
+  String get mergeTrackingDiffers => '新作チェックのスイッチが異なります。残す方に合わせます。';
+
+  @override
+  String get mergeConfirm => '統合する';
+
+  @override
+  String mergeDone(String name) {
+    return '$name に統合しました';
+  }
+
+  @override
+  String get mergeFailed => '統合に失敗しました';
+
+  @override
+  String get mergeActiveJob => '取得ジョブ実行中です。終了してから統合してください';
 }
 
 /// The translations for Japanese, as used in Japan (`ja_JP`).
@@ -3539,10 +3594,7 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get trackingNotificationTitle => '新作をチェック中';
 
   @override
-  String get trackingIncludeActress => '新作チェックに含める';
-
-  @override
-  String get trackingIncludeActressHint => '引退した場合はオフ';
+  String get trackingIncludeActress => '新作チェック';
 
   @override
   String trackingExcludedCount(int count) {
@@ -3558,4 +3610,62 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   ) {
     return '$seconds秒 · 目録 $discovered · 処理 $processed（除外 $excluded）';
   }
+
+  @override
+  String get duplicateActressesTitle => '重複の可能性がある女優';
+
+  @override
+  String get duplicateActressesEmpty => '重複の可能性がある女優はいません';
+
+  @override
+  String get duplicateReasonSameName => '名前が同じ';
+
+  @override
+  String get duplicateReasonNameAlias => '名前と別名が同じ';
+
+  @override
+  String get duplicateReasonAlias => '別名が同じ';
+
+  @override
+  String duplicateReasonSharedWorks(int count) {
+    return '共通作品 $count 本';
+  }
+
+  @override
+  String actressWorksCount(int count) {
+    return '$count 本';
+  }
+
+  @override
+  String get mergeActresses => '統合';
+
+  @override
+  String get mergeActressMenu => '女優を統合';
+
+  @override
+  String get mergePickOther => '統合する女優を選択';
+
+  @override
+  String get mergeChooseSurvivor => 'どちらを残しますか？';
+
+  @override
+  String get mergeSummary =>
+      '作品・タグ・別名を統合し、もう一方の名前は別名になります。評価と情報は残す方を優先し、空欄はもう一方で補います。メモは両方をつなげます。もう一方は削除され、元に戻せません。';
+
+  @override
+  String get mergeTrackingDiffers => '新作チェックのスイッチが異なります。残す方に合わせます。';
+
+  @override
+  String get mergeConfirm => '統合する';
+
+  @override
+  String mergeDone(String name) {
+    return '$name に統合しました';
+  }
+
+  @override
+  String get mergeFailed => '統合に失敗しました';
+
+  @override
+  String get mergeActiveJob => '取得ジョブ実行中です。終了してから統合してください';
 }

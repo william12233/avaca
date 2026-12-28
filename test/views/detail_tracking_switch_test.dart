@@ -61,7 +61,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('檢查新作時同步'), findsOneWidget);
+    expect(find.text('新作檢查'), findsOneWidget);
+    expect(find.text('退役可關閉'), findsNothing);
     final toggle = find.byKey(const Key('detail-tracking-switch'));
     expect(toggle, findsOneWidget);
     expect(tester.widget<Switch>(toggle).value, isTrue);
@@ -96,7 +97,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.text('檢查新作時同步'), findsOneWidget);
+      expect(find.text('新作檢查'), findsOneWidget);
       expect(find.byKey(const Key('detail-tracking-switch')), findsOneWidget);
     });
   }
