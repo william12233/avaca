@@ -185,8 +185,8 @@ class _AddViewState extends State<AddView> {
     final colorScheme = Theme.of(context).colorScheme;
     final inputRadius = BorderRadius.circular(AppShapeTokens.inputRadius);
 
-    return SizedBox(
-      width: tokens.isExpanded ? 480 : 300,
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: tokens.isExpanded ? 480 : 300),
       child: TextField(
         controller: nameController,
         textAlign: TextAlign.center,
@@ -210,8 +210,8 @@ class _AddViewState extends State<AddView> {
   Widget _buildSaveButton(AppLayoutTokens tokens) {
     final colorScheme = Theme.of(context).colorScheme;
 
-    return SizedBox(
-      width: tokens.isExpanded ? 260 : 200,
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: tokens.isExpanded ? 260 : 200),
       child: ElevatedButton.icon(
         onPressed: saveActress,
         icon: const Icon(Icons.save),

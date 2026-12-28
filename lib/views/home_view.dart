@@ -247,7 +247,11 @@ class _HomeViewState extends State<HomeView> {
                 alignment: AlignmentDirectional.centerStart,
                 widthFactor: 1,
                 heightFactor: 1,
-                child: Text(l10n.appTitle),
+                child: Text(
+                  l10n.appTitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ),
           ),
@@ -271,11 +275,24 @@ class _HomeViewState extends State<HomeView> {
           icon: const Icon(Icons.add, size: 22),
           iconSize: 22,
           padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(
-            minWidth: NewWorkTrackingIconButton.slotSize,
-            minHeight: NewWorkTrackingIconButton.slotSize,
-            maxWidth: NewWorkTrackingIconButton.slotSize,
-            maxHeight: NewWorkTrackingIconButton.slotSize,
+          // NOTE: PopupMenuButton.constraints sizes the popup menu itself,
+          // not the button — constraining it to the 40dp icon slot squeezed
+          // the menu items into a vertical strip. Size the button via style.
+          style: const ButtonStyle(
+            padding: WidgetStatePropertyAll(EdgeInsets.zero),
+            minimumSize: WidgetStatePropertyAll(
+              Size(
+                NewWorkTrackingIconButton.slotSize,
+                NewWorkTrackingIconButton.slotSize,
+              ),
+            ),
+            maximumSize: WidgetStatePropertyAll(
+              Size(
+                NewWorkTrackingIconButton.slotSize,
+                NewWorkTrackingIconButton.slotSize,
+              ),
+            ),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
           onOpened: _dismissKeyboard,
           onSelected: (route) async {

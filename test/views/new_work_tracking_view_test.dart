@@ -243,17 +243,24 @@ void main() {
       addTearDown(controller.dispose);
       await controller.initialize();
     });
-    tester.view.physicalSize = const Size(390, 844);
+    // Narrow width + enlarged text: the inbox rows must not overflow.
+    tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.fromPalette(AppPalettes.light),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        locale: const Locale('zh', 'TW'),
-        home: NewWorkInboxView(db: db, controller: controller),
+      MediaQuery(
+        data: const MediaQueryData(
+          size: Size(320, 640),
+          textScaler: TextScaler.linear(1.3),
+        ),
+        child: MaterialApp(
+          theme: AppTheme.fromPalette(AppPalettes.light),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('zh', 'TW'),
+          home: NewWorkInboxView(db: db, controller: controller),
+        ),
       ),
     );
     await _settleReal(tester);

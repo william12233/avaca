@@ -199,13 +199,16 @@ class _DataHealthViewState extends State<DataHealthView> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final columns = constraints.maxWidth >= 640 ? 4 : 2;
+        final textScale = MediaQuery.textScalerOf(context).scale(1);
         return GridView.count(
           crossAxisCount: columns,
           crossAxisSpacing: tokens.gridGap,
           mainAxisSpacing: tokens.gridGap,
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          childAspectRatio: 1.7,
+          // Cell height grows with text scale instead of clipping the
+          // label/value column at large font sizes.
+          mainAxisExtent: 76 * textScale.clamp(1.0, 2.0),
           children: metrics
               .map(
                 (metric) => AppCard(
@@ -216,7 +219,11 @@ class _DataHealthViewState extends State<DataHealthView> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Text(metric.label),
+                        Text(
+                          metric.label,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                         const SizedBox(height: 4),
                         Text(
                           '${metric.value}',

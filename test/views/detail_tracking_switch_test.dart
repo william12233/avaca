@@ -1,3 +1,4 @@
+import 'package:avaca/core/app_appearance.dart';
 import 'package:avaca/core/config.dart';
 import 'package:avaca/core/database.dart';
 import 'package:avaca/l10n/app_localizations.dart';
@@ -29,8 +30,7 @@ class _TrackingDatabase extends AppDatabase {
       'rating_chest': null,
       'rating_body': null,
       'rating_charm': null,
-      if (trackingEnabled != null)
-        'tracking_enabled': trackingEnabled! ? 1 : 0,
+      if (trackingEnabled != null) 'tracking_enabled': trackingEnabled! ? 1 : 0,
     };
   }
 
@@ -71,4 +71,33 @@ void main() {
     expect(database.savedValue, isFalse);
     expect(tester.widget<Switch>(toggle).value, isFalse);
   });
+
+  for (final theme in AppVisualTheme.values) {
+    testWidgets('sync switch row fits 320dp at 1.6 text scale in $theme', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(
+            size: Size(320, 640),
+            textScaler: TextScaler.linear(1.6),
+          ),
+          child: MaterialApp(
+            theme: AppTheme.fromPalette(AppPalettes.light, visualTheme: theme),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            locale: const Locale('zh', 'TW'),
+            home: DetailView(db: _TrackingDatabase(), actressId: 1),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('檢查新作時同步'), findsOneWidget);
+      expect(find.byKey(const Key('detail-tracking-switch')), findsOneWidget);
+    });
+  }
 }

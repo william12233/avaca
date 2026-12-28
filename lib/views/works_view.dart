@@ -354,7 +354,11 @@ class _WorksViewState extends State<WorksView> {
             appBar: AppBar(
               leading: AlignedAppBarBackButton(onPressed: _handleBack),
 
-              title: Text(_buildTitle(context)),
+              title: Text(
+                _buildTitle(context),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
 
               actions: [
                 if (isSelecting)

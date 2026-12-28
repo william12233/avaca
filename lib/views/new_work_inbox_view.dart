@@ -134,15 +134,20 @@ class _NewWorkInboxViewState extends State<NewWorkInboxView> {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  Text(
-                    l10n.trackingItemDiagnostic(
-                      (item.durationMs! / 1000).round(),
-                      item.discoveredCount ?? 0,
-                      item.processedCount ?? 0,
-                      item.excludedWorkCount ?? 0,
-                    ),
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  Flexible(
+                    child: Text(
+                      l10n.trackingItemDiagnostic(
+                        (item.durationMs! / 1000).round(),
+                        item.discoveredCount ?? 0,
+                        item.processedCount ?? 0,
+                        item.excludedWorkCount ?? 0,
+                      ),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.end,
                     ),
                   ),
                 ],
@@ -169,10 +174,15 @@ class _NewWorkInboxViewState extends State<NewWorkInboxView> {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  Text(
-                    _skipReasonLabel(l10n, item),
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  Flexible(
+                    child: Text(
+                      _skipReasonLabel(l10n, item),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.end,
                     ),
                   ),
                 ],
@@ -290,8 +300,10 @@ class _NewWorkInboxViewState extends State<NewWorkInboxView> {
               ),
             ),
             const SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
+            Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 8,
+              runSpacing: 8,
               children: [
                 if (running || resumable)
                   TextButton(
@@ -300,7 +312,6 @@ class _NewWorkInboxViewState extends State<NewWorkInboxView> {
                         : () => unawaited(controller.cancel()),
                     child: Text(l10n.trackingCancelCheck),
                   ),
-                const SizedBox(width: 8),
                 if (running)
                   FilledButton.tonal(
                     onPressed: controller.pauseRequested

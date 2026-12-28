@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.7.17 - 2026-12-28
+
+- Fix the home add menu being squeezed into a narrow vertical strip: the
+  40dp icon-slot size was applied to the popup menu itself instead of the
+  button, wrapping menu item text vertically.
+- Sweep the app for the same squeeze class: the actress-page sync switch
+  and attribute chips, the work-detail storage action, inbox diagnostic
+  and skipped rows, read-only detail fields, the add form, and the
+  data-health grid now wrap, grow, or ellipsize instead of shrinking text
+  or overflowing at narrow widths and large text scales.
+- Ellipsize long app-bar titles (home, actress, works, work detail)
+  instead of clipping them.
+
 ## 1.7.16 - 2026-12-28
 
 - Add a per-actress "include in new-work check" switch on the actress page,

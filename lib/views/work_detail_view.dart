@@ -55,7 +55,11 @@ class _WorkDetailViewState extends State<WorkDetailView> {
             leading: Navigator.canPop(context)
                 ? const AlignedAppBarBackButton()
                 : null,
-            title: Text(work?['code']?.toString() ?? ''),
+            title: Text(
+              work?['code']?.toString() ?? '',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
             actions: [if (work != null) _buildStorageAction(work)],
           ),
           body: switch (snapshot.connectionState) {
@@ -104,11 +108,21 @@ class _WorkDetailViewState extends State<WorkDetailView> {
                 size: 18,
               ),
               const SizedBox(width: 4),
-              Text(
-                statusLabel,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodySmall,
+              // Cap the label so a long storage summary ellipsizes instead
+              // of squeezing the work-code title out of the toolbar.
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: (MediaQuery.sizeOf(context).width * 0.42).clamp(
+                    96.0,
+                    220.0,
+                  ),
+                ),
+                child: Text(
+                  statusLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
               ),
             ],
           ),

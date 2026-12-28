@@ -643,8 +643,8 @@ class _DetailViewState extends State<DetailView> {
     final textTheme = Theme.of(context).textTheme;
     return Container(
       key: const Key('detail-tracking-switch-row'),
-      height: _detailActionHeight,
-      padding: const EdgeInsets.only(left: 16, right: 8),
+      constraints: const BoxConstraints(minHeight: _detailActionHeight),
+      padding: const EdgeInsets.only(left: 16, right: 8, top: 6, bottom: 6),
       decoration: BoxDecoration(
         border: Border.all(color: colorScheme.outline, width: 1.1),
         borderRadius: BorderRadius.circular(radius),
@@ -656,20 +656,18 @@ class _DetailViewState extends State<DetailView> {
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    l10n.trackingIncludeActress,
-                    style: textTheme.bodyMedium,
-                    maxLines: 1,
-                  ),
+                Text(
+                  l10n.trackingIncludeActress,
+                  style: textTheme.bodyMedium,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                 ),
                 Text(
                   l10n.trackingIncludeActressHint,
                   style: textTheme.bodySmall?.copyWith(
                     color: colorScheme.onSurfaceVariant,
                   ),
+                  maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
               ],
@@ -700,9 +698,11 @@ class _DetailViewState extends State<DetailView> {
       fontWeight: FontWeight.w500,
     );
 
-    return SizedBox(
-      width: double.infinity,
-      height: _detailActionHeight,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(
+        minWidth: double.infinity,
+        minHeight: _detailActionHeight,
+      ),
       child: OutlinedButton(
         key: buttonKey,
         onPressed: onPressed,
@@ -722,6 +722,7 @@ class _DetailViewState extends State<DetailView> {
               child: Text(
                 label,
                 style: textStyle,
+                maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
             ),
@@ -807,15 +808,22 @@ class _DetailViewState extends State<DetailView> {
     return _buildDisplayName(
       controller.actressData.name,
       style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+      singleLine: true,
     );
   }
 
-  Widget _buildDisplayName(String name, {TextStyle? style}) {
+  Widget _buildDisplayName(
+    String name, {
+    TextStyle? style,
+    bool singleLine = false,
+  }) {
     final l10n = AppLocalizations.of(context);
     final text = Text(
       name.isEmpty ? l10n.dataNotFound : name,
       textAlign: TextAlign.center,
       style: style,
+      maxLines: singleLine ? 1 : null,
+      overflow: singleLine ? TextOverflow.ellipsis : null,
     );
     if (name.isEmpty || controller.isEditing) return text;
     return Semantics(
@@ -979,25 +987,33 @@ class _DetailViewState extends State<DetailView> {
       key: const Key('detail-photo-actions'),
       children: [
         Expanded(
-          child: SizedBox(
-            height: 32,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 32),
             child: OutlinedButton(
               key: const Key('detail-change-photo-button'),
               onPressed: _saving ? null : _changePhoto,
               style: changeStyle,
-              child: Text(AppLocalizations.of(context).changePhoto),
+              child: Text(
+                AppLocalizations.of(context).changePhoto,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
           ),
         ),
         const SizedBox(width: 6),
         Expanded(
-          child: SizedBox(
-            height: 32,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 32),
             child: OutlinedButton(
               key: const Key('detail-delete-photo-button'),
               onPressed: _saving ? null : controller.deletePhoto,
               style: deleteStyle,
-              child: Text(AppLocalizations.of(context).deletePhoto),
+              child: Text(
+                AppLocalizations.of(context).deletePhoto,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
           ),
         ),
@@ -1078,44 +1094,42 @@ class _DetailViewState extends State<DetailView> {
   Widget _buildAttrEditRow() {
     final colorScheme = Theme.of(context).colorScheme;
 
-    return FittedBox(
-      alignment: Alignment.topRight,
-      fit: BoxFit.scaleDown,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: controller.getAttrOptions(context).map((option) {
-          final selected = selectedAttrs.contains(option);
+    return Wrap(
+      alignment: WrapAlignment.end,
+      spacing: 4,
+      runSpacing: 4,
+      children: controller.getAttrOptions(context).map((option) {
+        final selected = selectedAttrs.contains(option);
 
-          return Padding(
-            padding: const EdgeInsets.only(right: 4),
-            child: FilterChip(
-              label: Text(
-                option,
-                style: TextStyle(
-                  fontSize: 14,
-                  color: selected
-                      ? colorScheme.onSurface
-                      : colorScheme.onSurfaceVariant,
-                ),
+        return Padding(
+          padding: const EdgeInsets.only(right: 4),
+          child: FilterChip(
+            label: Text(
+              option,
+              style: TextStyle(
+                fontSize: 14,
+                color: selected
+                    ? colorScheme.onSurface
+                    : colorScheme.onSurfaceVariant,
               ),
-              labelPadding: const EdgeInsets.symmetric(horizontal: 2),
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              visualDensity: const VisualDensity(horizontal: -2, vertical: -4),
-              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              selected: selected,
-              showCheckmark: false,
-              selectedColor: colorScheme.primary.withValues(alpha: 0.28),
-              onSelected: (selected) {
-                setState(() {
-                  selected
-                      ? selectedAttrs.add(option)
-                      : selectedAttrs.remove(option);
-                });
-              },
             ),
-          );
-        }).toList(),
-      ),
+            labelPadding: const EdgeInsets.symmetric(horizontal: 2),
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            visualDensity: const VisualDensity(horizontal: -2, vertical: -4),
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            selected: selected,
+            showCheckmark: false,
+            selectedColor: colorScheme.primary.withValues(alpha: 0.28),
+            onSelected: (selected) {
+              setState(() {
+                selected
+                    ? selectedAttrs.add(option)
+                    : selectedAttrs.remove(option);
+              });
+            },
+          ),
+        );
+      }).toList(),
     );
   }
 
@@ -1283,8 +1297,8 @@ class _DetailViewState extends State<DetailView> {
     final visibleAliases = controller.aliases.take(2).join('、');
     final summary = visibleAliases.isEmpty ? l10n.noAliases : visibleAliases;
 
-    return SizedBox(
-      height: _detailReadOnlyRowHeight,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: _detailReadOnlyRowHeight),
       child: Row(
         children: [
           SizedBox(
@@ -1292,6 +1306,8 @@ class _DetailViewState extends State<DetailView> {
             child: Text(
               l10n.aliases,
               style: TextStyle(fontSize: 13, color: colorScheme.onSurface),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
           ),
           Expanded(
@@ -1421,8 +1437,8 @@ class _DetailViewState extends State<DetailView> {
     final colorScheme = Theme.of(context).colorScheme;
 
     if (!controller.isEditing) {
-      return SizedBox(
-        height: _detailReadOnlyRowHeight,
+      return ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: _detailReadOnlyRowHeight),
         child: Row(
           children: [
             SizedBox(
@@ -1430,17 +1446,23 @@ class _DetailViewState extends State<DetailView> {
               child: Text(
                 label,
                 style: TextStyle(fontSize: 13, color: colorScheme.onSurface),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
             ),
             if (selectedDate != null)
-              Text(
-                AppLocalizations.of(context).ageWithBirthDate(
-                  _ageOn(selectedDate, widget.now()),
-                  _displayDate(selectedDate),
-                ),
-                style: TextStyle(
-                  fontSize: 14,
-                  color: colorScheme.onSurfaceVariant,
+              Expanded(
+                child: Text(
+                  AppLocalizations.of(context).ageWithBirthDate(
+                    _ageOn(selectedDate, widget.now()),
+                    _displayDate(selectedDate),
+                  ),
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               )
             else
@@ -1533,8 +1555,8 @@ class _DetailViewState extends State<DetailView> {
     final colorScheme = Theme.of(context).colorScheme;
 
     if (!isEditing) {
-      return SizedBox(
-        height: _detailReadOnlyRowHeight,
+      return ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: _detailReadOnlyRowHeight),
         child: Row(
           children: [
             SizedBox(
@@ -1542,13 +1564,19 @@ class _DetailViewState extends State<DetailView> {
               child: Text(
                 label,
                 style: TextStyle(fontSize: 13, color: colorScheme.onSurface),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
             ),
-            Text(
-              controller.text.isEmpty ? '—' : controller.text,
-              style: TextStyle(
-                fontSize: 14,
-                color: colorScheme.onSurfaceVariant,
+            Expanded(
+              child: Text(
+                controller.text.isEmpty ? '—' : controller.text,
+                style: TextStyle(
+                  fontSize: 14,
+                  color: colorScheme.onSurfaceVariant,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
             ),
           ],
