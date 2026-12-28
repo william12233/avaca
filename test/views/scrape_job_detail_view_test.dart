@@ -419,6 +419,217 @@ void main() {
     expect(find.byKey(const Key('work-storage-action')), findsNothing);
     await tester.pump(const Duration(seconds: 5));
   });
+
+  testWidgets(
+    'long press multi-selects checkpoint items and deletes only records',
+    (tester) async {
+      final db = AppDatabase();
+      final job = _job(
+        id: 'item-delete-job',
+        name: '刪除女優',
+        state: ScrapeJobState.succeeded,
+        discoveredCount: 3,
+        processedCount: 3,
+        savedCount: 2,
+        reviewCount: 1,
+        excludedCount: 1,
+      );
+      final repository = _FakeScrapeJobRepository(
+        db: db,
+        job: job,
+        items: [
+          _item(job.id, 1, 'KEEP-001', ScrapeJobItemState.succeeded),
+          _item(job.id, 2, 'REVIEW-001', ScrapeJobItemState.review),
+          _item(job.id, 3, 'EXCL-001', ScrapeJobItemState.excluded),
+        ],
+      );
+      final coordinator = _ItemDeleteCoordinator(
+        db: db,
+        repository: repository,
+      );
+      addTearDown(coordinator.dispose);
+
+      await tester.pumpWidget(
+        _testApp(
+          ScrapeJobDetailView(db: db, coordinator: coordinator, jobId: job.id),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('待檢視 1'), findsWidgets);
+
+      // Long press enters selection; back clears it without deleting.
+      await tester.longPress(
+        find.byKey(const ValueKey('scrape-job-item-REVIEW-001')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('scrape-job-items-selection-bar')),
+        findsOneWidget,
+      );
+      expect(find.text('已選取 1 項'), findsWidgets);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('scrape-job-items-selection-bar')),
+        findsNothing,
+      );
+      expect(find.text('REVIEW-001'), findsOneWidget);
+
+      // Select review + excluded; selection survives filter switches.
+      await tester.longPress(
+        find.byKey(const ValueKey('scrape-job-item-REVIEW-001')),
+      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('scrape-job-item-EXCL-001')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('scrape-job-item-EXCL-001')));
+      await tester.pumpAndSettle();
+      expect(find.text('已選取 2 項'), findsWidgets);
+      await tester.tap(
+        find.byKey(const ValueKey('scrape-job-item-filter-review')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('已選取 2 項'), findsWidgets);
+      expect(find.text('EXCL-001'), findsNothing);
+      await tester.tap(
+        find.byKey(const ValueKey('scrape-job-item-filter-all')),
+      );
+      await tester.pumpAndSettle();
+
+      // Confirmation cancel keeps everything.
+      await tester.tap(find.byKey(const Key('scrape-job-items-delete-bar')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('不會刪除已收藏的作品'), findsOneWidget);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(Dialog),
+          matching: find.widgetWithText(TextButton, '取消'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('REVIEW-001'), findsOneWidget);
+      expect(find.text('EXCL-001'), findsOneWidget);
+
+      // Confirm deletes the two records; counts refresh.
+      await tester.tap(find.byKey(const Key('scrape-job-items-delete-bar')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(Dialog),
+          matching: find.widgetWithText(FilledButton, '刪除'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('REVIEW-001'), findsNothing);
+      expect(find.text('EXCL-001'), findsNothing);
+      expect(find.text('KEEP-001'), findsOneWidget);
+      expect(find.textContaining('已處理 1/1'), findsOneWidget);
+      expect(find.textContaining('待檢視 0'), findsWidgets);
+      expect(find.textContaining('排除 0'), findsWidgets);
+      expect(
+        find.byKey(const Key('scrape-job-items-selection-bar')),
+        findsNothing,
+      );
+      await tester.pump(const Duration(seconds: 5));
+    },
+  );
+
+  testWidgets('running job blocks checkpoint item deletion', (tester) async {
+    final db = AppDatabase();
+    final job = _job(
+      id: 'running-item-job',
+      name: '進行中女優',
+      discoveredCount: 1,
+      processedCount: 0,
+    );
+    final repository = _FakeScrapeJobRepository(
+      db: db,
+      job: job,
+      items: [_item(job.id, 1, 'RUN-001', ScrapeJobItemState.review)],
+    );
+    final coordinator = _ItemDeleteCoordinator(db: db, repository: repository);
+    addTearDown(coordinator.dispose);
+
+    await tester.pumpWidget(
+      _testApp(
+        ScrapeJobDetailView(db: db, coordinator: coordinator, jobId: job.id),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.longPress(
+      find.byKey(const ValueKey('scrape-job-item-RUN-001')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('scrape-job-items-delete-bar')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('工作還在進行中'), findsOneWidget);
+    expect(find.text('RUN-001'), findsOneWidget);
+    expect(repository.items, hasLength(1));
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('item selection bar fits 320dp large text in both themes', (
+    tester,
+  ) async {
+    for (final brightness in [Brightness.light, Brightness.dark]) {
+      final db = AppDatabase();
+      final job = _job(
+        id: 'narrow-job-${brightness.name}',
+        name: '窄版女優',
+        state: ScrapeJobState.succeeded,
+        discoveredCount: 1,
+        processedCount: 1,
+        savedCount: 1,
+        reviewCount: 1,
+      );
+      final repository = _FakeScrapeJobRepository(
+        db: db,
+        job: job,
+        items: [_item(job.id, 1, 'NARROW-001', ScrapeJobItemState.review)],
+      );
+      final coordinator = _ItemDeleteCoordinator(
+        db: db,
+        repository: repository,
+      );
+      addTearDown(coordinator.dispose);
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('zh', 'TW'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: ThemeData(brightness: brightness),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: const TextScaler.linear(1.6)),
+            child: child!,
+          ),
+          home: ScrapeJobDetailView(
+            db: db,
+            coordinator: coordinator,
+            jobId: job.id,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.longPress(
+        find.byKey(const ValueKey('scrape-job-item-NARROW-001')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('scrape-job-items-selection-bar')),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    }
+  });
 }
 
 Widget _testApp(Widget child) {
@@ -434,6 +645,12 @@ ScrapeJob _job({
   required String id,
   required String name,
   ScrapeJobState state = ScrapeJobState.running,
+  int discoveredCount = 0,
+  int processedCount = 0,
+  int savedCount = 0,
+  int reviewCount = 0,
+  int excludedCount = 0,
+  int failedCount = 0,
 }) {
   return ScrapeJob(
     id: id,
@@ -451,6 +668,32 @@ ScrapeJob _job({
     sourceSettingsSnapshot: '{}',
     rulesVersionSnapshot: 'builtin-1',
     rulesSnapshot: '{}',
+    discoveredCount: discoveredCount,
+    detailCompletedCount: discoveredCount,
+    detailTotalCount: discoveredCount,
+    processedCount: processedCount,
+    savedCount: savedCount,
+    reviewCount: reviewCount,
+    excludedCount: excludedCount,
+    failedCount: failedCount,
+  );
+}
+
+ScrapeJobItem _item(
+  String jobId,
+  int id,
+  String code,
+  ScrapeJobItemState state,
+) {
+  final now = DateTime.now().toUtc();
+  return ScrapeJobItem(
+    id: id,
+    jobId: jobId,
+    canonicalCode: code,
+    state: state,
+    stage: ScrapeJobPhase.completed,
+    createdAt: now,
+    updatedAt: now,
   );
 }
 
@@ -458,13 +701,14 @@ class _FakeScrapeJobRepository extends ScrapeJobRepository {
   _FakeScrapeJobRepository({
     required super.db,
     required this.job,
-    this.items = const [],
+    List<ScrapeJobItem> items = const [],
     List<Future<ScrapeJob?>> getResponses = const [],
     List<Future<List<ScrapeJob>>> listResponses = const [],
-  }) : getResponses = List<Future<ScrapeJob?>>.of(getResponses),
+  }) : items = List<ScrapeJobItem>.of(items),
+       getResponses = List<Future<ScrapeJob?>>.of(getResponses),
        listResponses = List<Future<List<ScrapeJob>>>.of(listResponses);
 
-  final ScrapeJob job;
+  ScrapeJob job;
   final List<ScrapeJobItem> items;
   final List<Future<ScrapeJob?>> getResponses;
   final List<Future<List<ScrapeJob>>> listResponses;
@@ -483,7 +727,38 @@ class _FakeScrapeJobRepository extends ScrapeJobRepository {
 
   @override
   Future<List<ScrapeJobItem>> listItems(String jobId) async =>
-      jobId == job.id ? items : const [];
+      jobId == job.id ? List<ScrapeJobItem>.of(items) : const [];
+
+  @override
+  Future<int> deleteItems(String jobId, Iterable<int> itemIds) async {
+    if (job.state == ScrapeJobState.queued ||
+        job.state == ScrapeJobState.running ||
+        job.state == ScrapeJobState.waitingForVerification) {
+      throw StateError('active');
+    }
+    final ids = itemIds.toSet();
+    final removed = items.where((item) => ids.contains(item.id)).toList();
+    items.removeWhere((item) => ids.contains(item.id));
+    int countOf(ScrapeJobItemState state) =>
+        removed.where((item) => item.state == state).length;
+    final succeeded = countOf(ScrapeJobItemState.succeeded);
+    final review = countOf(ScrapeJobItemState.review);
+    final excluded = countOf(ScrapeJobItemState.excluded);
+    final failed = countOf(ScrapeJobItemState.failed);
+    job = _job(
+      id: job.id,
+      name: job.actressNameSnapshot,
+      state: job.state,
+      discoveredCount: job.discoveredCount - removed.length,
+      processedCount:
+          job.processedCount - succeeded - review - excluded - failed,
+      savedCount: job.savedCount - succeeded - review,
+      reviewCount: job.reviewCount - review,
+      excludedCount: job.excludedCount - excluded,
+      failedCount: job.failedCount - failed,
+    );
+    return removed.length;
+  }
 
   @override
   Future<List<ScrapeJobEvent>> listEvents(
@@ -495,6 +770,19 @@ class _FakeScrapeJobRepository extends ScrapeJobRepository {
   Future<List<ScrapeJobSourceProgress>> listSourceProgress(
     String jobId,
   ) async => const [];
+}
+
+/// Bypasses coordinator.initialize() (real DB bootstrap) in widget
+/// tests; repository semantics are covered by repository tests.
+class _ItemDeleteCoordinator extends ScrapeJobCoordinator {
+  _ItemDeleteCoordinator({required super.db, required super.repository});
+
+  @override
+  Future<int> deleteJobItems(String jobId, Iterable<int> itemIds) async {
+    final deleted = await repository.deleteItems(jobId, itemIds);
+    notifyListeners();
+    return deleted;
+  }
 }
 
 class _FailingPauseCoordinator extends ScrapeJobCoordinator {

@@ -1348,6 +1348,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String get scrapeJobsDeleteFailed => 'Could not delete scrape-job records';
 
   @override
+  String get scrapeJobItemsDeleteTitle => 'Delete selected checkpoint works?';
+
+  @override
+  String scrapeJobItemsDeleteMessage(int count) {
+    return 'Delete $count checkpoint records? They are only removed from this scrape job (review items also leave the review queue); collected works and actresses are not deleted.';
+  }
+
+  @override
+  String get scrapeJobItemsDeleteActive =>
+      'The job is still running, so checkpoint works cannot be deleted. Pause it or wait for it to finish.';
+
+  @override
+  String scrapeJobItemsDeleted(int count) {
+    return 'Deleted $count checkpoint records.';
+  }
+
+  @override
+  String get scrapeJobItemsDeleteFailed =>
+      'Could not delete checkpoint records';
+
+  @override
   String get scrapeJobActionFailed =>
       'Could not update the scrape job. Try again.';
 

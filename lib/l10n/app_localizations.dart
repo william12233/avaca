@@ -2551,6 +2551,36 @@ abstract class AppLocalizations {
   /// **'刪除刮削紀錄失敗'**
   String get scrapeJobsDeleteFailed;
 
+  /// No description provided for @scrapeJobItemsDeleteTitle.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'刪除選取的檢查點作品？'**
+  String get scrapeJobItemsDeleteTitle;
+
+  /// No description provided for @scrapeJobItemsDeleteMessage.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'刪除 {count} 筆檢查點紀錄？只會從這個刮削工作移除（待檢視的也會離開檢視佇列），不會刪除已收藏的作品或女優。'**
+  String scrapeJobItemsDeleteMessage(int count);
+
+  /// No description provided for @scrapeJobItemsDeleteActive.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'工作還在進行中，不能刪除檢查點作品。請先暫停或等工作結束。'**
+  String get scrapeJobItemsDeleteActive;
+
+  /// No description provided for @scrapeJobItemsDeleted.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'已刪除 {count} 筆檢查點紀錄。'**
+  String scrapeJobItemsDeleted(int count);
+
+  /// No description provided for @scrapeJobItemsDeleteFailed.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'刪除檢查點紀錄失敗'**
+  String get scrapeJobItemsDeleteFailed;
+
   /// No description provided for @scrapeJobActionFailed.
   ///
   /// In zh_TW, this message translates to:

@@ -599,6 +599,20 @@ class ScrapeJobCoordinator extends ChangeNotifier {
     _emitChanged();
   }
 
+  /// Deletes checkpoint items from a job detail page. Blocked while the
+  /// job is actually executing (a paused job may still be winding down);
+  /// the repository additionally rejects queued/running/waiting jobs.
+  Future<int> deleteJobItems(String jobId, Iterable<int> itemIds) async {
+    await initialize();
+    await _drainWrites();
+    if (_runningJobs.containsKey(jobId)) {
+      throw StateError('Job is still executing.');
+    }
+    final deleted = await repository.deleteItems(jobId, itemIds);
+    _emitChanged();
+    return deleted;
+  }
+
   Future<List<ScrapeJobEvent>> eventsFor(String jobId) =>
       repository.listEvents(jobId);
 

@@ -57,6 +57,8 @@ class _ScrapeJobDetailViewState extends State<ScrapeJobDetailView> {
   bool _loading = true;
   Object? _loadError;
   bool _actionBusy = false;
+  final Set<int> _selectedItemIds = <int>{};
+  bool _deletingItems = false;
   _ScrapeJobItemFilter _itemFilter = _ScrapeJobItemFilter.all;
   int _loadGeneration = 0;
   late final ScrollController _itemsScrollController;
@@ -121,6 +123,9 @@ class _ScrapeJobDetailViewState extends State<ScrapeJobDetailView> {
       if (!mounted || generation != _loadGeneration) return;
       setState(() {
         _detail = detail;
+        _selectedItemIds.retainAll(
+          detail.items.map((item) => item.id).whereType<int>(),
+        );
         _loading = false;
         _loadError = null;
       });
@@ -162,16 +167,162 @@ class _ScrapeJobDetailViewState extends State<ScrapeJobDetailView> {
 
   @override
   Widget build(BuildContext context) {
-    return AppScaffold(
-      appBar: AppBar(
-        leading: const AlignedAppBarBackButton(),
-        title: Text(AppLocalizations.of(context).scrapeJobDetailTitle),
-      ),
-      body: AdaptivePageLayout(
-        compactBuilder: (context, tokens) => _buildBody(context, tokens),
-        expandedBuilder: (context, tokens) => _buildBody(context, tokens),
+    final l10n = AppLocalizations.of(context);
+    final selecting = _selectedItemIds.isNotEmpty;
+    return PopScope(
+      canPop: !selecting && !_deletingItems,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop && selecting && !_deletingItems) _clearItemSelection();
+      },
+      child: AppScaffold(
+        appBar: AppBar(
+          leading: AlignedAppBarBackButton(
+            enabled: !_deletingItems,
+            onPressed: selecting ? _clearItemSelection : null,
+          ),
+          title: Text(
+            selecting
+                ? l10n.scrapeJobsSelectedCount(_selectedItemIds.length)
+                : l10n.scrapeJobDetailTitle,
+          ),
+        ),
+        bottomNavigationBar: selecting ? _buildItemSelectionBar(context) : null,
+        body: AdaptivePageLayout(
+          compactBuilder: (context, tokens) => _buildBody(context, tokens),
+          expandedBuilder: (context, tokens) => _buildBody(context, tokens),
+        ),
       ),
     );
+  }
+
+  /// Bottom bar while checkpoint items are selected, mirroring the
+  /// scrape-jobs selection bar so delete is obvious after a long press.
+  Widget _buildItemSelectionBar(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colorScheme = Theme.of(context).colorScheme;
+    return SafeArea(
+      top: false,
+      child: Material(
+        key: const Key('scrape-job-items-selection-bar'),
+        color: colorScheme.surfaceContainerHigh,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  l10n.scrapeJobsSelectedCount(_selectedItemIds.length),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(width: 8),
+              TextButton.icon(
+                key: const Key('scrape-job-items-selection-cancel'),
+                onPressed: _deletingItems ? null : _clearItemSelection,
+                icon: const Icon(Icons.close, size: 20),
+                label: Text(
+                  l10n.cancel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(width: 8),
+              FilledButton.icon(
+                key: const Key('scrape-job-items-delete-bar'),
+                onPressed: _deletingItems ? null : _deleteSelectedItems,
+                style: FilledButton.styleFrom(
+                  backgroundColor: colorScheme.error,
+                  foregroundColor: colorScheme.onError,
+                ),
+                icon: _deletingItems
+                    ? const SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.delete_outline, size: 20),
+                label: Text(
+                  l10n.scrapeJobsDelete,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _toggleItemSelection(ScrapeJobItem item) {
+    final id = item.id;
+    if (_deletingItems || id == null) return;
+    setState(() {
+      if (!_selectedItemIds.add(id)) {
+        _selectedItemIds.remove(id);
+      }
+    });
+  }
+
+  void _clearItemSelection() {
+    if (_deletingItems || _selectedItemIds.isEmpty) return;
+    setState(_selectedItemIds.clear);
+  }
+
+  Future<void> _deleteSelectedItems() async {
+    final job = _detail.job;
+    final selectedIds = _selectedItemIds.toList(growable: false);
+    if (job == null || selectedIds.isEmpty) return;
+    final l10n = AppLocalizations.of(context);
+    if (job.state == ScrapeJobState.queued ||
+        job.state == ScrapeJobState.running ||
+        job.state == ScrapeJobState.waitingForVerification) {
+      AppSnackBar.showError(context, l10n.scrapeJobItemsDeleteActive);
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      animationStyle: AppMotion.instantIfReduced(context),
+      builder: (dialogContext) => appAlertDialog(
+        dialogContext,
+        title: Text(l10n.scrapeJobItemsDeleteTitle),
+        content: Text(l10n.scrapeJobItemsDeleteMessage(selectedIds.length)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(l10n.scrapeJobsDelete),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _deletingItems = true);
+    try {
+      final deleted = await widget.coordinator.deleteJobItems(
+        job.id,
+        selectedIds,
+      );
+      if (!mounted) return;
+      setState(() {
+        _selectedItemIds.clear();
+        _deletingItems = false;
+      });
+      _reload();
+      AppSnackBar.showSuccess(context, l10n.scrapeJobItemsDeleted(deleted));
+    } on StateError {
+      if (!mounted) return;
+      setState(() => _deletingItems = false);
+      AppSnackBar.showError(context, l10n.scrapeJobItemsDeleteActive);
+    } on Object {
+      if (!mounted) return;
+      setState(() => _deletingItems = false);
+      AppSnackBar.showError(context, l10n.scrapeJobItemsDeleteFailed);
+    }
   }
 
   Widget _buildBody(BuildContext context, AppLayoutTokens tokens) {
@@ -319,6 +470,9 @@ class _ScrapeJobDetailViewState extends State<ScrapeJobDetailView> {
               label: Text(entry.value),
               selected: _itemFilter == entry.key,
               showCheckmark: false,
+              // Selection is kept across filter switches so items from
+              // several states can be deleted in one batch; the bottom
+              // bar always shows how many are selected in total.
               onSelected: (_) => setState(() => _itemFilter = entry.key),
             ),
             const SizedBox(width: 8),
@@ -580,40 +734,61 @@ class _ScrapeJobDetailViewState extends State<ScrapeJobDetailView> {
   }
 
   Widget _itemTile(BuildContext context, ScrapeJob job, ScrapeJobItem item) {
-    return ListTile(
-      key: ValueKey('scrape-job-item-${item.canonicalCode}'),
-      dense: true,
-      contentPadding: EdgeInsets.zero,
-      leading: Icon(switch (item.state) {
-        ScrapeJobItemState.succeeded => Icons.check,
-        ScrapeJobItemState.review => Icons.rate_review_outlined,
-        ScrapeJobItemState.failed => Icons.error_outline,
-        ScrapeJobItemState.excluded => Icons.remove_circle_outline,
-        _ => Icons.sync,
-      }),
-      title: Text(item.canonicalCode),
-      subtitle: item.lastError == null
-          ? null
-          : Text(
-              _categoryDiagnostic(context, item.lastError!),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
+    final selecting = _selectedItemIds.isNotEmpty;
+    final selected = item.id != null && _selectedItemIds.contains(item.id);
+    final colorScheme = Theme.of(context).colorScheme;
+    return GestureDetector(
+      onSecondaryTap: () => _toggleItemSelection(item),
+      child: ListTile(
+        key: ValueKey('scrape-job-item-${item.canonicalCode}'),
+        dense: true,
+        contentPadding: EdgeInsets.zero,
+        selected: selected,
+        selectedTileColor: colorScheme.primaryContainer.withValues(alpha: 0.45),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppShapeTokens.defaultCardRadius),
+        ),
+        leading: selecting
+            ? Checkbox(
+                value: selected,
+                onChanged: (_) => _toggleItemSelection(item),
+              )
+            : Icon(switch (item.state) {
+                ScrapeJobItemState.succeeded => Icons.check,
+                ScrapeJobItemState.review => Icons.rate_review_outlined,
+                ScrapeJobItemState.failed => Icons.error_outline,
+                ScrapeJobItemState.excluded => Icons.remove_circle_outline,
+                _ => Icons.sync,
+              }),
+        title: Text(item.canonicalCode),
+        subtitle: item.lastError == null
+            ? null
+            : Text(
+                _categoryDiagnostic(context, item.lastError!),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: Text(
+                _itemStateLabel(context, item.state),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Flexible(
-            child: Text(
-              _itemStateLabel(context, item.state),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          const SizedBox(width: 4),
-          const Icon(Icons.chevron_right, size: 20),
-        ],
+            if (!selecting) ...[
+              const SizedBox(width: 4),
+              const Icon(Icons.chevron_right, size: 20),
+            ],
+          ],
+        ),
+        onTap: selecting
+            ? () => _toggleItemSelection(item)
+            : () => _openItemWork(job, item),
+        onLongPress: () => _toggleItemSelection(item),
       ),
-      onTap: () => _openItemWork(job, item),
     );
   }
 

@@ -111,6 +111,108 @@ class ScrapeJobRepository {
     });
   }
 
+  /// Deletes checkpoint items from one job (e.g. clearing review-queue
+  /// entries from the job detail page). Only the job's item records go;
+  /// collected works and actresses are never touched. Job counters are
+  /// decremented by the deleted items' outcomes in the same transaction
+  /// so the summary never overstates what remains. Jobs that may still
+  /// run on their own (queued / running / waiting for verification)
+  /// reject deletion; paused and terminal jobs allow it.
+  Future<int> deleteItems(String jobId, Iterable<int> itemIds) async {
+    final ids = itemIds.toSet().toList(growable: false);
+    if (ids.isEmpty) return 0;
+
+    final database = await db.database;
+    return database.transaction((transaction) async {
+      final jobRows = await transaction.query(
+        'scrape_jobs',
+        where: 'id = ?',
+        whereArgs: [jobId],
+        limit: 1,
+      );
+      if (jobRows.isEmpty) return 0;
+      final job = ScrapeJob.fromRow(jobRows.single);
+      if (job.state == ScrapeJobState.queued ||
+          job.state == ScrapeJobState.running ||
+          job.state == ScrapeJobState.waitingForVerification) {
+        throw StateError(
+          'Checkpoint items cannot be deleted while the job may still run.',
+        );
+      }
+
+      final placeholders = List.filled(ids.length, '?').join(', ');
+      final itemRows = await transaction.query(
+        'scrape_job_items',
+        where: 'job_id = ? AND id IN ($placeholders)',
+        whereArgs: [jobId, ...ids],
+      );
+      if (itemRows.isEmpty) return 0;
+      final items = itemRows.map(ScrapeJobItem.fromRow).toList();
+      final deletedIds = items.map((item) => item.id!).toList();
+      final deletedPlaceholders = List.filled(
+        deletedIds.length,
+        '?',
+      ).join(', ');
+
+      // Events keep their history; only the item link is dropped
+      // (the FK is ON DELETE SET NULL, this just makes it explicit).
+      await transaction.update(
+        'scrape_job_events',
+        {'item_id': null},
+        where: 'job_id = ? AND item_id IN ($deletedPlaceholders)',
+        whereArgs: [jobId, ...deletedIds],
+      );
+      await transaction.delete(
+        'scrape_job_items',
+        where: 'job_id = ? AND id IN ($deletedPlaceholders)',
+        whereArgs: [jobId, ...deletedIds],
+      );
+
+      int countOf(ScrapeJobItemState state) =>
+          items.where((item) => item.state == state).length;
+      final succeeded = countOf(ScrapeJobItemState.succeeded);
+      final review = countOf(ScrapeJobItemState.review);
+      final excluded = countOf(ScrapeJobItemState.excluded);
+      final failed = countOf(ScrapeJobItemState.failed);
+      final outcomes = succeeded + review + excluded + failed;
+      final imageFailures = items
+          .where((item) => item.missingImageVariants.isNotEmpty)
+          .length;
+      int atLeastZero(int value) => max(0, value);
+      final detailTotal = atLeastZero(job.detailTotalCount - items.length);
+      final detailCompleted = min(
+        detailTotal,
+        atLeastZero(job.detailCompletedCount - outcomes),
+      );
+      final deletedCodes = items.map((item) => item.canonicalCode).toSet();
+      final retryTargets = job.retryTargetCodes
+          .where((code) => !deletedCodes.contains(code))
+          .toList(growable: false);
+
+      await transaction.update(
+        'scrape_jobs',
+        {
+          'discovered_count': atLeastZero(job.discoveredCount - items.length),
+          'detail_total_count': detailTotal,
+          'detail_completed_count': detailCompleted,
+          'processed_count': atLeastZero(job.processedCount - outcomes),
+          'saved_count': atLeastZero(job.savedCount - succeeded - review),
+          'review_count': atLeastZero(job.reviewCount - review),
+          'excluded_count': atLeastZero(job.excludedCount - excluded),
+          'failed_count': atLeastZero(job.failedCount - failed),
+          'image_failure_count': atLeastZero(
+            job.imageFailureCount - imageFailures,
+          ),
+          'retry_target_codes': jsonEncode(retryTargets),
+          'updated_at': DateTime.now().toUtc().toIso8601String(),
+        },
+        where: 'id = ?',
+        whereArgs: [jobId],
+      );
+      return items.length;
+    });
+  }
+
   Future<ScrapeJob?> findActiveForActress(int actressId) async {
     final database = await db.database;
     final rows = await database.rawQuery(

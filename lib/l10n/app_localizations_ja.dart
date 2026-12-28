@@ -1313,6 +1313,26 @@ class AppLocalizationsJa extends AppLocalizations {
   String get scrapeJobsDeleteFailed => 'スクレイプジョブの記録を削除できませんでした';
 
   @override
+  String get scrapeJobItemsDeleteTitle => '選択したチェックポイント作品を削除しますか？';
+
+  @override
+  String scrapeJobItemsDeleteMessage(int count) {
+    return '$count 件のチェックポイント記録を削除しますか？このスクレイプジョブから外れるだけです（確認待ちはキューからも外れます）。収集済み作品や女優は削除されません。';
+  }
+
+  @override
+  String get scrapeJobItemsDeleteActive =>
+      'ジョブ実行中のためチェックポイント作品を削除できません。一時停止するか完了を待ってください。';
+
+  @override
+  String scrapeJobItemsDeleted(int count) {
+    return '$count 件のチェックポイント記録を削除しました。';
+  }
+
+  @override
+  String get scrapeJobItemsDeleteFailed => 'チェックポイント記録を削除できませんでした';
+
+  @override
   String get scrapeJobActionFailed => 'スクレイプジョブを操作できませんでした。もう一度お試しください。';
 
   @override
@@ -3228,6 +3248,26 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get scrapeJobsDeleteFailed => 'スクレイプジョブの記録を削除できませんでした';
+
+  @override
+  String get scrapeJobItemsDeleteTitle => '選択したチェックポイント作品を削除しますか？';
+
+  @override
+  String scrapeJobItemsDeleteMessage(int count) {
+    return '$count 件のチェックポイント記録を削除しますか？このスクレイプジョブから外れるだけです（確認待ちはキューからも外れます）。収集済み作品や女優は削除されません。';
+  }
+
+  @override
+  String get scrapeJobItemsDeleteActive =>
+      'ジョブ実行中のためチェックポイント作品を削除できません。一時停止するか完了を待ってください。';
+
+  @override
+  String scrapeJobItemsDeleted(int count) {
+    return '$count 件のチェックポイント記録を削除しました。';
+  }
+
+  @override
+  String get scrapeJobItemsDeleteFailed => 'チェックポイント記録を削除できませんでした';
 
   @override
   String get scrapeJobActionFailed => 'スクレイプジョブを操作できませんでした。もう一度お試しください。';

@@ -20,6 +20,14 @@
   selection bar with the selected count, an explicit labelled delete
   button, and cancel, alongside the existing app-bar delete and
   confirmation; active jobs remain undeletable.
+- Scrape-job detail checkpoint items support long-press (or right-click)
+  multi-select deletion with a bottom selection bar and confirmation.
+  Deleting removes only this job's checkpoint records (review items
+  leave the review queue) and decrements the job counters in the same
+  transaction; collected works and actresses are never deleted.
+  Queued/running/waiting jobs reject item deletion; paused and
+  terminal jobs allow it. Selection is kept across filter-chip
+  switches.
 
 ## 1.8.1 - 2026-12-28
 

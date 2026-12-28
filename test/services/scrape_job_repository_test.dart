@@ -171,6 +171,133 @@ void main() {
   });
 
   test(
+    'deletes checkpoint items, adjusts counters, keeps collected works',
+    () async {
+      final directory = await Directory.systemTemp.createTemp(
+        'avaca-job-item-delete-test-',
+      );
+      final db = AppDatabase.forTesting(
+        baseDir: directory.path,
+        databaseFactory: databaseFactoryFfi,
+      );
+      try {
+        await db.init();
+        await db.addActress(name: 'Item Actress');
+        final actressId =
+            (await (await db.database).query(
+                  'actresses',
+                  columns: const ['id'],
+                  where: 'name = ?',
+                  whereArgs: const ['Item Actress'],
+                )).single['id']
+                as int;
+        await db.upsertActressWork(
+          actressId: actressId,
+          work: const Work(code: 'KEEP-1', title: 'Kept'),
+        );
+        await db.upsertActressWork(
+          actressId: actressId,
+          work: const Work(code: 'REVIEW-1', title: 'Review'),
+        );
+        final repository = ScrapeJobRepository(db: db);
+        final job = await repository.create(
+          actressId: actressId,
+          actressName: 'Item Actress',
+          optionsSnapshot: '{}',
+          sourceSettingsSnapshot: '{}',
+          rulesVersionSnapshot: 'builtin-1',
+          rulesSnapshot: '{}',
+          retryTargetCodes: const ['REVIEW-1', 'EXCL-1'],
+        );
+        final now = DateTime.now().toUtc();
+        ScrapeJobItem item(String code, ScrapeJobItemState state) =>
+            ScrapeJobItem(
+              id: null,
+              jobId: job.id,
+              canonicalCode: code,
+              state: state,
+              stage: ScrapeJobPhase.completed,
+              createdAt: now,
+              updatedAt: now,
+            );
+        final keepId = await repository.upsertItem(
+          item('KEEP-1', ScrapeJobItemState.succeeded),
+        );
+        final reviewId = await repository.upsertItem(
+          item('REVIEW-1', ScrapeJobItemState.review),
+        );
+        final excludedId = await repository.upsertItem(
+          item('EXCL-1', ScrapeJobItemState.excluded),
+        );
+        await repository.appendEvent(
+          job.id,
+          severity: ScrapeJobEventSeverity.info,
+          stage: ScrapeJobPhase.completed,
+          message: 'review event',
+          itemId: reviewId,
+          canonicalCode: 'REVIEW-1',
+        );
+        await repository.updateJob(
+          job.id,
+          state: ScrapeJobState.succeeded,
+          phase: ScrapeJobPhase.completed,
+          discoveredCount: 3,
+          detailCompletedCount: 3,
+          detailTotalCount: 3,
+          processedCount: 3,
+          savedCount: 2,
+          reviewCount: 1,
+          excludedCount: 1,
+          finishedAt: now,
+        );
+
+        final deleted = await repository.deleteItems(job.id, [
+          reviewId!,
+          excludedId!,
+        ]);
+        expect(deleted, 2);
+
+        final remaining = await repository.listItems(job.id);
+        expect(remaining.map((e) => e.canonicalCode), ['KEEP-1']);
+        expect(remaining.single.id, keepId);
+        final updated = await repository.get(job.id);
+        expect(updated?.discoveredCount, 1);
+        expect(updated?.processedCount, 1);
+        expect(updated?.savedCount, 1);
+        expect(updated?.reviewCount, 0);
+        expect(updated?.excludedCount, 0);
+        expect(updated?.detailCompletedCount, 1);
+        expect(updated?.detailTotalCount, 1);
+        expect(updated?.retryTargetCodes, isEmpty);
+        // Collected works and actress survive item deletion.
+        expect(await db.getCollectedWork('REVIEW-1'), isNotNull);
+        expect(await db.getCollectedWork('KEEP-1'), isNotNull);
+        // Event history remains, unlinked from the deleted item.
+        final events = await repository.listEvents(job.id);
+        final reviewEvent = events.singleWhere(
+          (e) => e.canonicalCode == 'REVIEW-1',
+        );
+        expect(reviewEvent.itemId, isNull);
+
+        // Running job rejects; paused job allows.
+        await repository.updateJob(job.id, state: ScrapeJobState.running);
+        await expectLater(
+          repository.deleteItems(job.id, [keepId!]),
+          throwsStateError,
+        );
+        expect(await repository.listItems(job.id), hasLength(1));
+        await repository.updateJob(job.id, state: ScrapeJobState.paused);
+        expect(await repository.deleteItems(job.id, [keepId]), 1);
+        expect(await repository.listItems(job.id), isEmpty);
+        expect((await repository.get(job.id))?.discoveredCount, 0);
+      } finally {
+        await db.close();
+        if (await directory.exists()) await directory.delete(recursive: true);
+      }
+    },
+  );
+
+  test(
     'concurrent enqueue is idempotent and FIFO selects the oldest',
     () async {
       final directory = await Directory.systemTemp.createTemp(

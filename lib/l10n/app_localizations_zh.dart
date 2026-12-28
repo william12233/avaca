@@ -1302,6 +1302,25 @@ class AppLocalizationsZh extends AppLocalizations {
   String get scrapeJobsDeleteFailed => '刪除刮削紀錄失敗';
 
   @override
+  String get scrapeJobItemsDeleteTitle => '刪除選取的檢查點作品？';
+
+  @override
+  String scrapeJobItemsDeleteMessage(int count) {
+    return '刪除 $count 筆檢查點紀錄？只會從這個刮削工作移除（待檢視的也會離開檢視佇列），不會刪除已收藏的作品或女優。';
+  }
+
+  @override
+  String get scrapeJobItemsDeleteActive => '工作還在進行中，不能刪除檢查點作品。請先暫停或等工作結束。';
+
+  @override
+  String scrapeJobItemsDeleted(int count) {
+    return '已刪除 $count 筆檢查點紀錄。';
+  }
+
+  @override
+  String get scrapeJobItemsDeleteFailed => '刪除檢查點紀錄失敗';
+
+  @override
   String get scrapeJobActionFailed => '刮削工作操作失敗，請再試一次';
 
   @override
@@ -3203,6 +3222,25 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get scrapeJobsDeleteFailed => '删除刮削记录失败';
 
   @override
+  String get scrapeJobItemsDeleteTitle => '删除选中的检查点作品？';
+
+  @override
+  String scrapeJobItemsDeleteMessage(int count) {
+    return '删除 $count 条检查点记录？只会从这个刮削任务移除（待检视的也会离开检视队列），不会删除已收藏的作品或女优。';
+  }
+
+  @override
+  String get scrapeJobItemsDeleteActive => '任务还在进行中，不能删除检查点作品。请先暂停或等任务结束。';
+
+  @override
+  String scrapeJobItemsDeleted(int count) {
+    return '已删除 $count 条检查点记录。';
+  }
+
+  @override
+  String get scrapeJobItemsDeleteFailed => '删除检查点记录失败';
+
+  @override
   String get scrapeJobActionFailed => '刮削任务操作失败，请重试';
 
   @override
@@ -5102,6 +5140,25 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get scrapeJobsDeleteFailed => '刪除刮削紀錄失敗';
+
+  @override
+  String get scrapeJobItemsDeleteTitle => '刪除選取的檢查點作品？';
+
+  @override
+  String scrapeJobItemsDeleteMessage(int count) {
+    return '刪除 $count 筆檢查點紀錄？只會從這個刮削工作移除（待檢視的也會離開檢視佇列），不會刪除已收藏的作品或女優。';
+  }
+
+  @override
+  String get scrapeJobItemsDeleteActive => '工作還在進行中，不能刪除檢查點作品。請先暫停或等工作結束。';
+
+  @override
+  String scrapeJobItemsDeleted(int count) {
+    return '已刪除 $count 筆檢查點紀錄。';
+  }
+
+  @override
+  String get scrapeJobItemsDeleteFailed => '刪除檢查點紀錄失敗';
 
   @override
   String get scrapeJobActionFailed => '刮削工作操作失敗，請再試一次';
