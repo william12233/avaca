@@ -133,6 +133,7 @@ class ScrapeJobRepository {
     required String rulesVersionSnapshot,
     required String rulesSnapshot,
     List<String> retryTargetCodes = const [],
+    String catalogScopeSuffix = '',
   }) async {
     final settings = ScrapeSourceSettings.decode(sourceSettingsSnapshot);
     final confirmed = settings.confirmedPerformers;
@@ -143,6 +144,12 @@ class ScrapeJobRepository {
         if (source.isFc2 && !confirmed.containsKey(source))
           '${source.storageValue}:auto',
     ]..sort()).join(',');
+    // Targeted jobs (e.g. fill-missing for a hand-picked selection)
+    // queue separately from a full catalog scrape of the same actress
+    // instead of being folded into it and losing their target codes.
+    final scopedCatalogScope = catalogScopeSuffix.isEmpty
+        ? catalogScope
+        : '$catalogScope|$catalogScopeSuffix';
     final now = DateTime.now().toUtc();
     final job = ScrapeJob(
       id: _newId(actressId),
@@ -169,7 +176,7 @@ class ScrapeJobRepository {
         ''',
         [
           actressId,
-          catalogScope,
+          scopedCatalogScope,
           ...activeStates.map((state) => state.storageValue),
         ],
       );
@@ -177,7 +184,7 @@ class ScrapeJobRepository {
       try {
         await transaction.insert('scrape_jobs', {
           ...job.toRow(),
-          'catalog_scope': catalogScope,
+          'catalog_scope': scopedCatalogScope,
         });
       } on DatabaseException catch (error) {
         if (!error.isUniqueConstraintError()) rethrow;
@@ -190,7 +197,7 @@ class ScrapeJobRepository {
           ''',
           [
             actressId,
-            catalogScope,
+            scopedCatalogScope,
             ...activeStates.map((state) => state.storageValue),
           ],
         );

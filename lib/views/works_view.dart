@@ -46,6 +46,7 @@ import '../controllers/settings_controller.dart';
 import 'catalog_scrape_flow.dart';
 import 'work_detail_view.dart';
 
+part 'works_batch_dialogs.dart';
 part 'works_card.dart';
 part 'works_scrape_dialogs.dart';
 
@@ -93,6 +94,7 @@ class _WorksViewState extends State<WorksView> {
   final searchFocusNode = FocusNode();
 
   var deletionBusy = false;
+  var batchBusy = false;
   var searchOpen = false;
   Timer? _scrapeReloadTimer;
   int _lastWorkDataRevision = 0;
@@ -219,7 +221,7 @@ class _WorksViewState extends State<WorksView> {
   }
 
   void _toggleSelection(Map<String, Object?> work) {
-    if (deletionBusy) {
+    if (deletionBusy || batchBusy) {
       return;
     }
 
@@ -234,6 +236,96 @@ class _WorksViewState extends State<WorksView> {
         selectedWorkIds.remove(workId);
       }
     });
+  }
+
+  List<Map<String, Object?>> get _selectedWorks => controller.works
+      .where((work) => selectedWorkIds.contains(work['id']))
+      .toList(growable: false);
+
+  Future<void> _openBatchStorage() async {
+    if (batchBusy || selectedWorkIds.isEmpty) return;
+    final patch = await showDialog<WorkStoragePatch>(
+      context: context,
+      animationStyle: AppMotion.instantIfReduced(context),
+      builder: (dialogContext) =>
+          _BatchStorageDialog(count: selectedWorkIds.length),
+    );
+    if (patch == null || patch.isEmpty || !mounted) return;
+    setState(() => batchBusy = true);
+    int? updated;
+    try {
+      updated = await widget.db.updateWorksStorageBatch(
+        workIds: selectedWorkIds.toList(growable: false),
+        patch: patch,
+      );
+      await controller.reloadWorks();
+    } catch (_) {
+      updated = null;
+    }
+    if (!mounted) return;
+    setState(() {
+      batchBusy = false;
+      if (updated != null) selectedWorkIds.clear();
+    });
+    final l10n = AppLocalizations.of(context);
+    if (updated == null) {
+      AppSnackBar.showError(context, l10n.batchStorageFailed);
+    } else {
+      AppSnackBar.showSuccess(context, l10n.batchStorageDone(updated));
+    }
+  }
+
+  Future<void> _queueBatchFillMissing() async {
+    if (batchBusy || selectedWorkIds.isEmpty) return;
+    final codes = _selectedWorks
+        .map((work) => work['code']?.toString().trim() ?? '')
+        .where((code) => code.isNotEmpty)
+        .toList(growable: false);
+    if (codes.isEmpty) return;
+    final coordinator = widget.scrapeJobCoordinator;
+    if (coordinator == null) {
+      // Legacy executor path (tests / no coordinator): same targeted,
+      // fill-missing-only options through the direct scrape runner.
+      WorkScrapeOptions options;
+      try {
+        options = WorkScrapeOptions.decode(
+          await widget.db.getSetting('works_scrape_options'),
+        );
+      } catch (_) {
+        options = const WorkScrapeOptions();
+      }
+      if (!mounted) return;
+      setState(selectedWorkIds.clear);
+      await _runScrape(
+        options.copyWith(
+          syncDetails: false,
+          scrapeAliases: false,
+          fillMissingOnly: true,
+          selectedCategories: const [],
+          retryWorkCodes: codes,
+        ),
+      );
+      return;
+    }
+    setState(() => batchBusy = true);
+    final job = await startCatalogScrape(
+      context,
+      widget.db,
+      coordinator,
+      widget.actressId,
+      targetCodes: codes,
+    );
+    if (!mounted) return;
+    setState(() {
+      batchBusy = false;
+      if (job != null) selectedWorkIds.clear();
+    });
+    if (job != null) {
+      AppSnackBar.showSuccess(
+        context,
+        AppLocalizations.of(context).batchFillQueued(codes.length),
+      );
+    }
   }
 
   Future<void> _openDeleteConfirmation() async {
@@ -343,7 +435,7 @@ class _WorksViewState extends State<WorksView> {
 
       builder: (context, snapshot) {
         return PopScope(
-          canPop: !isSelecting && !searchOpen && !deletionBusy,
+          canPop: !isSelecting && !searchOpen && !deletionBusy && !batchBusy,
 
           onPopInvokedWithResult: (didPop, result) {
             if (!didPop && isSelecting) {
@@ -358,7 +450,11 @@ class _WorksViewState extends State<WorksView> {
               leading: AlignedAppBarBackButton(onPressed: _handleBack),
 
               title: Text(
-                _buildTitle(context),
+                isSelecting
+                    ? AppLocalizations.of(
+                        context,
+                      ).worksSelectedCount(selectedWorkIds.length)
+                    : _buildTitle(context),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -366,18 +462,21 @@ class _WorksViewState extends State<WorksView> {
               actions: [
                 if (isSelecting)
                   IconButton(
-                    key: const Key('works-delete-action'),
-
-                    tooltip: AppLocalizations.of(context).deleteWorks,
-
-                    onPressed: deletionBusy ? null : _openDeleteConfirmation,
-
-                    icon: const Icon(Icons.delete_outline),
+                    key: const Key('works-selection-close'),
+                    tooltip: AppLocalizations.of(context).close,
+                    onPressed: deletionBusy || batchBusy
+                        ? null
+                        : _clearSelection,
+                    icon: const Icon(Icons.close),
                   )
                 else
                   _buildOverflowMenu(),
               ],
             ),
+
+            bottomNavigationBar: isSelecting
+                ? _buildSelectionBar(context)
+                : null,
 
             body: AdaptivePageLayout(
               padding: EdgeInsets.zero,
@@ -389,6 +488,66 @@ class _WorksViewState extends State<WorksView> {
           ),
         );
       },
+    );
+  }
+
+  Widget _buildSelectionBar(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final busy = deletionBusy || batchBusy;
+    final colorScheme = Theme.of(context).colorScheme;
+    Widget action({
+      required Key key,
+      required IconData icon,
+      required String label,
+      required VoidCallback? onPressed,
+      Color? foreground,
+    }) {
+      return Expanded(
+        child: TextButton.icon(
+          key: key,
+          onPressed: onPressed,
+          style: TextButton.styleFrom(
+            foregroundColor: foreground,
+            visualDensity: const VisualDensity(vertical: -1),
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+          ),
+          icon: Icon(icon, size: 20),
+          label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ),
+      );
+    }
+
+    return SafeArea(
+      top: false,
+      child: Material(
+        color: colorScheme.surfaceContainerHigh,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          child: Row(
+            children: [
+              action(
+                key: const Key('works-batch-storage-action'),
+                icon: Icons.bookmark_outline,
+                label: l10n.batchStorage,
+                onPressed: busy ? null : _openBatchStorage,
+              ),
+              action(
+                key: const Key('works-batch-fill-action'),
+                icon: Icons.manage_search,
+                label: l10n.batchFillMissing,
+                onPressed: busy ? null : _queueBatchFillMissing,
+              ),
+              action(
+                key: const Key('works-delete-action'),
+                icon: Icons.delete_outline,
+                label: l10n.deleteWorks,
+                foreground: colorScheme.error,
+                onPressed: busy ? null : _openDeleteConfirmation,
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 

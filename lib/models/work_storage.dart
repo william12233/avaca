@@ -141,3 +141,47 @@ class WorkStorageRecord {
     };
   }
 }
+
+/// A partial storage edit for batch application: only fields the user
+/// explicitly changed are applied; everything else keeps each work's
+/// existing value.
+class WorkStoragePatch {
+  const WorkStoragePatch({
+    this.optionChanges = const {},
+    this.qualityChanged = false,
+    this.quality,
+    this.frameRateChanged = false,
+    this.frameRate,
+  });
+
+  /// Per-option target state; options absent from the map are untouched.
+  final Map<WorkStorageOption, bool> optionChanges;
+  final bool qualityChanged;
+  final String? quality;
+  final bool frameRateChanged;
+  final int? frameRate;
+
+  bool get isEmpty =>
+      optionChanges.isEmpty && !qualityChanged && !frameRateChanged;
+
+  WorkStorageRecord applyTo(WorkStorageRecord record) {
+    final options = {...record.storageOptions};
+    for (final entry in optionChanges.entries) {
+      if (entry.value) {
+        options.add(entry.key);
+      } else {
+        options.remove(entry.key);
+      }
+    }
+    if (options.isEmpty) {
+      // Matches single-work semantics: no storage type means no
+      // quality / frame-rate record either.
+      return const WorkStorageRecord();
+    }
+    return WorkStorageRecord(
+      storageOptions: Set.unmodifiable(options),
+      quality: qualityChanged ? quality : record.quality,
+      frameRate: frameRateChanged ? frameRate : record.frameRate,
+    );
+  }
+}

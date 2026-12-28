@@ -174,10 +174,75 @@ class _DataHealthViewState extends State<DataHealthView> {
               l10n.dataHealthSourceErrors,
               health.sourceErrorCounts,
             ),
+            const SizedBox(height: AppLayoutTokens.settingsOptionGap),
+            _databaseSection(context),
           ],
         );
       },
     );
+  }
+
+  Widget _databaseSection(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return AppCard(
+      margin: EdgeInsets.zero,
+      child: ExpansionTile(
+        key: const Key('data-health-database'),
+        tilePadding: AppLayoutTokens.settingsExpansionPadding,
+        expansionAnimationStyle: AppMotion.instantIfReduced(context),
+        shape: const Border(),
+        collapsedShape: const Border(),
+        title: Text(l10n.databaseInfoTitle),
+        children: [
+          Column(
+            spacing: AppLayoutTokens.settingsOptionGap,
+            children: [
+              _healthTile(
+                l10n.databaseSchemaVersion,
+                widget.db.openedSchemaVersion ?? AppDatabase.schemaVersion,
+              ),
+              FutureBuilder<DateTime?>(
+                future: widget.db.latestSnapshotAt(),
+                builder: (context, snapshot) {
+                  final at = snapshot.data;
+                  return ListTile(
+                    dense: true,
+                    contentPadding: AppLayoutTokens.settingsTilePadding,
+                    titleAlignment: ListTileTitleAlignment.center,
+                    title: Text(l10n.databaseLastSnapshot),
+                    trailing: CenteredSettingsControl(
+                      child: Text(
+                        at == null
+                            ? l10n.databaseNoSnapshot
+                            : _formatSnapshotTime(at),
+                      ),
+                    ),
+                  );
+                },
+              ),
+              if (widget.db.migrationError != null)
+                ListTile(
+                  dense: true,
+                  contentPadding: AppLayoutTokens.settingsTilePadding,
+                  titleAlignment: ListTileTitleAlignment.center,
+                  leading: Icon(
+                    Icons.warning_amber_outlined,
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                  title: Text(l10n.databaseMigrationFailed),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _formatSnapshotTime(DateTime at) {
+    final local = at.toLocal();
+    String two(int value) => value.toString().padLeft(2, '0');
+    return '${local.year}-${two(local.month)}-${two(local.day)} '
+        '${two(local.hour)}:${two(local.minute)}';
   }
 
   Widget _loadError(BuildContext context, AppLayoutTokens tokens) {

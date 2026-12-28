@@ -14,8 +14,14 @@ Future<ScrapeJob?> startCatalogScrape(
   BuildContext context,
   AppDatabase db,
   ScrapeJobCoordinator coordinator,
-  int actressId,
-) async {
+  int actressId, {
+
+  /// When non-empty, only these work codes are processed and only
+  /// missing fields are filled (batch fill-missing for a selection).
+  /// Actress details, aliases, portrait replacement, and category
+  /// filtering are skipped: the user picked these works explicitly.
+  List<String> targetCodes = const [],
+}) async {
   final l10n = AppLocalizations.of(context);
   try {
     final actress = await db.getActressById(actressId);
@@ -120,7 +126,19 @@ Future<ScrapeJob?> startCatalogScrape(
     }
     if (enabled.isEmpty) return null;
 
-    final options = usesJapaneseSources
+    final targeted = targetCodes.isNotEmpty;
+    final options = targeted
+        ? original.copyWith(
+            syncDetails: false,
+            scrapeAliases: false,
+            fillMissingOnly: true,
+            selectedCategories: const [],
+            replaceActressImage: false,
+            replaceActressImageByGroup: {
+              for (final group in ScrapeWorksGroup.values) group: false,
+            },
+          )
+        : usesJapaneseSources
         ? original
         : original.copyWith(
             syncDetails: false,
@@ -141,6 +159,10 @@ Future<ScrapeJob?> startCatalogScrape(
             if (profiles[adultEmbed] case final String id) adultEmbed: id,
         },
       ),
+      retryTargetCodes: targetCodes,
+      catalogScopeSuffix: targeted
+          ? 'fill:${(targetCodes.map((c) => c.toUpperCase()).toList()..sort()).join(',')}'
+          : '',
     );
   } on Exception {
     if (context.mounted) AppSnackBar.showError(context, l10n.scrapeFailed);

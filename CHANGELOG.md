@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.8.1 - 2026-12-28
+
+- Multi-select batch operations for works: the selection bar now offers
+  batch storage editing (cracked/original/subtitles, quality, frame
+  rate — only fields the user changes are applied, untouched fields
+  keep each work's own value, applied in one transaction) and batch
+  fill-missing re-scrape scoped to the selected work codes through the
+  existing scrape-job queue (targeted jobs queue separately from a
+  full catalog scrape of the same actress), alongside the existing
+  batch delete.
+- Database-upgrade protection: schema version is now explicit
+  (`user_version`, target 2) with an ordered migration-step registry;
+  the previous additive ensures are the v1 -> v2 baseline step. Before
+  opening a database that needs migration, a verified `VACUUM INTO`
+  snapshot is written to `db_snapshots/` beside the database (newest
+  three kept, none taken when no migration is pending). If migration
+  fails, the snapshot is restored and the app reopens at the old
+  version with ensures suppressed, recording the failure; the next
+  launch retries. The data-health page shows schema version and the
+  latest snapshot time in a folded section.
+
 ## 1.8.0 - 2026-12-28
 
 - Make the works, rating and new-work-check controls beside the

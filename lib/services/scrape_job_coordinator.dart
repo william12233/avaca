@@ -381,6 +381,8 @@ class ScrapeJobCoordinator extends ChangeNotifier {
     required String actressName,
     required WorkScrapeOptions options,
     required ScrapeSourceSettings sourceSettings,
+    List<String> retryTargetCodes = const [],
+    String catalogScopeSuffix = '',
   }) async {
     await initialize();
     final policySnapshot = ScrapePolicySnapshot.current(
@@ -396,6 +398,8 @@ class ScrapeJobCoordinator extends ChangeNotifier {
       sourceSettingsSnapshot: sourceSettings.encode(),
       rulesVersionSnapshot: policySnapshot.rulesVersion,
       rulesSnapshot: policySnapshot.encode(),
+      retryTargetCodes: retryTargetCodes,
+      catalogScopeSuffix: catalogScopeSuffix,
     );
     _emitChanged();
     unawaited(_pump());

@@ -1885,4 +1885,65 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get mergeActiveJob =>
       'A scrape job is running; wait for it to finish first';
+
+  @override
+  String worksSelectedCount(int count) {
+    return '$count selected';
+  }
+
+  @override
+  String get batchStorage => 'Storage';
+
+  @override
+  String batchStorageTitle(int count) {
+    return 'Batch storage record ($count works)';
+  }
+
+  @override
+  String get batchUnchanged => 'Keep';
+
+  @override
+  String get batchStorageHint =>
+      'Only fields you change are applied; untouched fields keep each work\'s current value.';
+
+  @override
+  String batchStorageDone(int count) {
+    return 'Storage record updated for $count works';
+  }
+
+  @override
+  String get batchStorageFailed => 'Batch update failed';
+
+  @override
+  String get batchFillMissing => 'Fill in';
+
+  @override
+  String batchFillQueued(int count) {
+    return 'Queued fill-in for $count works';
+  }
+
+  @override
+  String get batchFillFailed => 'Could not queue fill-in';
+
+  @override
+  String get databaseInfoTitle => 'Database';
+
+  @override
+  String get databaseSchemaVersion => 'Schema version';
+
+  @override
+  String get databaseLastSnapshot => 'Latest upgrade snapshot';
+
+  @override
+  String get databaseNoSnapshot => 'No snapshot yet';
+
+  @override
+  String get databaseMigrationFailed =>
+      'Last upgrade failed; snapshot restored';
+
+  @override
+  String get batchOptionOn => 'On';
+
+  @override
+  String get batchOptionOff => 'Off';
 }

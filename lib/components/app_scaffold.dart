@@ -10,6 +10,7 @@ class AppScaffold extends StatelessWidget {
     this.body,
     this.backgroundColor,
     this.scrollUnderGlassToolbar = false,
+    this.bottomNavigationBar,
   });
 
   final PreferredSizeWidget? appBar;
@@ -18,6 +19,7 @@ class AppScaffold extends StatelessWidget {
 
   /// The body adds the Scaffold's top media padding to its scrollable content.
   final bool scrollUnderGlassToolbar;
+  final Widget? bottomNavigationBar;
 
   @override
   Widget build(BuildContext context) {
@@ -35,6 +37,7 @@ class AppScaffold extends StatelessWidget {
       extendBodyBehindAppBar:
           toolbar != null && scrollUnderGlassToolbar && surfaces.glass > 0,
       body: body == null ? null : BackdropGroup(child: body!),
+      bottomNavigationBar: bottomNavigationBar,
       backgroundColor: backgroundColor,
     );
   }

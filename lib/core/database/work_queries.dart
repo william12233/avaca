@@ -139,6 +139,56 @@ mixin _WorkQueries {
     }
   }
 
+  /// Applies [patch] to every work in [workIds] in one transaction.
+  /// Only fields the patch marks as changed are written; each work
+  /// keeps its own value for untouched fields. Returns how many works
+  /// were updated.
+  Future<int> updateWorksStorageBatch({
+    required List<int> workIds,
+    required WorkStoragePatch patch,
+  }) async {
+    if ((patch.qualityChanged &&
+            patch.quality != null &&
+            !WorkStorageRecord.qualities.contains(patch.quality)) ||
+        (patch.frameRateChanged &&
+            patch.frameRate != null &&
+            !WorkStorageRecord.frameRates.contains(patch.frameRate))) {
+      throw ArgumentError('Unsupported work storage settings.');
+    }
+    final ids = workIds.toSet().toList(growable: false);
+    if (ids.isEmpty || patch.isEmpty) return 0;
+    final db = await database;
+    return db.transaction((transaction) async {
+      var updated = 0;
+      final now = DateTime.now().toUtc().toIso8601String();
+      for (var start = 0; start < ids.length; start += _sqliteBindBatchSize) {
+        final chunk = ids.sublist(
+          start,
+          start + _sqliteBindBatchSize > ids.length
+              ? ids.length
+              : start + _sqliteBindBatchSize,
+        );
+        final placeholders = List.filled(chunk.length, '?').join(', ');
+        final rows = await transaction.query(
+          'works',
+          columns: _workColumns,
+          where: 'id IN ($placeholders)',
+          whereArgs: chunk,
+        );
+        for (final row in rows) {
+          final record = patch.applyTo(WorkStorageRecord.fromDatabase(row));
+          updated += await transaction.update(
+            'works',
+            {...record.toDatabaseMap(), 'modified_at': now},
+            where: 'id = ?',
+            whereArgs: [row['id']],
+          );
+        }
+      }
+      return updated;
+    });
+  }
+
   Future<(List<Map<String, Object?>>, List<Map<String, Object?>>)>
   _getWorkPerformers(
     DatabaseExecutor executor,

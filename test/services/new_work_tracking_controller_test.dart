@@ -432,6 +432,8 @@ final class _FakeCoordinator extends ScrapeJobCoordinator {
     required String actressName,
     required WorkScrapeOptions options,
     required ScrapeSourceSettings sourceSettings,
+    List<String> retryTargetCodes = const [],
+    String catalogScopeSuffix = '',
   }) async {
     enqueueCounts[actressId] = (enqueueCounts[actressId] ?? 0) + 1;
     final job = ScrapeJob(

@@ -1819,6 +1819,65 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get mergeActiveJob => '有刮削工作進行中，先等它結束再合併';
+
+  @override
+  String worksSelectedCount(int count) {
+    return '已選 $count 部';
+  }
+
+  @override
+  String get batchStorage => '儲存';
+
+  @override
+  String batchStorageTitle(int count) {
+    return '批次設定儲存記錄（$count 部）';
+  }
+
+  @override
+  String get batchUnchanged => '不變';
+
+  @override
+  String get batchStorageHint => '只套用你改過的欄位，沒改的保留每部原本的值。';
+
+  @override
+  String batchStorageDone(int count) {
+    return '已更新 $count 部作品的儲存記錄';
+  }
+
+  @override
+  String get batchStorageFailed => '批次更新失敗';
+
+  @override
+  String get batchFillMissing => '補抓';
+
+  @override
+  String batchFillQueued(int count) {
+    return '已排入補抓 $count 部作品';
+  }
+
+  @override
+  String get batchFillFailed => '補抓排入失敗';
+
+  @override
+  String get databaseInfoTitle => '資料庫';
+
+  @override
+  String get databaseSchemaVersion => '結構版本';
+
+  @override
+  String get databaseLastSnapshot => '最近升級快照';
+
+  @override
+  String get databaseNoSnapshot => '尚無快照';
+
+  @override
+  String get databaseMigrationFailed => '上次升級失敗，已還原快照';
+
+  @override
+  String get batchOptionOn => '有';
+
+  @override
+  String get batchOptionOff => '無';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -3636,6 +3695,65 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get mergeActiveJob => '有刮削工作进行中，先等它结束再合并';
+
+  @override
+  String worksSelectedCount(int count) {
+    return '已选 $count 部';
+  }
+
+  @override
+  String get batchStorage => '储存';
+
+  @override
+  String batchStorageTitle(int count) {
+    return '批次设定储存记录（$count 部）';
+  }
+
+  @override
+  String get batchUnchanged => '不变';
+
+  @override
+  String get batchStorageHint => '只套用你改过的字段，没改的保留每部原本的值。';
+
+  @override
+  String batchStorageDone(int count) {
+    return '已更新 $count 部作品的储存记录';
+  }
+
+  @override
+  String get batchStorageFailed => '批次更新失败';
+
+  @override
+  String get batchFillMissing => '补抓';
+
+  @override
+  String batchFillQueued(int count) {
+    return '已排入补抓 $count 部作品';
+  }
+
+  @override
+  String get batchFillFailed => '补抓排入失败';
+
+  @override
+  String get databaseInfoTitle => '数据库';
+
+  @override
+  String get databaseSchemaVersion => '结构版本';
+
+  @override
+  String get databaseLastSnapshot => '最近升级快照';
+
+  @override
+  String get databaseNoSnapshot => '尚无快照';
+
+  @override
+  String get databaseMigrationFailed => '上次升级失败，已还原快照';
+
+  @override
+  String get batchOptionOn => '有';
+
+  @override
+  String get batchOptionOff => '无';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -5453,4 +5571,63 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get mergeActiveJob => '有刮削工作進行中，先等它結束再合併';
+
+  @override
+  String worksSelectedCount(int count) {
+    return '已選 $count 部';
+  }
+
+  @override
+  String get batchStorage => '儲存';
+
+  @override
+  String batchStorageTitle(int count) {
+    return '批次設定儲存記錄（$count 部）';
+  }
+
+  @override
+  String get batchUnchanged => '不變';
+
+  @override
+  String get batchStorageHint => '只套用你改過的欄位，沒改的保留每部原本的值。';
+
+  @override
+  String batchStorageDone(int count) {
+    return '已更新 $count 部作品的儲存記錄';
+  }
+
+  @override
+  String get batchStorageFailed => '批次更新失敗';
+
+  @override
+  String get batchFillMissing => '補抓';
+
+  @override
+  String batchFillQueued(int count) {
+    return '已排入補抓 $count 部作品';
+  }
+
+  @override
+  String get batchFillFailed => '補抓排入失敗';
+
+  @override
+  String get databaseInfoTitle => '資料庫';
+
+  @override
+  String get databaseSchemaVersion => '結構版本';
+
+  @override
+  String get databaseLastSnapshot => '最近升級快照';
+
+  @override
+  String get databaseNoSnapshot => '尚無快照';
+
+  @override
+  String get databaseMigrationFailed => '上次升級失敗，已還原快照';
+
+  @override
+  String get batchOptionOn => '有';
+
+  @override
+  String get batchOptionOff => '無';
 }

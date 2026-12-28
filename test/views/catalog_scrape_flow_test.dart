@@ -175,6 +175,47 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets('targeted fill-missing enqueues only the selected codes', (
+    tester,
+  ) async {
+    final db = _CatalogDatabase();
+    final coordinator = _RecordingCoordinator(db: db);
+    addTearDown(coordinator.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => startCatalogScrape(
+                context,
+                db,
+                coordinator,
+                1,
+                targetCodes: const ['ABF-367', 'SONE-833'],
+              ),
+              child: const Text('Start'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Start'));
+    await tester.pumpAndSettle();
+
+    expect(coordinator.retryTargets.single, ['ABF-367', 'SONE-833']);
+    final options = coordinator.options.single;
+    expect(options.fillMissingOnly, isTrue);
+    expect(options.syncDetails, isFalse);
+    expect(options.scrapeAliases, isFalse);
+    expect(options.selectedCategories, isEmpty);
+    expect(options.replaceActressImageByGroup, {
+      for (final group in ScrapeWorksGroup.values) group: false,
+    });
+  });
 }
 
 class _CatalogDatabase extends AppDatabase {
@@ -232,6 +273,7 @@ class _RecordingCoordinator extends ScrapeJobCoordinator {
 
   final requests = <ScrapeSourceSettings>[];
   final options = <WorkScrapeOptions>[];
+  final retryTargets = <List<String>>[];
 
   @override
   Future<ScrapeJob> enqueue({
@@ -239,8 +281,11 @@ class _RecordingCoordinator extends ScrapeJobCoordinator {
     required String actressName,
     required WorkScrapeOptions options,
     required ScrapeSourceSettings sourceSettings,
+    List<String> retryTargetCodes = const [],
+    String catalogScopeSuffix = '',
   }) async {
     requests.add(sourceSettings);
+    retryTargets.add(retryTargetCodes);
     this.options.add(WorkScrapeOptions.decode(options.encode()));
     return ScrapeJob(
       id: 'test',

@@ -243,4 +243,62 @@ void main() {
       }
     },
   );
+
+  test(
+    'targeted fill job queues separately from an active catalog job',
+    () async {
+      final directory = await Directory.systemTemp.createTemp(
+        'avaca-job-test-',
+      );
+      final db = AppDatabase.forTesting(
+        baseDir: directory.path,
+        databaseFactory: databaseFactoryFfi,
+      );
+      try {
+        await db.init();
+        await db.addActress(name: 'Target Actress');
+        final actressId =
+            (await (await db.database).query(
+                  'actresses',
+                  columns: const ['id'],
+                  where: 'name = ?',
+                  whereArgs: const ['Target Actress'],
+                )).single['id']
+                as int;
+        final repository = ScrapeJobRepository(db: db);
+        Future<ScrapeJob> create({
+          List<String> retryTargetCodes = const [],
+          String catalogScopeSuffix = '',
+        }) => repository.create(
+          actressId: actressId,
+          actressName: 'Target Actress',
+          optionsSnapshot: '{}',
+          sourceSettingsSnapshot: '{}',
+          rulesVersionSnapshot: 'builtin-1',
+          rulesSnapshot: '{}',
+          retryTargetCodes: retryTargetCodes,
+          catalogScopeSuffix: catalogScopeSuffix,
+        );
+
+        final catalog = await create();
+        final fill = await create(
+          retryTargetCodes: const ['ABF-367', 'SONE-833'],
+          catalogScopeSuffix: 'fill:ABF-367,SONE-833',
+        );
+        // Not folded into the active catalog job; targets survive.
+        expect(fill.id, isNot(catalog.id));
+        expect(fill.retryTargetCodes, ['ABF-367', 'SONE-833']);
+
+        // Re-queueing the identical selection dedups to the same job.
+        final again = await create(
+          retryTargetCodes: const ['ABF-367', 'SONE-833'],
+          catalogScopeSuffix: 'fill:ABF-367,SONE-833',
+        );
+        expect(again.id, fill.id);
+      } finally {
+        await db.close();
+        if (await directory.exists()) await directory.delete(recursive: true);
+      }
+    },
+  );
 }

@@ -1835,6 +1835,65 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get mergeActiveJob => '取得ジョブ実行中です。終了してから統合してください';
+
+  @override
+  String worksSelectedCount(int count) {
+    return '$count 件選択中';
+  }
+
+  @override
+  String get batchStorage => '保存';
+
+  @override
+  String batchStorageTitle(int count) {
+    return '保存記録を一括設定（$count 件）';
+  }
+
+  @override
+  String get batchUnchanged => '変更なし';
+
+  @override
+  String get batchStorageHint => '変更した項目だけ適用されます。変更していない項目は各作品の現在の値を保持します。';
+
+  @override
+  String batchStorageDone(int count) {
+    return '$count 件の保存記録を更新しました';
+  }
+
+  @override
+  String get batchStorageFailed => '一括更新に失敗しました';
+
+  @override
+  String get batchFillMissing => '補完';
+
+  @override
+  String batchFillQueued(int count) {
+    return '$count 件の補完をキューに入れました';
+  }
+
+  @override
+  String get batchFillFailed => '補完をキューに入れられませんでした';
+
+  @override
+  String get databaseInfoTitle => 'データベース';
+
+  @override
+  String get databaseSchemaVersion => 'スキーマバージョン';
+
+  @override
+  String get databaseLastSnapshot => '最新のアップグレードスナップショット';
+
+  @override
+  String get databaseNoSnapshot => 'スナップショットはまだありません';
+
+  @override
+  String get databaseMigrationFailed => '前回のアップグレードに失敗し、スナップショットを復元しました';
+
+  @override
+  String get batchOptionOn => 'あり';
+
+  @override
+  String get batchOptionOff => 'なし';
 }
 
 /// The translations for Japanese, as used in Japan (`ja_JP`).
@@ -3668,4 +3727,63 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get mergeActiveJob => '取得ジョブ実行中です。終了してから統合してください';
+
+  @override
+  String worksSelectedCount(int count) {
+    return '$count 件選択中';
+  }
+
+  @override
+  String get batchStorage => '保存';
+
+  @override
+  String batchStorageTitle(int count) {
+    return '保存記録を一括設定（$count 件）';
+  }
+
+  @override
+  String get batchUnchanged => '変更なし';
+
+  @override
+  String get batchStorageHint => '変更した項目だけ適用されます。変更していない項目は各作品の現在の値を保持します。';
+
+  @override
+  String batchStorageDone(int count) {
+    return '$count 件の保存記録を更新しました';
+  }
+
+  @override
+  String get batchStorageFailed => '一括更新に失敗しました';
+
+  @override
+  String get batchFillMissing => '補完';
+
+  @override
+  String batchFillQueued(int count) {
+    return '$count 件の補完をキューに入れました';
+  }
+
+  @override
+  String get batchFillFailed => '補完をキューに入れられませんでした';
+
+  @override
+  String get databaseInfoTitle => 'データベース';
+
+  @override
+  String get databaseSchemaVersion => 'スキーマバージョン';
+
+  @override
+  String get databaseLastSnapshot => '最新のアップグレードスナップショット';
+
+  @override
+  String get databaseNoSnapshot => 'スナップショットはまだありません';
+
+  @override
+  String get databaseMigrationFailed => '前回のアップグレードに失敗し、スナップショットを復元しました';
+
+  @override
+  String get batchOptionOn => 'あり';
+
+  @override
+  String get batchOptionOff => 'なし';
 }

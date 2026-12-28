@@ -3450,6 +3450,108 @@ abstract class AppLocalizations {
   /// In zh_TW, this message translates to:
   /// **'有刮削工作進行中，先等它結束再合併'**
   String get mergeActiveJob;
+
+  /// No description provided for @worksSelectedCount.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'已選 {count} 部'**
+  String worksSelectedCount(int count);
+
+  /// No description provided for @batchStorage.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'儲存'**
+  String get batchStorage;
+
+  /// No description provided for @batchStorageTitle.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'批次設定儲存記錄（{count} 部）'**
+  String batchStorageTitle(int count);
+
+  /// No description provided for @batchUnchanged.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'不變'**
+  String get batchUnchanged;
+
+  /// No description provided for @batchStorageHint.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'只套用你改過的欄位，沒改的保留每部原本的值。'**
+  String get batchStorageHint;
+
+  /// No description provided for @batchStorageDone.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'已更新 {count} 部作品的儲存記錄'**
+  String batchStorageDone(int count);
+
+  /// No description provided for @batchStorageFailed.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'批次更新失敗'**
+  String get batchStorageFailed;
+
+  /// No description provided for @batchFillMissing.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'補抓'**
+  String get batchFillMissing;
+
+  /// No description provided for @batchFillQueued.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'已排入補抓 {count} 部作品'**
+  String batchFillQueued(int count);
+
+  /// No description provided for @batchFillFailed.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'補抓排入失敗'**
+  String get batchFillFailed;
+
+  /// No description provided for @databaseInfoTitle.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'資料庫'**
+  String get databaseInfoTitle;
+
+  /// No description provided for @databaseSchemaVersion.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'結構版本'**
+  String get databaseSchemaVersion;
+
+  /// No description provided for @databaseLastSnapshot.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'最近升級快照'**
+  String get databaseLastSnapshot;
+
+  /// No description provided for @databaseNoSnapshot.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'尚無快照'**
+  String get databaseNoSnapshot;
+
+  /// No description provided for @databaseMigrationFailed.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'上次升級失敗，已還原快照'**
+  String get databaseMigrationFailed;
+
+  /// No description provided for @batchOptionOn.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'有'**
+  String get batchOptionOn;
+
+  /// No description provided for @batchOptionOff.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'無'**
+  String get batchOptionOff;
 }
 
 class _AppLocalizationsDelegate
