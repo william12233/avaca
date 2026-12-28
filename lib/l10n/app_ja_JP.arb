@@ -640,5 +640,14 @@
   "databaseNoSnapshot": "スナップショットはまだありません",
   "databaseMigrationFailed": "前回のアップグレードに失敗し、スナップショットを復元しました",
   "batchOptionOn": "あり",
-  "batchOptionOff": "なし"
+  "batchOptionOff": "なし",
+  "dataHealthIssueEmpty": "該当する項目はありません",
+  "dataHealthMissingReleaseDate": "発売日",
+  "dataHealthMissingCardImage": "カード画像",
+  "dataHealthMissingDetailImage": "詳細画像",
+  "dataHealthMissingFields": "不足：{fields}",
+  "@dataHealthMissingFields": {"placeholders": {"fields": {"type": "String"}}},
+  "dataHealthFillSkipped": "女優に紐付いていない {count} 件をスキップしました",
+  "@dataHealthFillSkipped": {"placeholders": {"count": {"type": "int"}}},
+  "scrapeJobWorkNotSaved": "この作品はまだ保存されていないため、詳細を表示できません"
 }

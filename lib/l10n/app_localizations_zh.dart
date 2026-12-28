@@ -1878,6 +1878,31 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get batchOptionOff => '無';
+
+  @override
+  String get dataHealthIssueEmpty => '目前沒有符合的項目';
+
+  @override
+  String get dataHealthMissingReleaseDate => '發行日期';
+
+  @override
+  String get dataHealthMissingCardImage => '卡片圖片';
+
+  @override
+  String get dataHealthMissingDetailImage => '詳情圖片';
+
+  @override
+  String dataHealthMissingFields(String fields) {
+    return '缺少：$fields';
+  }
+
+  @override
+  String dataHealthFillSkipped(int count) {
+    return '$count 部未連結女優，已略過';
+  }
+
+  @override
+  String get scrapeJobWorkNotSaved => '這部作品尚未儲存，無法查看詳情';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -3754,6 +3779,31 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get batchOptionOff => '无';
+
+  @override
+  String get dataHealthIssueEmpty => '目前没有符合的项目';
+
+  @override
+  String get dataHealthMissingReleaseDate => '发行日期';
+
+  @override
+  String get dataHealthMissingCardImage => '卡片图片';
+
+  @override
+  String get dataHealthMissingDetailImage => '详情图片';
+
+  @override
+  String dataHealthMissingFields(String fields) {
+    return '缺少：$fields';
+  }
+
+  @override
+  String dataHealthFillSkipped(int count) {
+    return '$count 部未关联女优，已略过';
+  }
+
+  @override
+  String get scrapeJobWorkNotSaved => '这部作品尚未保存，无法查看详情';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -5630,4 +5680,29 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get batchOptionOff => '無';
+
+  @override
+  String get dataHealthIssueEmpty => '目前沒有符合的項目';
+
+  @override
+  String get dataHealthMissingReleaseDate => '發行日期';
+
+  @override
+  String get dataHealthMissingCardImage => '卡片圖片';
+
+  @override
+  String get dataHealthMissingDetailImage => '詳情圖片';
+
+  @override
+  String dataHealthMissingFields(String fields) {
+    return '缺少：$fields';
+  }
+
+  @override
+  String dataHealthFillSkipped(int count) {
+    return '$count 部未連結女優，已略過';
+  }
+
+  @override
+  String get scrapeJobWorkNotSaved => '這部作品尚未儲存，無法查看詳情';
 }

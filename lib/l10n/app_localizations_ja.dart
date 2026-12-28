@@ -1894,6 +1894,31 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get batchOptionOff => 'なし';
+
+  @override
+  String get dataHealthIssueEmpty => '該当する項目はありません';
+
+  @override
+  String get dataHealthMissingReleaseDate => '発売日';
+
+  @override
+  String get dataHealthMissingCardImage => 'カード画像';
+
+  @override
+  String get dataHealthMissingDetailImage => '詳細画像';
+
+  @override
+  String dataHealthMissingFields(String fields) {
+    return '不足：$fields';
+  }
+
+  @override
+  String dataHealthFillSkipped(int count) {
+    return '女優に紐付いていない $count 件をスキップしました';
+  }
+
+  @override
+  String get scrapeJobWorkNotSaved => 'この作品はまだ保存されていないため、詳細を表示できません';
 }
 
 /// The translations for Japanese, as used in Japan (`ja_JP`).
@@ -3786,4 +3811,29 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get batchOptionOff => 'なし';
+
+  @override
+  String get dataHealthIssueEmpty => '該当する項目はありません';
+
+  @override
+  String get dataHealthMissingReleaseDate => '発売日';
+
+  @override
+  String get dataHealthMissingCardImage => 'カード画像';
+
+  @override
+  String get dataHealthMissingDetailImage => '詳細画像';
+
+  @override
+  String dataHealthMissingFields(String fields) {
+    return '不足：$fields';
+  }
+
+  @override
+  String dataHealthFillSkipped(int count) {
+    return '女優に紐付いていない $count 件をスキップしました';
+  }
+
+  @override
+  String get scrapeJobWorkNotSaved => 'この作品はまだ保存されていないため、詳細を表示できません';
 }

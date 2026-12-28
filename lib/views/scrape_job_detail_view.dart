@@ -18,6 +18,7 @@ import '../models/scrape_source_settings.dart';
 import '../models/work_scrape_options.dart';
 import '../services/javbus/javbus_verification.dart';
 import '../services/scrape_job_coordinator.dart';
+import 'work_detail_view.dart';
 
 enum _ScrapeJobItemFilter {
   all,
@@ -235,7 +236,7 @@ class _ScrapeJobDetailViewState extends State<ScrapeJobDetailView> {
         _buildSection(
           context,
           AppLocalizations.of(context).scrapeJobItems,
-          _buildItemsPanel(context, detail.items),
+          _buildItemsPanel(context, job, detail.items),
         ),
         SizedBox(height: tokens.sectionGap),
         _buildSection(
@@ -287,7 +288,11 @@ class _ScrapeJobDetailViewState extends State<ScrapeJobDetailView> {
     );
   }
 
-  Widget _buildItemsPanel(BuildContext context, List<ScrapeJobItem> items) {
+  Widget _buildItemsPanel(
+    BuildContext context,
+    ScrapeJob job,
+    List<ScrapeJobItem> items,
+  ) {
     if (items.isEmpty) {
       return Text(AppLocalizations.of(context).scrapeJobNoItems);
     }
@@ -357,7 +362,7 @@ class _ScrapeJobDetailViewState extends State<ScrapeJobDetailView> {
               padding: const EdgeInsets.only(right: 8),
               itemCount: filteredItems.length,
               itemBuilder: (context, index) =>
-                  _itemTile(context, filteredItems[index]),
+                  _itemTile(context, job, filteredItems[index]),
               separatorBuilder: (_, _) =>
                   const SizedBox(height: AppLayoutTokens.settingsOptionGap),
             ),
@@ -549,8 +554,34 @@ class _ScrapeJobDetailViewState extends State<ScrapeJobDetailView> {
     );
   }
 
-  Widget _itemTile(BuildContext context, ScrapeJobItem item) {
+  Future<void> _openItemWork(ScrapeJob job, ScrapeJobItem item) async {
+    final work = await widget.db.getCollectedWork(item.canonicalCode);
+    if (!mounted) return;
+    final workId = work?['id'];
+    if (workId is! int) {
+      AppSnackBar.showInfo(
+        context,
+        AppLocalizations.of(context).scrapeJobWorkNotSaved,
+      );
+      return;
+    }
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => WorkDetailView(
+          db: widget.db,
+          workId: workId,
+          currentActressId: job.actressId,
+        ),
+      ),
+    );
+    // Filter chip and scroll position live in this state, so returning
+    // keeps both; just reload the items.
+    _reload();
+  }
+
+  Widget _itemTile(BuildContext context, ScrapeJob job, ScrapeJobItem item) {
     return ListTile(
+      key: ValueKey('scrape-job-item-${item.canonicalCode}'),
       dense: true,
       contentPadding: EdgeInsets.zero,
       leading: Icon(switch (item.state) {
@@ -568,7 +599,21 @@ class _ScrapeJobDetailViewState extends State<ScrapeJobDetailView> {
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
-      trailing: Text(_itemStateLabel(context, item.state)),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: Text(
+              _itemStateLabel(context, item.state),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          const SizedBox(width: 4),
+          const Icon(Icons.chevron_right, size: 20),
+        ],
+      ),
+      onTap: () => _openItemWork(job, item),
     );
   }
 

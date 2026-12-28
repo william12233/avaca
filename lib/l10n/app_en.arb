@@ -641,5 +641,14 @@
   "databaseNoSnapshot": "No snapshot yet",
   "databaseMigrationFailed": "Last upgrade failed; snapshot restored",
   "batchOptionOn": "On",
-  "batchOptionOff": "Off"
+  "batchOptionOff": "Off",
+  "dataHealthIssueEmpty": "Nothing here right now",
+  "dataHealthMissingReleaseDate": "Release date",
+  "dataHealthMissingCardImage": "Card image",
+  "dataHealthMissingDetailImage": "Detail image",
+  "dataHealthMissingFields": "Missing: {fields}",
+  "@dataHealthMissingFields": {"placeholders": {"fields": {"type": "String"}}},
+  "dataHealthFillSkipped": "Skipped {count} works with no linked actress",
+  "@dataHealthFillSkipped": {"placeholders": {"count": {"type": "int"}}},
+  "scrapeJobWorkNotSaved": "This work has not been saved yet, so there are no details to show"
 }

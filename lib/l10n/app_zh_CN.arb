@@ -641,5 +641,14 @@
   "databaseNoSnapshot": "尚无快照",
   "databaseMigrationFailed": "上次升级失败，已还原快照",
   "batchOptionOn": "有",
-  "batchOptionOff": "无"
+  "batchOptionOff": "无",
+  "dataHealthIssueEmpty": "目前没有符合的项目",
+  "dataHealthMissingReleaseDate": "发行日期",
+  "dataHealthMissingCardImage": "卡片图片",
+  "dataHealthMissingDetailImage": "详情图片",
+  "dataHealthMissingFields": "缺少：{fields}",
+  "@dataHealthMissingFields": {"placeholders": {"fields": {"type": "String"}}},
+  "dataHealthFillSkipped": "{count} 部未关联女优，已略过",
+  "@dataHealthFillSkipped": {"placeholders": {"count": {"type": "int"}}},
+  "scrapeJobWorkNotSaved": "这部作品尚未保存，无法查看详情"
 }

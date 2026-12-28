@@ -11,12 +11,16 @@ import '../core/layout.dart';
 import '../l10n/app_localizations.dart';
 import '../models/data_health.dart';
 import '../services/data_health_service.dart';
+import '../services/scrape_job_coordinator.dart';
 import 'actress_merge_view.dart';
+import 'data_health_issue_list_view.dart';
+import 'scrape_jobs_view.dart';
 
 class DataHealthView extends StatefulWidget {
-  const DataHealthView({super.key, required this.db});
+  const DataHealthView({super.key, required this.db, this.coordinator});
 
   final AppDatabase db;
+  final ScrapeJobCoordinator? coordinator;
 
   @override
   State<DataHealthView> createState() => _DataHealthViewState();
@@ -100,10 +104,26 @@ class _DataHealthViewState extends State<DataHealthView> {
             ],
             const SizedBox(height: AppLayoutTokens.settingsOptionGap),
             _metricGrid(context, tokens, [
-              _Metric(l10n.dataHealthActresses, health.actressCount),
-              _Metric(l10n.dataHealthWorks, health.workCount),
-              _Metric(l10n.dataHealthStored, health.storedWorkCount),
-              _Metric(l10n.dataHealthNotStored, health.notStoredWorkCount),
+              _Metric(
+                l10n.dataHealthActresses,
+                health.actressCount,
+                DataHealthIssueKind.actresses,
+              ),
+              _Metric(
+                l10n.dataHealthWorks,
+                health.workCount,
+                DataHealthIssueKind.works,
+              ),
+              _Metric(
+                l10n.dataHealthStored,
+                health.storedWorkCount,
+                DataHealthIssueKind.storedWorks,
+              ),
+              _Metric(
+                l10n.dataHealthNotStored,
+                health.notStoredWorkCount,
+                DataHealthIssueKind.notStoredWorks,
+              ),
             ]),
             const SizedBox(height: AppLayoutTokens.settingsOptionGap),
             AppCard(
@@ -111,22 +131,29 @@ class _DataHealthViewState extends State<DataHealthView> {
               child: Column(
                 spacing: AppLayoutTokens.settingsOptionGap,
                 children: [
-                  _healthTile(
+                  _issueTile(
+                    context,
                     l10n.dataHealthMetadataIssues,
-                    health.metadataIssueCount,
+                    health.metadataWorkCount,
+                    DataHealthIssueKind.metadata,
                   ),
-                  _healthTile(
+                  _issueTile(
+                    context,
                     l10n.dataHealthMissingImages,
-                    health.missingCardImageCount +
-                        health.missingDetailImageCount,
+                    health.missingImageWorkCount,
+                    DataHealthIssueKind.missingImages,
                   ),
-                  _healthTile(
+                  _issueTile(
+                    context,
                     l10n.dataHealthMissingProvenance,
                     health.missingProvenanceCount,
+                    DataHealthIssueKind.missingProvenance,
                   ),
-                  _healthTile(
+                  _issueTile(
+                    context,
                     l10n.dataHealthPendingDeletions,
                     health.pendingDeletionCount,
+                    DataHealthIssueKind.pendingDeletions,
                   ),
                 ],
               ),
@@ -322,28 +349,45 @@ class _DataHealthViewState extends State<DataHealthView> {
           physics: const NeverScrollableScrollPhysics(),
           // Cell height grows with text scale instead of clipping the
           // label/value column at large font sizes.
-          mainAxisExtent: 76 * textScale.clamp(1.0, 2.0),
+          mainAxisExtent: 86 * textScale.clamp(1.0, 2.0),
           children: metrics
               .map(
                 (metric) => AppCard(
                   margin: EdgeInsets.zero,
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          metric.label,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '${metric.value}',
-                          style: Theme.of(context).textTheme.headlineSmall,
-                        ),
-                      ],
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    key: ValueKey('data-health-metric-${metric.kind.name}'),
+                    onTap: metric.value > 0
+                        ? () => _openIssues(context, metric.kind, metric.label)
+                        : null,
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            metric.label,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  '${metric.value}',
+                                  style: Theme.of(
+                                    context,
+                                  ).textTheme.headlineSmall,
+                                ),
+                              ),
+                              if (metric.value > 0)
+                                const Icon(Icons.chevron_right, size: 20),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -354,6 +398,48 @@ class _DataHealthViewState extends State<DataHealthView> {
     );
   }
 
+  Future<void> _openIssues(
+    BuildContext context,
+    DataHealthIssueKind kind,
+    String title,
+  ) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => DataHealthIssueListView(
+          db: widget.db,
+          kind: kind,
+          title: title,
+          coordinator: widget.coordinator,
+        ),
+      ),
+    );
+    if (mounted) _refresh();
+  }
+
+  Widget _issueTile(
+    BuildContext context,
+    String label,
+    int value,
+    DataHealthIssueKind kind,
+  ) => ListTile(
+    key: ValueKey('data-health-issue-tile-${kind.name}'),
+    dense: true,
+    contentPadding: AppLayoutTokens.settingsTilePadding,
+    titleAlignment: ListTileTitleAlignment.center,
+    title: Text(label),
+    trailing: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text('$value'),
+        if (value > 0) ...[
+          const SizedBox(width: 4),
+          const Icon(Icons.chevron_right, size: 20),
+        ],
+      ],
+    ),
+    onTap: value > 0 ? () => _openIssues(context, kind, label) : null,
+  );
+
   Widget _healthTile(String label, int value) => ListTile(
     dense: true,
     contentPadding: AppLayoutTokens.settingsTilePadding,
@@ -361,6 +447,37 @@ class _DataHealthViewState extends State<DataHealthView> {
     title: Text(label),
     trailing: CenteredSettingsControl(child: Text('$value')),
   );
+
+  Widget _mapTile(BuildContext context, MapEntry<String, int> entry) {
+    final coordinator = widget.coordinator;
+    return ListTile(
+      dense: true,
+      contentPadding: AppLayoutTokens.settingsTilePadding,
+      titleAlignment: ListTileTitleAlignment.center,
+      title: Text(entry.key),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text('${entry.value}'),
+          if (coordinator != null) ...[
+            const SizedBox(width: 4),
+            const Icon(Icons.chevron_right, size: 20),
+          ],
+        ],
+      ),
+      onTap: coordinator == null
+          ? null
+          : () async {
+              await Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) =>
+                      ScrapeJobsView(db: widget.db, coordinator: coordinator),
+                ),
+              );
+              if (mounted) _refresh();
+            },
+    );
+  }
 
   Widget _mapSection(
     BuildContext context,
@@ -381,7 +498,7 @@ class _DataHealthViewState extends State<DataHealthView> {
             children: values.isEmpty
                 ? [const ListTile(title: Text('—'))]
                 : values.entries
-                      .map((entry) => _healthTile(entry.key, entry.value))
+                      .map((entry) => _mapTile(context, entry))
                       .toList(),
           ),
         ],
@@ -391,7 +508,8 @@ class _DataHealthViewState extends State<DataHealthView> {
 }
 
 class _Metric {
-  const _Metric(this.label, this.value);
+  const _Metric(this.label, this.value, this.kind);
   final String label;
   final int value;
+  final DataHealthIssueKind kind;
 }

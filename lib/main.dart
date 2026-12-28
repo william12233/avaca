@@ -466,7 +466,9 @@ class _AvacaAppState extends ConsumerState<_AvacaAppContent> {
     }
 
     if (name == '/data-health') {
-      return _page(DataHealthView(db: widget.db));
+      return _page(
+        DataHealthView(db: widget.db, coordinator: _scrapeJobCoordinator),
+      );
     }
 
     return _page(

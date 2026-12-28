@@ -81,7 +81,10 @@ extension _DataManagementSettings on _SettingsViewState {
               enabled: true,
               onTap: () => Navigator.of(context).push<void>(
                 MaterialPageRoute(
-                  builder: (_) => DataHealthView(db: widget.db),
+                  builder: (_) => DataHealthView(
+                    db: widget.db,
+                    coordinator: widget.scrapeJobCoordinator,
+                  ),
                 ),
               ),
             ),

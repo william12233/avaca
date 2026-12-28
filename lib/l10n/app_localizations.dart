@@ -3552,6 +3552,48 @@ abstract class AppLocalizations {
   /// In zh_TW, this message translates to:
   /// **'無'**
   String get batchOptionOff;
+
+  /// No description provided for @dataHealthIssueEmpty.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'目前沒有符合的項目'**
+  String get dataHealthIssueEmpty;
+
+  /// No description provided for @dataHealthMissingReleaseDate.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'發行日期'**
+  String get dataHealthMissingReleaseDate;
+
+  /// No description provided for @dataHealthMissingCardImage.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'卡片圖片'**
+  String get dataHealthMissingCardImage;
+
+  /// No description provided for @dataHealthMissingDetailImage.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'詳情圖片'**
+  String get dataHealthMissingDetailImage;
+
+  /// No description provided for @dataHealthMissingFields.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'缺少：{fields}'**
+  String dataHealthMissingFields(String fields);
+
+  /// No description provided for @dataHealthFillSkipped.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'{count} 部未連結女優，已略過'**
+  String dataHealthFillSkipped(int count);
+
+  /// No description provided for @scrapeJobWorkNotSaved.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'這部作品尚未儲存，無法查看詳情'**
+  String get scrapeJobWorkNotSaved;
 }
 
 class _AppLocalizationsDelegate

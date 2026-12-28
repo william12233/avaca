@@ -704,5 +704,14 @@
   "databaseNoSnapshot": "尚無快照",
   "databaseMigrationFailed": "上次升級失敗，已還原快照",
   "batchOptionOn": "有",
-  "batchOptionOff": "無"
+  "batchOptionOff": "無",
+  "dataHealthIssueEmpty": "目前沒有符合的項目",
+  "dataHealthMissingReleaseDate": "發行日期",
+  "dataHealthMissingCardImage": "卡片圖片",
+  "dataHealthMissingDetailImage": "詳情圖片",
+  "dataHealthMissingFields": "缺少：{fields}",
+  "@dataHealthMissingFields": {"placeholders": {"fields": {"type": "String"}}},
+  "dataHealthFillSkipped": "{count} 部未連結女優，已略過",
+  "@dataHealthFillSkipped": {"placeholders": {"count": {"type": "int"}}},
+  "scrapeJobWorkNotSaved": "這部作品尚未儲存，無法查看詳情"
 }

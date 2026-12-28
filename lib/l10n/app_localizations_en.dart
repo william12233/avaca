@@ -1946,4 +1946,30 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get batchOptionOff => 'Off';
+
+  @override
+  String get dataHealthIssueEmpty => 'Nothing here right now';
+
+  @override
+  String get dataHealthMissingReleaseDate => 'Release date';
+
+  @override
+  String get dataHealthMissingCardImage => 'Card image';
+
+  @override
+  String get dataHealthMissingDetailImage => 'Detail image';
+
+  @override
+  String dataHealthMissingFields(String fields) {
+    return 'Missing: $fields';
+  }
+
+  @override
+  String dataHealthFillSkipped(int count) {
+    return 'Skipped $count works with no linked actress';
+  }
+
+  @override
+  String get scrapeJobWorkNotSaved =>
+      'This work has not been saved yet, so there are no details to show';
 }

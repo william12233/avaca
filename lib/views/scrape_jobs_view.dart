@@ -114,9 +114,69 @@ class _ScrapeJobsViewState extends State<ScrapeJobsView> {
               ),
           ],
         ),
+        bottomNavigationBar: selecting ? _buildSelectionBar(context) : null,
         body: AdaptivePageLayout(
           compactBuilder: (context, tokens) => _buildBody(context, tokens),
           expandedBuilder: (context, tokens) => _buildBody(context, tokens),
+        ),
+      ),
+    );
+  }
+
+  /// Bottom bar shown while selecting so the delete action is obvious
+  /// right after a long press, not only in the app bar.
+  Widget _buildSelectionBar(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colorScheme = Theme.of(context).colorScheme;
+    return SafeArea(
+      top: false,
+      child: Material(
+        key: const Key('scrape-jobs-selection-bar'),
+        color: colorScheme.surfaceContainerHigh,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  l10n.scrapeJobsSelectedCount(_selectedJobIds.length),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(width: 8),
+              TextButton.icon(
+                key: const Key('scrape-jobs-selection-cancel'),
+                onPressed: _deleting ? null : _clearSelection,
+                icon: const Icon(Icons.close, size: 20),
+                label: Text(
+                  l10n.cancel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(width: 8),
+              FilledButton.icon(
+                key: const Key('scrape-jobs-delete-bar'),
+                onPressed: _deleting ? null : _deleteSelected,
+                style: FilledButton.styleFrom(
+                  backgroundColor: colorScheme.error,
+                  foregroundColor: colorScheme.onError,
+                ),
+                icon: _deleting
+                    ? const SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.delete_outline, size: 20),
+                label: Text(
+                  l10n.scrapeJobsDelete,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -164,53 +224,56 @@ class _ScrapeJobsViewState extends State<ScrapeJobsView> {
                 ? BorderSide(color: colorScheme.primary, width: 2)
                 : BorderSide.none,
           ),
-          child: ListTile(
-            contentPadding: AppLayoutTokens.settingsTilePadding,
-            titleAlignment: ListTileTitleAlignment.center,
-            leading: _stateIcon(job.state),
-            title: Text(job.actressNameSnapshot),
-            subtitle: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '${_stateLabel(context, job.state)} · '
-                  '${_progressLabel(l10n, job)}',
-                ),
-                if (job.lastError != null)
+          child: GestureDetector(
+            onSecondaryTap: () => _toggleSelection(job.id),
+            child: ListTile(
+              contentPadding: AppLayoutTokens.settingsTilePadding,
+              titleAlignment: ListTileTitleAlignment.center,
+              leading: _stateIcon(job.state),
+              title: Text(job.actressNameSnapshot),
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   Text(
-                    job.lastError!,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
+                    '${_stateLabel(context, job.state)} · '
+                    '${_progressLabel(l10n, job)}',
+                  ),
+                  if (job.lastError != null)
+                    Text(
+                      job.lastError!,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                ],
+              ),
+              trailing: _selectedJobIds.isNotEmpty
+                  ? Checkbox(
+                      value: selected,
+                      onChanged: (_) => _toggleSelection(job.id),
+                    )
+                  : const Icon(Icons.chevron_right),
+              onTap: () {
+                if (_selectedJobIds.isNotEmpty) {
+                  _toggleSelection(job.id);
+                  return;
+                }
+                unawaited(
+                  Navigator.of(context).push<void>(
+                    MaterialPageRoute(
+                      builder: (_) => ScrapeJobDetailView(
+                        db: widget.db,
+                        coordinator: widget.coordinator,
+                        jobId: job.id,
+                      ),
                     ),
                   ),
-              ],
+                );
+              },
+              onLongPress: () => _toggleSelection(job.id),
             ),
-            trailing: _selectedJobIds.isNotEmpty
-                ? Checkbox(
-                    value: selected,
-                    onChanged: (_) => _toggleSelection(job.id),
-                  )
-                : const Icon(Icons.chevron_right),
-            onTap: () {
-              if (_selectedJobIds.isNotEmpty) {
-                _toggleSelection(job.id);
-                return;
-              }
-              unawaited(
-                Navigator.of(context).push<void>(
-                  MaterialPageRoute(
-                    builder: (_) => ScrapeJobDetailView(
-                      db: widget.db,
-                      coordinator: widget.coordinator,
-                      jobId: job.id,
-                    ),
-                  ),
-                ),
-              );
-            },
-            onLongPress: () => _toggleSelection(job.id),
           ),
         );
       },

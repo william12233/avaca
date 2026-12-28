@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.8.2 - 2026-12-28
+
+- Data-health drill-downs: the actress/work/stored/not-stored metrics
+  and the missing-fields, missing-images, missing-provenance, and
+  pending-deletion tiles open lists showing what each work is missing,
+  tapping through to the actress or work detail, with counts refreshed
+  on return. Missing-fields/images/provenance lists offer a fill-in
+  action that queues targeted fill-missing scrape jobs grouped by
+  linked actress (unlinked works are skipped and reported); pending
+  deletions list paths only. Job-state and source-error entries open
+  the scrape-jobs page. The missing-fields and missing-images tile
+  counts now count distinct affected works (a work missing two fields
+  or both images counts once), so tile counts equal list lengths.
+- Scrape-job detail items (including review items) tap through to the
+  saved work's detail; candidates that were never saved show a plain
+  not-saved message. Returning preserves the filter chip and scroll.
+- Scrape-jobs selection (long press or right-click) now shows a bottom
+  selection bar with the selected count, an explicit labelled delete
+  button, and cancel, alongside the existing app-bar delete and
+  confirmation; active jobs remain undeletable.
+
 ## 1.8.1 - 2026-12-28
 
 - Multi-select batch operations for works: the selection bar now offers

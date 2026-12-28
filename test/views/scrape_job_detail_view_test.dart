@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:avaca/components/javbus_verification_dialog.dart';
+import 'package:avaca/core/app_motion.dart';
 import 'package:avaca/core/database.dart';
 import 'package:avaca/core/shapes.dart';
 import 'package:avaca/l10n/app_localizations.dart';
@@ -306,7 +307,8 @@ void main() {
     await tester.longPress(find.text('可刪除女優'));
     await tester.pump();
 
-    expect(find.text('已選取 1 項'), findsOneWidget);
+    expect(find.text('已選取 1 項'), findsWidgets);
+    expect(find.byKey(const Key('scrape-jobs-selection-bar')), findsOneWidget);
     expect(
       find.byKey(const ValueKey('scrape-jobs-delete-selected')),
       findsOneWidget,
@@ -342,6 +344,80 @@ void main() {
     await tester.pump();
     expect(find.text('可刪除女優'), findsOneWidget);
     expect(find.text('已選取 1 項'), findsNothing);
+  });
+
+  testWidgets('review item tap opens saved work detail and keeps filter', (
+    tester,
+  ) async {
+    final db = _ItemWorkDatabase();
+    final job = _job(id: 'review-job', name: '待檢視女優');
+    final now = DateTime.now().toUtc();
+    final items = [
+      ScrapeJobItem(
+        id: 1,
+        jobId: job.id,
+        canonicalCode: 'REVIEW-001',
+        state: ScrapeJobItemState.review,
+        stage: ScrapeJobPhase.completed,
+        createdAt: now,
+        updatedAt: now,
+      ),
+      ScrapeJobItem(
+        id: 2,
+        jobId: job.id,
+        canonicalCode: 'UNSAVED-002',
+        state: ScrapeJobItemState.review,
+        stage: ScrapeJobPhase.completed,
+        createdAt: now,
+        updatedAt: now,
+      ),
+    ];
+    final repository = _FakeScrapeJobRepository(db: db, job: job, items: items);
+    final coordinator = ScrapeJobCoordinator(db: db, repository: repository);
+    addTearDown(coordinator.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('zh', 'TW'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        theme: ThemeData(
+          pageTransitionsTheme: AppMotion.instantPageTransitions,
+        ),
+        home: ScrapeJobDetailView(
+          db: db,
+          coordinator: coordinator,
+          jobId: job.id,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final reviewFilter = find.byKey(
+      const ValueKey('scrape-job-item-filter-review'),
+    );
+    await tester.tap(reviewFilter);
+    await tester.pumpAndSettle();
+    expect(find.text('REVIEW-001'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('scrape-job-item-REVIEW-001')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('work-storage-action')), findsOneWidget);
+    expect(find.text('REVIEW-001'), findsWidgets);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    // Filter chip selection and the filtered list survive the round trip.
+    expect(tester.widget<ChoiceChip>(reviewFilter).selected, isTrue);
+    expect(find.text('REVIEW-001'), findsOneWidget);
+    expect(find.text('UNSAVED-002'), findsOneWidget);
+
+    // A candidate that was never saved shows a plain message, no detail.
+    await tester.tap(find.byKey(const ValueKey('scrape-job-item-UNSAVED-002')));
+    await tester.pumpAndSettle();
+    expect(find.text('這部作品尚未儲存，無法查看詳情'), findsOneWidget);
+    expect(find.byKey(const Key('work-storage-action')), findsNothing);
+    await tester.pump(const Duration(seconds: 5));
   });
 }
 
@@ -427,5 +503,36 @@ class _FailingPauseCoordinator extends ScrapeJobCoordinator {
   @override
   Future<void> pause(String jobId) async {
     throw StateError('Internal pause error');
+  }
+}
+
+class _ItemWorkDatabase extends AppDatabase {
+  @override
+  Future<Map<String, Object?>?> getCollectedWork(String code) async =>
+      code == 'REVIEW-001' ? {'id': 9, 'code': code} : null;
+
+  @override
+  Future<Map<String, Object?>?> getWorkById(
+    int workId, {
+    int? currentActressId,
+  }) async {
+    return {
+      'id': workId,
+      'code': 'REVIEW-001',
+      'title': '待檢視作品',
+      'release_date': '2026-01-01',
+      'duration_minutes': 120,
+      'studio': '工作室',
+      'publisher': '發行商',
+      'series': '系列',
+      'detail_image_path': '',
+      'is_stored': 0,
+      'storage_cracked': 0,
+      'storage_original': 0,
+      'storage_subtitles': 0,
+      'storage_quality': null,
+      'storage_frame_rate': null,
+      'performers': const [],
+    };
   }
 }
