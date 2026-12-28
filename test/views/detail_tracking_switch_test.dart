@@ -74,6 +74,60 @@ void main() {
   });
 
   for (final theme in AppVisualTheme.values) {
+    for (final (size, textScale) in [
+      (const Size(390, 844), 1.0),
+      (const Size(320, 640), 1.0),
+      (const Size(320, 640), 1.6),
+    ]) {
+      testWidgets(
+        'three controls beside avatar are equal height and flush with '
+        'the avatar at ${size.width}dp x$textScale in $theme',
+        (tester) async {
+          tester.view.physicalSize = size;
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
+          await tester.pumpWidget(
+            MediaQuery(
+              data: MediaQueryData(
+                size: size,
+                textScaler: TextScaler.linear(textScale),
+              ),
+              child: MaterialApp(
+                theme: AppTheme.fromPalette(
+                  AppPalettes.light,
+                  visualTheme: theme,
+                ),
+                localizationsDelegates: AppLocalizations.localizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                locale: const Locale('zh', 'TW'),
+                home: DetailView(db: _TrackingDatabase(), actressId: 1),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+
+          final avatar = tester.getRect(
+            find.byKey(const Key('detail-profile-image')),
+          );
+          final works = tester.getRect(
+            find.byKey(const Key('detail-works-button')),
+          );
+          final rating = tester.getRect(
+            find.byKey(const Key('detail-rating-button')),
+          );
+          final tracking = tester.getRect(
+            find.byKey(const Key('detail-tracking-switch-row')),
+          );
+
+          expect(works.height, closeTo(rating.height, 1));
+          expect(rating.height, closeTo(tracking.height, 1));
+          expect(works.top, closeTo(avatar.top, 1));
+          expect(tracking.bottom, closeTo(avatar.bottom, 1));
+        },
+      );
+    }
+
     testWidgets('sync switch row fits 320dp at 1.6 text scale in $theme', (
       tester,
     ) async {

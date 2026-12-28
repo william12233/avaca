@@ -1227,7 +1227,21 @@ void main() {
 
       expect(count.left, greaterThan(button.left));
       expect(count.right, lessThanOrEqualTo(button.right));
-      expect(button.height, 52);
+      // The three controls beside the avatar share one height and
+      // together match the avatar height, flush top and bottom.
+      final avatar = tester.getRect(
+        find.byKey(const Key('detail-profile-image')),
+      );
+      final rating = tester.getRect(
+        find.byKey(const Key('detail-rating-button')),
+      );
+      final tracking = tester.getRect(
+        find.byKey(const Key('detail-tracking-switch-row')),
+      );
+      expect(button.height, closeTo(rating.height, 1));
+      expect(rating.height, closeTo(tracking.height, 1));
+      expect(button.top, closeTo(avatar.top, 1));
+      expect(tracking.bottom, closeTo(avatar.bottom, 1));
       expect(button.width, greaterThan(120));
 
       expect(tester.takeException(), isNull);

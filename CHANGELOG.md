@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.8.0 - 2026-12-28
+
+- Make the works, rating and new-work-check controls beside the
+  actress-page avatar equal height, together exactly matching the
+  avatar height, flush at the top and bottom at any width.
+- Split the largest source files by responsibility without behavior
+  changes: `database.dart` (2,482 lines) into model/actress/work/
+  deletion part files composed as mixins, `detail_view.dart` (2,169)
+  into profile/info section, dialog and birth-date-picker part
+  files, and `works_view.dart` (2,144) into work-card and
+  scrape-dialog part files.
+
 ## 1.7.18 - 2026-12-28
 
 - Add actress merge with duplicate detection: the data-health page lists

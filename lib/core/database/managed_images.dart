@@ -1,6 +1,14 @@
 part of '../database.dart';
 
-extension _ManagedImages on AppDatabase {
+/// Managed image file lifecycle for [AppDatabase].
+mixin _ManagedImages {
+  Future<Database> get database;
+  String get imgDir;
+  String get baseDir;
+  ManagedFileDelete? get _deleteFileOverride;
+  ManagedImageCanonicalPathResolver? get _managedImageCanonicalPathResolver;
+
+  // ignore: unused_element -- called via sibling mixin abstract declaration
   Future<ManagedFileCleanupReport> _flushPendingFileDeletions(
     Database db, {
     List<_FileDeletionCandidate> validatedCandidates = const [],
@@ -530,6 +538,7 @@ extension _ManagedImages on AppDatabase {
   }
 
   // checkpoint 每次在 transaction 外執行；只有足夠多空頁時才進行 VACUUM。
+  // ignore: unused_element -- called via sibling mixin abstract declaration
   Future<DatabaseMaintenanceReport> _compactDatabaseIfNeeded(
     Database db,
   ) async {
@@ -562,6 +571,7 @@ extension _ManagedImages on AppDatabase {
     );
   }
 
+  // ignore: unused_element -- called via sibling mixin abstract declaration
   Future<Map<String, int>> _tableCounts(Database db) async {
     const tables = [
       'actresses',
@@ -577,6 +587,7 @@ extension _ManagedImages on AppDatabase {
     return counts;
   }
 
+  // ignore: unused_element -- called via sibling mixin abstract declaration
   Future<ManagedImageStats> _managedImageStats() async {
     final root = Directory(imgDir);
     if (!await root.exists()) {
@@ -593,6 +604,7 @@ extension _ManagedImages on AppDatabase {
     return ManagedImageStats(fileCount: fileCount, totalBytes: totalBytes);
   }
 
+  // ignore: unused_element -- called via sibling mixin abstract declaration
   Future<List<String>> _pendingFileDeletionPaths(Database db) async {
     final rows = await db.query(
       'pending_file_deletions',

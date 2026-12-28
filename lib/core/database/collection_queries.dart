@@ -1,6 +1,10 @@
 part of '../database.dart';
 
-extension _CollectionQueries on AppDatabase {
+/// Collection listing/search queries for [AppDatabase].
+mixin _CollectionQueries {
+  Future<Database> get database;
+
+  // ignore: unused_element -- called via sibling mixin abstract declaration
   Future<List<Map<String, Object?>>> _queryActresses({
     String searchKeyword = '',
     String filterType = '全部',
@@ -83,6 +87,7 @@ extension _CollectionQueries on AppDatabase {
         .toList();
   }
 
+  // ignore: unused_element -- called via sibling mixin abstract declaration
   Future<Map<String, Object?>?> _queryRandomWork({
     required bool storedOnly,
   }) async {
@@ -98,13 +103,14 @@ extension _CollectionQueries on AppDatabase {
   }
 
   // 取得指定女優的本機作品，最新發行日期優先。
+  // ignore: unused_element -- called via sibling mixin abstract declaration
   Future<List<Map<String, Object?>>> _queryWorksForActress(
     int actressId,
   ) async {
     final db = await database;
     return db.rawQuery(
       '''
-      SELECT ${AppDatabase._workColumns.map((column) => 'w.$column').join(', ')}
+      SELECT ${_workColumns.map((column) => 'w.$column').join(', ')}
       FROM works w
       INNER JOIN actress_works aw ON aw.work_id = w.id
       WHERE aw.actress_id = ?
@@ -119,6 +125,7 @@ extension _CollectionQueries on AppDatabase {
       .replaceAll('%', r'\%')
       .replaceAll('_', r'\_');
 
+  // ignore: unused_element -- called via sibling mixin abstract declaration
   Future<GlobalSearchResults> _searchCollection(
     String query, {
     required int limitPerSection,
