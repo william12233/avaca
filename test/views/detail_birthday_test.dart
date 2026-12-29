@@ -3,6 +3,7 @@ import 'package:avaca/core/database.dart';
 import 'package:avaca/l10n/app_localizations.dart';
 import 'package:avaca/views/detail_view.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -79,12 +80,17 @@ void main() {
     final birthDateButton = find.byKey(const Key('detail-birth-date-button'));
     expect(birthDateButton, findsOneWidget);
     final button = tester.widget<OutlinedButton>(birthDateButton);
-    final align = button.child! as Align;
-    final label = align.child! as Text;
+    final row = button.child! as Row;
+    final label = (row.children.first as Expanded).child as Text;
     final colorScheme = Theme.of(tester.element(birthDateButton)).colorScheme;
-    expect(align.alignment, Alignment.centerLeft);
     expect(label.style?.fontSize, 14);
     expect(label.style?.color, colorScheme.onSurfaceVariant);
+    // Picker affordance: chevron inside the field, text not flush
+    // against the border.
+    expect(find.byIcon(Icons.expand_more), findsOneWidget);
+    final buttonRect = tester.getRect(birthDateButton);
+    final labelRect = tester.getRect(find.text('2000/01/01'));
+    expect(labelRect.left - buttonRect.left, greaterThanOrEqualTo(12));
     await tester.tap(birthDateButton);
     await tester.pumpAndSettle();
 
@@ -100,12 +106,14 @@ void main() {
     final expectedOverlayColor = Theme.of(
       tester.element(find.byType(DetailView)),
     ).colorScheme.primary.withValues(alpha: 0.28);
-    for (final picker in tester.widgetList<CupertinoPicker>(
-      find.byType(CupertinoPicker),
-    )) {
-      final overlay = picker.selectionOverlay! as Container;
-      final decoration = overlay.decoration! as BoxDecoration;
-      expect(decoration.color, expectedOverlayColor);
+    final overlays = tester
+        .widgetList<Container>(find.byType(Container))
+        .where((c) => c.decoration is BoxDecoration)
+        .map((c) => c.decoration! as BoxDecoration)
+        .where((d) => d.color == expectedOverlayColor)
+        .toList();
+    expect(overlays, hasLength(3));
+    for (final decoration in overlays) {
       expect(decoration.border, isNull);
       expect(decoration.borderRadius, BorderRadius.circular(6));
     }
@@ -219,6 +227,28 @@ void main() {
     expect(yearPicker.scrollController!.selectedItem, 0);
     expect(monthPicker.childDelegate.estimatedChildCount, today.month);
     expect(dayPicker.childDelegate.estimatedChildCount, today.day);
+  });
+  testWidgets('mouse wheel moves the month column one item', (tester) async {
+    await tester.pumpWidget(
+      _detailApp(_BirthdayDatabase(birthDate: '2024-01-31')),
+    );
+    await tester.pumpAndSettle();
+    await _openBirthdayEditor(tester);
+    expect(find.text('年'), findsOneWidget);
+    expect(find.text('月'), findsOneWidget);
+    expect(find.text('日'), findsOneWidget);
+
+    final monthPicker = find.byKey(const Key('birth-date-month-picker'));
+    await tester.sendEventToBinding(
+      PointerScrollEvent(
+        position: tester.getCenter(monthPicker),
+        scrollDelta: const Offset(0, 120),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('完成'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('2024/02/29'), findsOneWidget);
   });
 }
 

@@ -213,6 +213,80 @@ class ScrapeJobRepository {
     });
   }
 
+  /// Manually moves selected review items into Keep, with exactly the
+  /// semantics of a category recheck deciding keep: the item state
+  /// becomes succeeded, its review reason clears, and review_count
+  /// drops (saved_count already included review works, so it does not
+  /// change). Non-review items in the selection are untouched. Jobs
+  /// that may still run on their own reject the change, same as item
+  /// deletion; paused and terminal jobs allow it.
+  Future<int> retainReviewItems(String jobId, Iterable<int> itemIds) async {
+    final ids = itemIds.toSet().toList(growable: false);
+    if (ids.isEmpty) return 0;
+
+    final database = await db.database;
+    return database.transaction((transaction) async {
+      final jobRows = await transaction.query(
+        'scrape_jobs',
+        where: 'id = ?',
+        whereArgs: [jobId],
+        limit: 1,
+      );
+      if (jobRows.isEmpty) return 0;
+      final job = ScrapeJob.fromRow(jobRows.single);
+      if (job.state == ScrapeJobState.queued ||
+          job.state == ScrapeJobState.running ||
+          job.state == ScrapeJobState.waitingForVerification) {
+        throw StateError(
+          'Review items cannot be retained while the job may still run.',
+        );
+      }
+
+      final placeholders = List.filled(ids.length, '?').join(', ');
+      final itemRows = await transaction.query(
+        'scrape_job_items',
+        where: 'job_id = ? AND id IN ($placeholders) AND state = ?',
+        whereArgs: [jobId, ...ids, ScrapeJobItemState.review.storageValue],
+      );
+      if (itemRows.isEmpty) return 0;
+      final items = itemRows.map(ScrapeJobItem.fromRow).toList();
+      final now = DateTime.now().toUtc().toIso8601String();
+
+      var retained = 0;
+      for (final item in items) {
+        retained += await transaction.update(
+          'scrape_job_items',
+          {
+            'state': ScrapeJobItemState.succeeded.storageValue,
+            'last_error': null,
+            'updated_at': now,
+          },
+          where: 'id = ? AND state = ?',
+          whereArgs: [item.id, ScrapeJobItemState.review.storageValue],
+        );
+        await _insertEvent(
+          transaction,
+          jobId,
+          itemId: item.id,
+          severity: ScrapeJobEventSeverity.info,
+          stage: ScrapeJobPhase.completed,
+          canonicalCode: item.canonicalCode,
+          message: 'category_manual_keep',
+          metadata: {'manualKeep': true},
+        );
+      }
+      if (retained == 0) return 0;
+
+      await transaction.update(
+        'scrape_jobs',
+        {'review_count': max(0, job.reviewCount - retained), 'updated_at': now},
+        where: 'id = ?',
+        whereArgs: [jobId],
+      );
+      return retained;
+    });
+  }
+
   Future<ScrapeJob?> findActiveForActress(int actressId) async {
     final database = await db.database;
     final rows = await database.rawQuery(

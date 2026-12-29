@@ -5,6 +5,7 @@ import 'package:avaca/services/javbus/prefix_route_repository.dart';
 import 'package:avaca/services/javbus/work_image_downloader.dart';
 import 'package:avaca/services/javbus/work_image_learned_route.dart';
 import 'package:avaca/services/javbus/work_image_policy.dart';
+import 'package:avaca/services/javbus/work_image_route_resolver.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as image;
 
@@ -399,6 +400,85 @@ void main() {
       expect(repository.learnedRuleFor('naac'), isNull);
     },
   );
+  test('sample still evidence never becomes a cover route', () {
+    for (final name in ['cap_e_0_abf-388.jpg', 'cap_e_12_abf-388.jpg']) {
+      expect(
+        parser.parse(
+          evidenceUri: Uri.parse(
+            'https://image.mgstage.com/images/prestige/abf/388/$name',
+          ),
+          code: 'ABF-388',
+        ),
+        isNull,
+        reason: name,
+      );
+    }
+  });
+
+  test('a previously learned sample-still route is unusable', () {
+    WorkImageTemplateSegment segment(String value) =>
+        WorkImageTemplateSegment([WorkImageTemplatePart.literal(value)]);
+    final descriptor = WorkImageLearnedRouteDescriptor(
+      source: WorkImageLearnedRouteSource.mgstageImages,
+      variantMode: WorkImageLearnedVariantMode.singleCover,
+      cardPath: [
+        segment('images'),
+        segment('prestige'),
+        WorkImageTemplateSegment([const WorkImageTemplatePart.prefix()]),
+        WorkImageTemplateSegment([const WorkImageTemplatePart.number()]),
+        WorkImageTemplateSegment([
+          const WorkImageTemplatePart.literal('cap_e_0_'),
+          const WorkImageTemplatePart.prefix(),
+          const WorkImageTemplatePart.literal('-'),
+          const WorkImageTemplatePart.number(),
+          const WorkImageTemplatePart.literal('.jpg'),
+        ]),
+      ],
+      detailPath: const [],
+    );
+    expect(descriptor.isSampleStillRoute, isTrue);
+    final candidate = WorkImageLearnedRouteCandidate(
+      descriptor: descriptor,
+      successCount: 9,
+      verifiedWorkCodes: const ['ABF-381', 'ABF-388'],
+    );
+    expect(candidate.isUsable, isFalse);
+  });
+
+  test('300MIUM covers use the prestigepremium family', () {
+    final urls = const WorkImagePolicy().urlsForFamily(
+      code: '300MIUM-1463',
+      family: WorkImageNormalizationFamily.mgstagePrestigePremium,
+    );
+    expect(
+      urls.card.toString(),
+      'https://image.mgstage.com/images/prestigepremium/300mium/1463/'
+      'pf_e_300mium-1463.jpg',
+    );
+    expect(
+      urls.detail.toString(),
+      'https://image.mgstage.com/images/prestigepremium/300mium/1463/'
+      'pb_e_300mium-1463.jpg',
+    );
+    expect(
+      workImagePrefixFamilyHints['MIUM'],
+      WorkImageNormalizationFamily.mgstagePrestigePremium,
+    );
+    // Evidence from a 300MIUM page also parses into the paired route.
+    final descriptor = parser.parse(
+      evidenceUri: Uri.parse(
+        'https://image.mgstage.com/images/prestigepremium/300mium/1463/'
+        'pb_e_300mium-1463.jpg',
+      ),
+      code: '300MIUM-1463',
+    );
+    expect(descriptor?.variantMode, WorkImageLearnedVariantMode.mgstagePfPb);
+    final learned = const WorkImagePolicy().urlsForLearnedDescriptor(
+      code: '300MIUM-1468',
+      descriptor: descriptor!,
+    );
+    expect(learned.card.toString(), contains('/300mium/1468/pf_e_300mium-1468.jpg'));
+  });
 }
 
 final class _FakeBinaryTransport implements BinaryTransport {

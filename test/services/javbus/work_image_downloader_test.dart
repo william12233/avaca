@@ -259,7 +259,7 @@ void main() {
       ),
       throwsA(isA<WorkImageDownloadException>()),
     );
-    expect(transport.requested, hasLength(5));
+    expect(transport.requested, hasLength(6));
     expect(transport.requested.first.toString(), contains('1start00196'));
   });
 

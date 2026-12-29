@@ -796,7 +796,10 @@ extension _WorksScrapeStorage on WorksScrapeService {
     ({_WorkImageResult card, _WorkImageResult detail}) images,
   ) => _WorkImageSaveResult(
     missingFromSource:
-        details.source == perverzijaSource && details.imageUris.isEmpty,
+        (details.source == perverzijaSource && details.imageUris.isEmpty) ||
+        ((images.card.failed || images.detail.failed) &&
+            (!images.card.failed || images.card.definitiveMiss) &&
+            (!images.detail.failed || images.detail.definitiveMiss)),
     failedVariants: {
       if (images.card.failed) WorkImageVariant.card,
       if (images.detail.failed) WorkImageVariant.detail,
@@ -813,10 +816,19 @@ extension _WorksScrapeStorage on WorksScrapeService {
     required WorksScrapeCancellationToken? cancellationToken,
     void Function(String code, WorkImageVariant variant)? onImageDownload,
   }) async {
+    var replacingSuspectStill = false;
     if (missingOnly &&
         currentPath.isNotEmpty &&
         File(currentPath).existsSync()) {
-      return _WorkImageResult(path: currentPath);
+      // A 16:9 image in a jacket slot is a sample still saved by the old
+      // evidence-route bug (jackets are portrait card / ~3:2 detail).
+      // Fill-missing re-downloads it; failure keeps the current image.
+      replacingSuspectStill =
+          !_usesCatalogWorkImages(details) &&
+          await _looksLikeSampleStill(currentPath);
+      if (!replacingSuspectStill) {
+        return _WorkImageResult(path: currentPath);
+      }
     }
     if (_usesCatalogWorkImages(details)) {
       final urls = details.imageUris.where(
@@ -884,12 +896,25 @@ extension _WorksScrapeStorage on WorksScrapeService {
         );
       });
       return _WorkImageResult(path: targetPath);
+    } on WorkImageDownloadException catch (error) {
+      return _WorkImageResult(
+        path: currentPath.isEmpty ? null : currentPath,
+        failed: !replacingSuspectStill,
+        definitiveMiss:
+            error.kind == WorkImageDownloadFailureKind.definitiveRouteMiss,
+      );
     } catch (_) {
       return _WorkImageResult(
         path: currentPath.isEmpty ? null : currentPath,
-        failed: true,
+        failed: !replacingSuspectStill,
       );
     }
+  }
+
+  Future<bool> _looksLikeSampleStill(String currentPath) async {
+    final dimensions = await localCatalogImageDimensions(currentPath);
+    if (dimensions == null || dimensions.height <= 0) return false;
+    return dimensions.width / dimensions.height > 1.65;
   }
 
   Future<ScrapeWorkDetails> _withFc2CoverCandidates(
@@ -933,10 +958,18 @@ extension _WorksScrapeStorage on WorksScrapeService {
 }
 
 final class _WorkImageResult {
-  const _WorkImageResult({this.path, this.failed = false});
+  const _WorkImageResult({
+    this.path,
+    this.failed = false,
+    this.definitiveMiss = false,
+  });
 
   final String? path;
   final bool failed;
+
+  /// Every approved cover route definitively missed: the source has no
+  /// jacket image for this work, as opposed to a transient download error.
+  final bool definitiveMiss;
 }
 
 final class _WorkImageSaveResult {

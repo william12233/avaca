@@ -630,6 +630,136 @@ void main() {
       await tester.pumpAndSettle();
     }
   });
+  testWidgets(
+    'long-press bar retains review items, mixed selection untouched others',
+    (tester) async {
+      final db = AppDatabase();
+      final job = _job(
+        id: 'item-retain-job',
+        name: '保留女優',
+        state: ScrapeJobState.succeeded,
+        discoveredCount: 4,
+        processedCount: 4,
+        savedCount: 3,
+        reviewCount: 2,
+        excludedCount: 1,
+      );
+      final repository = _FakeScrapeJobRepository(
+        db: db,
+        job: job,
+        items: [
+          _item(job.id, 1, 'KEEP-001', ScrapeJobItemState.succeeded),
+          _item(job.id, 2, 'REVIEW-001', ScrapeJobItemState.review),
+          _item(job.id, 3, 'REVIEW-002', ScrapeJobItemState.review),
+          _item(job.id, 4, 'EXCL-001', ScrapeJobItemState.excluded),
+        ],
+      );
+      final coordinator = _ItemDeleteCoordinator(
+        db: db,
+        repository: repository,
+      );
+      addTearDown(coordinator.dispose);
+      await tester.pumpWidget(
+        _testApp(
+          ScrapeJobDetailView(db: db, coordinator: coordinator, jobId: job.id),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Select both review items plus the excluded one.
+      await tester.longPress(
+        find.byKey(const ValueKey('scrape-job-item-REVIEW-001')),
+      );
+      await tester.pumpAndSettle();
+      for (final code in ['REVIEW-002', 'EXCL-001']) {
+        await tester.ensureVisible(
+          find.byKey(ValueKey('scrape-job-item-$code')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(ValueKey('scrape-job-item-$code')));
+        await tester.pumpAndSettle();
+      }
+      expect(find.text('已選取 3 項'), findsWidgets);
+      final retainButton = find.byKey(const Key('scrape-job-items-retain-bar'));
+      expect(retainButton, findsOneWidget);
+      expect(
+        find.byKey(const Key('scrape-job-items-delete-bar')),
+        findsOneWidget,
+      );
+      expect(tester.widget<FilledButton>(retainButton).onPressed, isNotNull);
+
+      await tester.tap(retainButton);
+      await tester.pumpAndSettle();
+      expect(find.text('已將 2 部待檢視作品放入保留。'), findsOneWidget);
+      // Summary card may have scrolled off; bring it back.
+      await tester.drag(find.byType(ListView).first, const Offset(0, 800));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('待檢視 0'), findsWidgets);
+      expect(find.textContaining('保留 3'), findsWidgets);
+      // Excluded item stays selected and unchanged; review items now keep.
+      expect(find.text('已選取 1 項'), findsWidgets);
+      expect(
+        repository.items
+            .where((item) => item.state == ScrapeJobItemState.succeeded)
+            .length,
+        3,
+      );
+      expect(
+        repository.items
+            .singleWhere((item) => item.canonicalCode == 'EXCL-001')
+            .state,
+        ScrapeJobItemState.excluded,
+      );
+      // No review item selected now: retain disabled.
+      expect(tester.widget<FilledButton>(retainButton).onPressed, isNull);
+      await tester.pump(const Duration(seconds: 5));
+    },
+  );
+
+  testWidgets('retain disabled with no review selected, running job blocked', (
+    tester,
+  ) async {
+    final db = AppDatabase();
+    final job = _job(
+      id: 'retain-running-job',
+      name: '進行中保留',
+      discoveredCount: 2,
+      processedCount: 1,
+      savedCount: 1,
+      reviewCount: 1,
+    );
+    final repository = _FakeScrapeJobRepository(
+      db: db,
+      job: job,
+      items: [
+        _item(job.id, 1, 'KEEP-001', ScrapeJobItemState.succeeded),
+        _item(job.id, 2, 'REVIEW-001', ScrapeJobItemState.review),
+      ],
+    );
+    final coordinator = _ItemDeleteCoordinator(db: db, repository: repository);
+    addTearDown(coordinator.dispose);
+    await tester.pumpWidget(
+      _testApp(
+        ScrapeJobDetailView(db: db, coordinator: coordinator, jobId: job.id),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.longPress(
+      find.byKey(const ValueKey('scrape-job-item-KEEP-001')),
+    );
+    await tester.pumpAndSettle();
+    final retainButton = find.byKey(const Key('scrape-job-items-retain-bar'));
+    expect(tester.widget<FilledButton>(retainButton).onPressed, isNull);
+
+    await tester.tap(find.byKey(const ValueKey('scrape-job-item-REVIEW-001')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(retainButton).onPressed, isNotNull);
+    await tester.tap(retainButton);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('工作還在進行中'), findsOneWidget);
+    expect(repository.items[1].state, ScrapeJobItemState.review);
+    await tester.pump(const Duration(seconds: 5));
+  });
 }
 
 Widget _testApp(Widget child) {
@@ -761,6 +891,44 @@ class _FakeScrapeJobRepository extends ScrapeJobRepository {
   }
 
   @override
+  Future<int> retainReviewItems(String jobId, Iterable<int> itemIds) async {
+    if (job.state == ScrapeJobState.queued ||
+        job.state == ScrapeJobState.running ||
+        job.state == ScrapeJobState.waitingForVerification) {
+      throw StateError('active');
+    }
+    final ids = itemIds.toSet();
+    var retained = 0;
+    for (var i = 0; i < items.length; i++) {
+      final item = items[i];
+      if (ids.contains(item.id) && item.state == ScrapeJobItemState.review) {
+        items[i] = ScrapeJobItem(
+          id: item.id,
+          jobId: item.jobId,
+          canonicalCode: item.canonicalCode,
+          state: ScrapeJobItemState.succeeded,
+          stage: item.stage,
+          createdAt: item.createdAt,
+          updatedAt: item.updatedAt,
+        );
+        retained++;
+      }
+    }
+    job = _job(
+      id: job.id,
+      name: job.actressNameSnapshot,
+      state: job.state,
+      discoveredCount: job.discoveredCount,
+      processedCount: job.processedCount,
+      savedCount: job.savedCount,
+      reviewCount: job.reviewCount - retained,
+      excludedCount: job.excludedCount,
+      failedCount: job.failedCount,
+    );
+    return retained;
+  }
+
+  @override
   Future<List<ScrapeJobEvent>> listEvents(
     String jobId, {
     int limit = 200,
@@ -782,6 +950,13 @@ class _ItemDeleteCoordinator extends ScrapeJobCoordinator {
     final deleted = await repository.deleteItems(jobId, itemIds);
     notifyListeners();
     return deleted;
+  }
+
+  @override
+  Future<int> retainJobReviewItems(String jobId, Iterable<int> itemIds) async {
+    final retained = await repository.retainReviewItems(jobId, itemIds);
+    notifyListeners();
+    return retained;
   }
 }
 

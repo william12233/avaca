@@ -14,8 +14,23 @@ extension _DetailInfoSection on _DetailViewState {
     );
   }
 
+  /// One shared label-column width for every body row (view and
+  /// edit), so labels share a left edge and fields/values share
+  /// theirs across modes.
+  double _bodyLabelWidth() {
+    final l10n = AppLocalizations.of(context);
+    return _editableLabelWidth([
+      l10n.birthDate,
+      l10n.heightCm,
+      l10n.cup,
+      l10n.measurements,
+      l10n.aliases,
+    ]);
+  }
+
   Widget _buildBodyPanel(AppLayoutTokens tokens) {
     final isEditing = controller.isEditing;
+    final labelWidth = _bodyLabelWidth();
     return _buildCard(
       title: AppLocalizations.of(context).bodyInfo,
       titleTrailing: isEditing
@@ -27,57 +42,68 @@ extension _DetailInfoSection on _DetailViewState {
       radius: tokens.cardRadius,
       child: isEditing
           ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Align(
-                  alignment: Alignment.centerRight,
+                // Chips start on the field column's left edge.
+                Padding(
+                  padding: EdgeInsets.only(left: labelWidth + _detailLabelGap),
                   child: KeyedSubtree(
                     key: const Key('detail-attributes'),
                     child: _buildAttrEditRow(),
                   ),
                 ),
-                const SizedBox(height: _detailEditableFieldGap),
-                _buildEditableBodyFields(radius: AppShapeTokens.inputRadius),
+                const SizedBox(height: 10),
+                _buildEditableBodyFields(
+                  labelWidth: labelWidth,
+                  radius: AppShapeTokens.inputRadius,
+                ),
               ],
             )
-          : _buildBodyViewFields(radius: AppShapeTokens.inputRadius),
+          : _buildBodyViewFields(
+              labelWidth: labelWidth,
+              radius: AppShapeTokens.inputRadius,
+            ),
     );
   }
 
-  Widget _buildBodyViewFields({required double radius}) {
+  Widget _buildBodyViewFields({
+    required double labelWidth,
+    required double radius,
+  }) {
     return Column(
       children: [
-        _buildBirthDateField(radius: radius),
+        _buildBirthDateField(labelWidth: labelWidth, radius: radius),
         _buildStatField(
           fieldKey: const Key('detail-height-field'),
           label: AppLocalizations.of(context).heightCm,
           controller: heightController,
+          labelWidth: labelWidth,
           radius: radius,
         ),
         _buildStatField(
           fieldKey: const Key('detail-cup-field'),
           label: AppLocalizations.of(context).cup,
           controller: cupController,
+          labelWidth: labelWidth,
           radius: radius,
         ),
         _buildStatField(
           fieldKey: const Key('detail-measurements-field'),
           label: AppLocalizations.of(context).measurements,
           controller: bwhController,
+          labelWidth: labelWidth,
           radius: radius,
         ),
-        _buildAliasesField(),
+        _buildAliasesField(labelWidth: labelWidth),
       ],
     );
   }
 
-  Widget _buildEditableBodyFields({required double radius}) {
+  Widget _buildEditableBodyFields({
+    required double labelWidth,
+    required double radius,
+  }) {
     final l10n = AppLocalizations.of(context);
-    final labelWidth = _editableLabelWidth([
-      l10n.birthDate,
-      l10n.heightCm,
-      l10n.cup,
-      l10n.measurements,
-    ]);
 
     return Column(
       children: [
@@ -107,23 +133,26 @@ extension _DetailInfoSection on _DetailViewState {
           radius: radius,
         ),
         const SizedBox(height: _detailEditableFieldGap),
-        _buildAliasesField(),
+        _buildAliasesField(labelWidth: labelWidth),
       ],
     );
   }
 
-  Widget _buildAliasesField() {
+  Widget _buildAliasesField({required double labelWidth}) {
     final l10n = AppLocalizations.of(context);
     final colorScheme = Theme.of(context).colorScheme;
     final visibleAliases = controller.aliases.take(2).join('、');
     final summary = visibleAliases.isEmpty ? l10n.noAliases : visibleAliases;
 
+    final rowHeight = controller.isEditing
+        ? _detailEditableRowHeight
+        : _detailReadOnlyRowHeight;
     return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: _detailReadOnlyRowHeight),
+      constraints: BoxConstraints(minHeight: rowHeight),
       child: Row(
         children: [
           SizedBox(
-            width: 90,
+            width: labelWidth,
             child: Text(
               l10n.aliases,
               style: TextStyle(fontSize: 13, color: colorScheme.onSurface),
@@ -131,6 +160,7 @@ extension _DetailInfoSection on _DetailViewState {
               overflow: TextOverflow.ellipsis,
             ),
           ),
+          const SizedBox(width: _detailLabelGap),
           Expanded(
             child: Text(
               summary,
@@ -142,12 +172,13 @@ extension _DetailInfoSection on _DetailViewState {
               ),
             ),
           ),
+          // Right edge flush with the field column's right edge.
           TextButton(
             key: const Key('detail-aliases-ellipsis'),
             onPressed: _openAliases,
             style: TextButton.styleFrom(
               foregroundColor: colorScheme.onSurfaceVariant,
-              minimumSize: const Size(28, _detailReadOnlyRowHeight),
+              minimumSize: Size(28, rowHeight),
               padding: EdgeInsets.zero,
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               visualDensity: VisualDensity.compact,
@@ -175,7 +206,9 @@ extension _DetailInfoSection on _DetailViewState {
       painter.dispose();
     }
 
-    return maxWidth.ceilToDouble();
+    // Buffer: painter metrics can differ slightly from the rendered
+    // font, and an exact-fit label ellipsizes away entirely.
+    return maxWidth.ceilToDouble() + 4;
   }
 
   Widget _buildNotesPanel(AppLayoutTokens tokens) {
@@ -193,9 +226,10 @@ extension _DetailInfoSection on _DetailViewState {
               key: const Key('detail-notes-field'),
               controller: memoController,
               focusNode: memoFocusNode,
-              minLines: 5,
+              minLines: 4,
               maxLines: 10,
               decoration: InputDecoration(
+                contentPadding: const EdgeInsets.all(12),
                 border: OutlineInputBorder(borderRadius: inputRadius),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: inputRadius,
@@ -263,7 +297,7 @@ extension _DetailInfoSection on _DetailViewState {
         child: Row(
           children: [
             SizedBox(
-              width: 90,
+              width: labelWidth,
               child: Text(
                 label,
                 style: TextStyle(fontSize: 13, color: colorScheme.onSurface),
@@ -271,6 +305,7 @@ extension _DetailInfoSection on _DetailViewState {
                 overflow: TextOverflow.ellipsis,
               ),
             ),
+            const SizedBox(width: _detailLabelGap),
             if (selectedDate != null)
               Expanded(
                 child: Text(
@@ -306,20 +341,33 @@ extension _DetailInfoSection on _DetailViewState {
         key: const Key('detail-birth-date-button'),
         onPressed: _openBirthDatePicker,
         style: _detailOutlinedButtonStyle(radius: radius).copyWith(
-          padding: const WidgetStatePropertyAll(EdgeInsets.zero),
+          padding: const WidgetStatePropertyAll(
+            EdgeInsets.symmetric(horizontal: 12),
+          ),
           minimumSize: const WidgetStatePropertyAll(Size.zero),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         ),
-        child: Align(
-          alignment: Alignment.centerLeft,
-          child: Text(
-            selectedDate == null
-                ? AppLocalizations.of(context).setBirthDate
-                : _displayDate(selectedDate),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 14, color: colorScheme.onSurfaceVariant),
-          ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                selectedDate == null
+                    ? AppLocalizations.of(context).setBirthDate
+                    : _displayDate(selectedDate),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 14,
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+            Icon(
+              Icons.expand_more,
+              size: 18,
+              color: colorScheme.onSurfaceVariant,
+            ),
+          ],
         ),
       ),
     );
@@ -381,7 +429,7 @@ extension _DetailInfoSection on _DetailViewState {
         child: Row(
           children: [
             SizedBox(
-              width: 90,
+              width: labelWidth,
               child: Text(
                 label,
                 style: TextStyle(fontSize: 13, color: colorScheme.onSurface),
@@ -389,6 +437,7 @@ extension _DetailInfoSection on _DetailViewState {
                 overflow: TextOverflow.ellipsis,
               ),
             ),
+            const SizedBox(width: _detailLabelGap),
             Expanded(
               child: Text(
                 controller.text.isEmpty ? '—' : controller.text,
@@ -420,7 +469,7 @@ extension _DetailInfoSection on _DetailViewState {
           constraints: BoxConstraints.tightFor(
             height: _detailEditableRowHeight,
           ),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 12),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(radius),
           ),
@@ -475,7 +524,7 @@ extension _DetailInfoSection on _DetailViewState {
                 ),
               ),
             ),
-          const SizedBox(width: 6),
+          const SizedBox(width: _detailLabelGap),
           Expanded(
             child: SizedBox(height: _detailEditableRowHeight, child: child),
           ),
@@ -494,7 +543,7 @@ extension _DetailInfoSection on _DetailViewState {
   }) {
     final colorScheme = Theme.of(context).colorScheme;
     final cardContent = Padding(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(_detailCardPadding),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -522,8 +571,13 @@ extension _DetailInfoSection on _DetailViewState {
               ],
             ],
           ),
-          const SizedBox(height: 18),
-          child,
+          const SizedBox(height: 14),
+          // Sub-labels/content sit further from the card edge than
+          // the section heading above them.
+          Padding(
+            padding: const EdgeInsets.only(left: _detailSubIndent),
+            child: child,
+          ),
         ],
       ),
     );

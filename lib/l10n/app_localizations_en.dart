@@ -70,7 +70,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bodyInfo => 'Details';
 
   @override
-  String get heightCm => 'Height (cm)';
+  String get heightCm => 'Height';
+
+  @override
+  String get pickerYear => 'Year';
+
+  @override
+  String get pickerMonth => 'Month';
+
+  @override
+  String get pickerDay => 'Day';
 
   @override
   String get weightKg => 'Weight (kg)';
@@ -1168,6 +1177,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get prefixRouteFamilyMgstagePrestige => 'MGStage Prestige';
 
   @override
+  String get prefixRouteFamilyMgstagePrestigePremium =>
+      'MGStage Prestige Premium';
+
+  @override
   String get prefixRouteFamilyMgstageSeikyouiku => 'MGStage Seikyouiku';
 
   @override
@@ -1369,6 +1382,22 @@ class AppLocalizationsEn extends AppLocalizations {
       'Could not delete checkpoint records';
 
   @override
+  String get scrapeJobItemsRetain => 'Keep';
+
+  @override
+  String scrapeJobItemsRetained(int count) {
+    return 'Moved $count review works to Keep.';
+  }
+
+  @override
+  String get scrapeJobItemsRetainActive =>
+      'The job is still running, so review works cannot be changed. Pause it or wait for it to finish.';
+
+  @override
+  String get scrapeJobItemsRetainFailed =>
+      'Could not move review works to Keep';
+
+  @override
   String get scrapeJobActionFailed =>
       'Could not update the scrape job. Try again.';
 
@@ -1389,6 +1418,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get scrapeCategoryMatch => 'Matches the selected category';
+
+  @override
+  String get scrapeCategoryManualKeep => 'Manually moved to Keep';
 
   @override
   String get scrapeCategoryMissingEvidence => 'Insufficient category evidence';

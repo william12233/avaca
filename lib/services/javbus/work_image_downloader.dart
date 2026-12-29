@@ -380,12 +380,18 @@ class WorkImageDownloader {
         );
       }
     }
+    // Jacket-cover pairs (pf/pb, ps/pl) always beat single-cover evidence,
+    // which may be a sample still or other non-jacket image.
     final ordered = descriptors.values.toList()
-      ..sort(
-        (left, right) => left.descriptor.canonicalKey.compareTo(
+      ..sort((left, right) {
+        final leftRank = left.descriptor.isPairedVariant ? 0 : 1;
+        final rightRank = right.descriptor.isPairedVariant ? 0 : 1;
+        final byRank = leftRank.compareTo(rightRank);
+        if (byRank != 0) return byRank;
+        return left.descriptor.canonicalKey.compareTo(
           right.descriptor.canonicalKey,
-        ),
-      );
+        );
+      });
     for (final item in ordered) {
       final revisionToken = _routeRouter.repository.revisionTokenFor(prefix);
       try {

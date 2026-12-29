@@ -510,7 +510,9 @@ void main() {
         }
 
         final birthButton = tester.widget<OutlinedButton>(birthDate);
-        final birthText = (birthButton.child! as Align).child! as Text;
+        final birthText =
+            ((birthButton.child! as Row).children.first as Expanded).child
+                as Text;
         expect(birthText.style?.fontSize, 14);
         expect(birthText.style?.color, colorScheme.onSurfaceVariant);
 
@@ -525,6 +527,80 @@ void main() {
           heightField.decoration?.constraints,
           BoxConstraints.tightFor(height: 40),
         );
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'edit page alignment: labels, fields, chips, sub-indent hierarchy',
+      (tester) async {
+        await _pumpDetail(tester, size: const Size(390, 844));
+        await _enterDetailEditMode(tester);
+
+        // Height label has no parenthetical unit.
+        expect(find.text('身高'), findsOneWidget);
+        expect(find.textContaining('(cm)'), findsNothing);
+
+        final headingRect = tester.getRect(find.text('詳細資料'));
+        final notesHeadingRect = tester.getRect(find.text('私人筆記'));
+        final labelRects = [
+          for (final label in ['生日', '身高', '罩杯', '三圍', '別名'])
+            tester.getRect(find.text(label)),
+        ];
+        // Sub-labels share one left edge, indented further from the
+        // card edge than the section heading.
+        for (final rect in labelRects) {
+          expect(rect.left, closeTo(labelRects.first.left, 0.01));
+          expect(rect.left, greaterThan(headingRect.left));
+        }
+        expect(labelRects.first.left - headingRect.left, closeTo(12, 0.01));
+
+        final fieldRects = [
+          tester.getRect(find.byKey(const Key('detail-birth-date-button'))),
+          tester.getRect(find.byKey(const Key('detail-height-field'))),
+          tester.getRect(find.byKey(const Key('detail-cup-field'))),
+          tester.getRect(find.byKey(const Key('detail-measurements-field'))),
+        ];
+        for (final rect in fieldRects) {
+          expect(rect.left, closeTo(fieldRects.first.left, 0.01));
+          expect(rect.right, closeTo(fieldRects.first.right, 0.01));
+        }
+        // Aliases value starts on the field column; … ends on its
+        // right edge.
+        final aliasesValueRect = tester.getRect(find.text('尚無別名'));
+        expect(aliasesValueRect.left, closeTo(fieldRects.first.left, 0.01));
+        final ellipsisRect = tester.getRect(
+          find.byKey(const Key('detail-aliases-ellipsis')),
+        );
+        expect(ellipsisRect.right, closeTo(fieldRects.first.right, 0.01));
+
+        // Category chips start on the field column's left edge.
+        final firstChipRect = tester.getRect(find.byType(FilterChip).first);
+        expect(firstChipRect.left, closeTo(fieldRects.first.left, 0.01));
+
+        // Notes field is sub-content: indented past its heading,
+        // right edge flush with the body fields.
+        final notesRect = tester.getRect(
+          find.byKey(const Key('detail-notes-field')),
+        );
+        expect(notesRect.left, greaterThan(notesHeadingRect.left));
+        expect(notesRect.right, closeTo(fieldRects.first.right, 0.01));
+
+        // Photo buttons equal width/height, right edge aligned with
+        // the three action buttons above.
+        final changeRect = tester.getRect(
+          find.byKey(const Key('detail-change-photo-button')),
+        );
+        final deleteRect = tester.getRect(
+          find.byKey(const Key('detail-delete-photo-button')),
+        );
+        final worksRect = tester.getRect(
+          find.byKey(const Key('detail-works-button')),
+        );
+        expect(changeRect.width, closeTo(deleteRect.width, 0.01));
+        expect(changeRect.height, closeTo(deleteRect.height, 0.01));
+        expect(changeRect.left, closeTo(worksRect.left, 0.01));
+        expect(deleteRect.right, closeTo(worksRect.right, 0.01));
         expect(tester.takeException(), isNull);
       },
     );

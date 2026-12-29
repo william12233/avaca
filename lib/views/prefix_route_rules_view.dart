@@ -514,6 +514,8 @@ class _PrefixRouteRulesBodyState extends State<PrefixRouteRulesBody> {
         localizations.prefixRouteFamilyDmmRebeccaH346,
       WorkImageNormalizationFamily.mgstagePrestige =>
         localizations.prefixRouteFamilyMgstagePrestige,
+      WorkImageNormalizationFamily.mgstagePrestigePremium =>
+        localizations.prefixRouteFamilyMgstagePrestigePremium,
       WorkImageNormalizationFamily.mgstageSeikyouiku =>
         localizations.prefixRouteFamilyMgstageSeikyouiku,
     };
@@ -799,6 +801,8 @@ class _PrefixRouteRuleDetailSheetState
         localizations.prefixRouteFamilyDmmRebeccaH346,
       WorkImageNormalizationFamily.mgstagePrestige =>
         localizations.prefixRouteFamilyMgstagePrestige,
+      WorkImageNormalizationFamily.mgstagePrestigePremium =>
+        localizations.prefixRouteFamilyMgstagePrestigePremium,
       WorkImageNormalizationFamily.mgstageSeikyouiku =>
         localizations.prefixRouteFamilyMgstageSeikyouiku,
     };

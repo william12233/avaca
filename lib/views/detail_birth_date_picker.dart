@@ -107,6 +107,84 @@ class _BirthDatePickerSheetState extends State<_BirthDatePickerSheet> {
     });
   }
 
+  /// Mouse-wheel support (Windows): one wheel notch moves one item.
+  void _onWheel(
+    PointerSignalEvent event,
+    FixedExtentScrollController controller,
+    int itemCount,
+  ) {
+    if (event is! PointerScrollEvent || event.scrollDelta.dy == 0) return;
+    final step = event.scrollDelta.dy > 0 ? 1 : -1;
+    final target = (controller.selectedItem + step).clamp(0, itemCount - 1);
+    if (target == controller.selectedItem) return;
+    controller.jumpToItem(target);
+  }
+
+  Widget _wheelColumn({
+    required String header,
+    required FixedExtentScrollController controller,
+    required int itemCount,
+    required ValueChanged<int> onChanged,
+    required Key pickerKey,
+    required String Function(int index) label,
+    required BoxDecoration overlayDecoration,
+  }) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Expanded(
+      child: Column(
+        children: [
+          Text(
+            header,
+            style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: 4),
+          Expanded(
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: CupertinoPicker(
+                    key: pickerKey,
+                    scrollController: controller,
+                    itemExtent: _itemExtent,
+                    useMagnifier: true,
+                    magnification: 1.08,
+                    selectionOverlay: Container(
+                      margin: const EdgeInsets.symmetric(horizontal: 4),
+                      decoration: overlayDecoration,
+                    ),
+                    onSelectedItemChanged: onChanged,
+                    children: List.generate(
+                      itemCount,
+                      (index) => Center(child: Text(label(index))),
+                    ),
+                  ),
+                ),
+                // Translucent overlay on top: hit-tested first, so its
+                // pointer-signal registration wins over the picker's
+                // own wheel handling (which flings several items per
+                // notch). Drag and tap pass through untouched.
+                Positioned.fill(
+                  child: Listener(
+                    behavior: HitTestBehavior.translucent,
+                    onPointerSignal: (event) {
+                      if (event is PointerScrollEvent) {
+                        GestureBinding.instance.pointerSignalResolver.register(
+                          event,
+                          (resolved) =>
+                              _onWheel(resolved, controller, itemCount),
+                        );
+                      }
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -141,54 +219,35 @@ class _BirthDatePickerSheetState extends State<_BirthDatePickerSheet> {
             ),
             const SizedBox(height: 8),
             SizedBox(
-              height: 200,
+              height: 216,
               child: Row(
                 children: [
-                  Expanded(
-                    child: CupertinoPicker(
-                      key: const Key('birth-date-year-picker'),
-                      scrollController: _yearController,
-                      itemExtent: _itemExtent,
-                      useMagnifier: true,
-                      magnification: 1.08,
-                      selectionOverlay: overlay,
-                      onSelectedItemChanged: _changeYear,
-                      children: List.generate(
-                        _today.year - _firstYear + 1,
-                        (index) =>
-                            Center(child: Text('${_today.year - index}')),
-                      ),
-                    ),
+                  _wheelColumn(
+                    header: l10n.pickerYear,
+                    controller: _yearController,
+                    itemCount: _today.year - _firstYear + 1,
+                    onChanged: _changeYear,
+                    pickerKey: const Key('birth-date-year-picker'),
+                    label: (index) => '${_today.year - index}',
+                    overlayDecoration: overlay.decoration! as BoxDecoration,
                   ),
-                  Expanded(
-                    child: CupertinoPicker(
-                      key: const Key('birth-date-month-picker'),
-                      scrollController: _monthController,
-                      itemExtent: _itemExtent,
-                      useMagnifier: true,
-                      magnification: 1.08,
-                      selectionOverlay: overlay,
-                      onSelectedItemChanged: _changeMonth,
-                      children: List.generate(
-                        _maxMonth,
-                        (index) => Center(child: Text('${index + 1}')),
-                      ),
-                    ),
+                  _wheelColumn(
+                    header: l10n.pickerMonth,
+                    controller: _monthController,
+                    itemCount: _maxMonth,
+                    onChanged: _changeMonth,
+                    pickerKey: const Key('birth-date-month-picker'),
+                    label: (index) => '${index + 1}',
+                    overlayDecoration: overlay.decoration! as BoxDecoration,
                   ),
-                  Expanded(
-                    child: CupertinoPicker(
-                      key: const Key('birth-date-day-picker'),
-                      scrollController: _dayController,
-                      itemExtent: _itemExtent,
-                      useMagnifier: true,
-                      magnification: 1.08,
-                      selectionOverlay: overlay,
-                      onSelectedItemChanged: _changeDay,
-                      children: List.generate(
-                        _maxDay,
-                        (index) => Center(child: Text('${index + 1}')),
-                      ),
-                    ),
+                  _wheelColumn(
+                    header: l10n.pickerDay,
+                    controller: _dayController,
+                    itemCount: _maxDay,
+                    onChanged: _changeDay,
+                    pickerKey: const Key('birth-date-day-picker'),
+                    label: (index) => '${index + 1}',
+                    overlayDecoration: overlay.decoration! as BoxDecoration,
                   ),
                 ],
               ),

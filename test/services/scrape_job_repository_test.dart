@@ -298,6 +298,110 @@ void main() {
   );
 
   test(
+    'retainReviewItems moves review to keep with recheck semantics',
+    () async {
+      final directory = await Directory.systemTemp.createTemp(
+        'avaca-job-retain-test-',
+      );
+      final db = AppDatabase.forTesting(
+        baseDir: directory.path,
+        databaseFactory: databaseFactoryFfi,
+      );
+      try {
+        await db.init();
+        await db.addActress(name: 'Retain Actress');
+        final actressId =
+            (await (await db.database).query(
+                  'actresses',
+                  columns: const ['id'],
+                  where: 'name = ?',
+                  whereArgs: const ['Retain Actress'],
+                )).single['id']
+                as int;
+        await db.upsertActressWork(
+          actressId: actressId,
+          work: const Work(code: 'REVIEW-1', title: 'Review'),
+        );
+        final repository = ScrapeJobRepository(db: db);
+        final job = await repository.create(
+          actressId: actressId,
+          actressName: 'Retain Actress',
+          optionsSnapshot: '{}',
+          sourceSettingsSnapshot: '{}',
+          rulesVersionSnapshot: 'builtin-1',
+          rulesSnapshot: '{}',
+        );
+        final now = DateTime.now().toUtc();
+        ScrapeJobItem item(String code, ScrapeJobItemState state) =>
+            ScrapeJobItem(
+              id: null,
+              jobId: job.id,
+              canonicalCode: code,
+              state: state,
+              stage: ScrapeJobPhase.completed,
+              lastError: state == ScrapeJobItemState.review
+                  ? 'category_unresolved'
+                  : null,
+              createdAt: now,
+              updatedAt: now,
+            );
+        final reviewId = await repository.upsertItem(
+          item('REVIEW-1', ScrapeJobItemState.review),
+        );
+        final excludedId = await repository.upsertItem(
+          item('EXCL-1', ScrapeJobItemState.excluded),
+        );
+        await repository.updateJob(
+          job.id,
+          state: ScrapeJobState.succeeded,
+          phase: ScrapeJobPhase.completed,
+          discoveredCount: 2,
+          processedCount: 2,
+          savedCount: 1,
+          reviewCount: 1,
+          excludedCount: 1,
+          finishedAt: now,
+        );
+
+        // Mixed selection: only the review item moves.
+        expect(
+          await repository.retainReviewItems(job.id, [reviewId!, excludedId!]),
+          1,
+        );
+        final items = await repository.listItems(job.id);
+        final retained = items.singleWhere(
+          (e) => e.canonicalCode == 'REVIEW-1',
+        );
+        expect(retained.state, ScrapeJobItemState.succeeded);
+        expect(retained.lastError, isNull);
+        expect(
+          items.singleWhere((e) => e.canonicalCode == 'EXCL-1').state,
+          ScrapeJobItemState.excluded,
+        );
+        final updated = await repository.get(job.id);
+        expect(updated?.reviewCount, 0);
+        // savedCount already included the review work; unchanged.
+        expect(updated?.savedCount, 1);
+        expect(await db.getCollectedWork('REVIEW-1'), isNotNull);
+        final events = await repository.listEvents(job.id);
+        expect(events.any((e) => e.message == 'category_manual_keep'), isTrue);
+        // Idempotent: retaining again moves nothing.
+        expect(await repository.retainReviewItems(job.id, [reviewId]), 0);
+
+        // Running job rejects.
+        await repository.updateJob(job.id, state: ScrapeJobState.running);
+        await expectLater(
+          repository.retainReviewItems(job.id, [excludedId]),
+          throwsStateError,
+        );
+      } finally {
+        await db.close();
+        if (await directory.exists()) await directory.delete(recursive: true);
+      }
+    },
+  );
+
+  test(
     'concurrent enqueue is idempotent and FIFO selects the oldest',
     () async {
       final directory = await Directory.systemTemp.createTemp(

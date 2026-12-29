@@ -92,7 +92,7 @@ extension _DetailProfileSection on _DetailViewState {
     return Container(
       key: const Key('detail-tracking-switch-row'),
       height: height,
-      padding: const EdgeInsets.only(left: 16, right: 8),
+      padding: const EdgeInsets.only(left: 16, right: 16),
       decoration: BoxDecoration(
         border: Border.all(color: colorScheme.outline, width: 1.1),
         borderRadius: BorderRadius.circular(radius),
@@ -311,8 +311,8 @@ extension _DetailProfileSection on _DetailViewState {
       key: const Key('detail-photo-actions'),
       children: [
         Expanded(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 32),
+          child: SizedBox(
+            height: 32,
             child: OutlinedButton(
               key: const Key('detail-change-photo-button'),
               onPressed: _saving ? null : _changePhoto,
@@ -325,10 +325,10 @@ extension _DetailProfileSection on _DetailViewState {
             ),
           ),
         ),
-        const SizedBox(width: 6),
+        const SizedBox(width: 8),
         Expanded(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 32),
+          child: SizedBox(
+            height: 32,
             child: OutlinedButton(
               key: const Key('detail-delete-photo-button'),
               onPressed: _saving ? null : controller.deletePhoto,
@@ -419,39 +419,36 @@ extension _DetailProfileSection on _DetailViewState {
     final colorScheme = Theme.of(context).colorScheme;
 
     return Wrap(
-      alignment: WrapAlignment.end,
-      spacing: 4,
-      runSpacing: 4,
+      alignment: WrapAlignment.start,
+      spacing: 6,
+      runSpacing: 6,
       children: controller.getAttrOptions(context).map((option) {
         final selected = selectedAttrs.contains(option);
 
-        return Padding(
-          padding: const EdgeInsets.only(right: 4),
-          child: FilterChip(
-            label: Text(
-              option,
-              style: TextStyle(
-                fontSize: 14,
-                color: selected
-                    ? colorScheme.onSurface
-                    : colorScheme.onSurfaceVariant,
-              ),
+        return FilterChip(
+          label: Text(
+            option,
+            style: TextStyle(
+              fontSize: 14,
+              color: selected
+                  ? colorScheme.onSurface
+                  : colorScheme.onSurfaceVariant,
             ),
-            labelPadding: const EdgeInsets.symmetric(horizontal: 2),
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            visualDensity: const VisualDensity(horizontal: -2, vertical: -4),
-            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            selected: selected,
-            showCheckmark: false,
-            selectedColor: colorScheme.primary.withValues(alpha: 0.28),
-            onSelected: (selected) {
-              _refreshState(() {
-                selected
-                    ? selectedAttrs.add(option)
-                    : selectedAttrs.remove(option);
-              });
-            },
           ),
+          labelPadding: const EdgeInsets.symmetric(horizontal: 2),
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          visualDensity: const VisualDensity(horizontal: -2, vertical: -4),
+          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          selected: selected,
+          showCheckmark: false,
+          selectedColor: colorScheme.primary.withValues(alpha: 0.28),
+          onSelected: (selected) {
+            _refreshState(() {
+              selected
+                  ? selectedAttrs.add(option)
+                  : selectedAttrs.remove(option);
+            });
+          },
         );
       }).toList(),
     );

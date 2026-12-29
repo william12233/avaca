@@ -69,7 +69,16 @@ class AppLocalizationsJa extends AppLocalizations {
   String get bodyInfo => '詳細情報';
 
   @override
-  String get heightCm => '身長（cm）';
+  String get heightCm => '身長';
+
+  @override
+  String get pickerYear => '年';
+
+  @override
+  String get pickerMonth => '月';
+
+  @override
+  String get pickerDay => '日';
 
   @override
   String get weightKg => '体重（kg）';
@@ -1136,6 +1145,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get prefixRouteFamilyMgstagePrestige => 'MGStage Prestige';
 
   @override
+  String get prefixRouteFamilyMgstagePrestigePremium =>
+      'MGStage Prestige Premium';
+
+  @override
   String get prefixRouteFamilyMgstageSeikyouiku => 'MGStage Seikyouiku';
 
   @override
@@ -1333,6 +1346,21 @@ class AppLocalizationsJa extends AppLocalizations {
   String get scrapeJobItemsDeleteFailed => 'チェックポイント記録を削除できませんでした';
 
   @override
+  String get scrapeJobItemsRetain => '保持';
+
+  @override
+  String scrapeJobItemsRetained(int count) {
+    return '確認待ち $count 件を保持に移しました。';
+  }
+
+  @override
+  String get scrapeJobItemsRetainActive =>
+      'ジョブ実行中のため確認待ち作品を変更できません。一時停止するか完了を待ってください。';
+
+  @override
+  String get scrapeJobItemsRetainFailed => '保持への移動に失敗しました';
+
+  @override
   String get scrapeJobActionFailed => 'スクレイプジョブを操作できませんでした。もう一度お試しください。';
 
   @override
@@ -1352,6 +1380,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get scrapeCategoryMatch => '選択したカテゴリに該当';
+
+  @override
+  String get scrapeCategoryManualKeep => '手動で保持に移動';
 
   @override
   String get scrapeCategoryMissingEvidence => '分類の根拠が不足';
@@ -2006,7 +2037,16 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get bodyInfo => '詳細情報';
 
   @override
-  String get heightCm => '身長（cm）';
+  String get heightCm => '身長';
+
+  @override
+  String get pickerYear => '年';
+
+  @override
+  String get pickerMonth => '月';
+
+  @override
+  String get pickerDay => '日';
 
   @override
   String get weightKg => '体重（kg）';
@@ -3073,6 +3113,10 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get prefixRouteFamilyMgstagePrestige => 'MGStage Prestige';
 
   @override
+  String get prefixRouteFamilyMgstagePrestigePremium =>
+      'MGStage Prestige Premium';
+
+  @override
   String get prefixRouteFamilyMgstageSeikyouiku => 'MGStage Seikyouiku';
 
   @override
@@ -3270,6 +3314,21 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get scrapeJobItemsDeleteFailed => 'チェックポイント記録を削除できませんでした';
 
   @override
+  String get scrapeJobItemsRetain => '保持';
+
+  @override
+  String scrapeJobItemsRetained(int count) {
+    return '確認待ち $count 件を保持に移しました。';
+  }
+
+  @override
+  String get scrapeJobItemsRetainActive =>
+      'ジョブ実行中のため確認待ち作品を変更できません。一時停止するか完了を待ってください。';
+
+  @override
+  String get scrapeJobItemsRetainFailed => '保持への移動に失敗しました';
+
+  @override
   String get scrapeJobActionFailed => 'スクレイプジョブを操作できませんでした。もう一度お試しください。';
 
   @override
@@ -3289,6 +3348,9 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get scrapeCategoryMatch => '選択したカテゴリに該当';
+
+  @override
+  String get scrapeCategoryManualKeep => '手動で保持に移動';
 
   @override
   String get scrapeCategoryMissingEvidence => '分類の根拠が不足';

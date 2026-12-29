@@ -59,6 +59,8 @@ class _ScrapeJobDetailViewState extends State<ScrapeJobDetailView> {
   bool _actionBusy = false;
   final Set<int> _selectedItemIds = <int>{};
   bool _deletingItems = false;
+  bool _retainingItems = false;
+  bool get _itemActionBusy => _deletingItems || _retainingItems;
   _ScrapeJobItemFilter _itemFilter = _ScrapeJobItemFilter.all;
   int _loadGeneration = 0;
   late final ScrollController _itemsScrollController;
@@ -170,14 +172,14 @@ class _ScrapeJobDetailViewState extends State<ScrapeJobDetailView> {
     final l10n = AppLocalizations.of(context);
     final selecting = _selectedItemIds.isNotEmpty;
     return PopScope(
-      canPop: !selecting && !_deletingItems,
+      canPop: !selecting && !_itemActionBusy,
       onPopInvokedWithResult: (didPop, result) {
-        if (!didPop && selecting && !_deletingItems) _clearItemSelection();
+        if (!didPop && selecting && !_itemActionBusy) _clearItemSelection();
       },
       child: AppScaffold(
         appBar: AppBar(
           leading: AlignedAppBarBackButton(
-            enabled: !_deletingItems,
+            enabled: !_itemActionBusy,
             onPressed: selecting ? _clearItemSelection : null,
           ),
           title: Text(
@@ -219,7 +221,10 @@ class _ScrapeJobDetailViewState extends State<ScrapeJobDetailView> {
               const SizedBox(width: 8),
               TextButton.icon(
                 key: const Key('scrape-job-items-selection-cancel'),
-                onPressed: _deletingItems ? null : _clearItemSelection,
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                ),
+                onPressed: _itemActionBusy ? null : _clearItemSelection,
                 icon: const Icon(Icons.close, size: 20),
                 label: Text(
                   l10n.cancel,
@@ -227,13 +232,35 @@ class _ScrapeJobDetailViewState extends State<ScrapeJobDetailView> {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 4),
+              FilledButton.icon(
+                key: const Key('scrape-job-items-retain-bar'),
+                onPressed: (_itemActionBusy || _selectedReviewCount == 0)
+                    ? null
+                    : _retainSelectedItems,
+                style: FilledButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                ),
+                icon: _retainingItems
+                    ? const SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.bookmark_outline, size: 20),
+                label: Text(
+                  l10n.scrapeJobItemsRetain,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(width: 4),
               FilledButton.icon(
                 key: const Key('scrape-job-items-delete-bar'),
-                onPressed: _deletingItems ? null : _deleteSelectedItems,
+                onPressed: _itemActionBusy ? null : _deleteSelectedItems,
                 style: FilledButton.styleFrom(
                   backgroundColor: colorScheme.error,
                   foregroundColor: colorScheme.onError,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
                 ),
                 icon: _deletingItems
                     ? const SizedBox.square(
@@ -256,7 +283,7 @@ class _ScrapeJobDetailViewState extends State<ScrapeJobDetailView> {
 
   void _toggleItemSelection(ScrapeJobItem item) {
     final id = item.id;
-    if (_deletingItems || id == null) return;
+    if (_itemActionBusy || id == null) return;
     setState(() {
       if (!_selectedItemIds.add(id)) {
         _selectedItemIds.remove(id);
@@ -265,8 +292,62 @@ class _ScrapeJobDetailViewState extends State<ScrapeJobDetailView> {
   }
 
   void _clearItemSelection() {
-    if (_deletingItems || _selectedItemIds.isEmpty) return;
+    if (_itemActionBusy || _selectedItemIds.isEmpty) return;
     setState(_selectedItemIds.clear);
+  }
+
+  int get _selectedReviewCount => _detail.items
+      .where(
+        (item) =>
+            item.id != null &&
+            _selectedItemIds.contains(item.id) &&
+            item.state == ScrapeJobItemState.review,
+      )
+      .length;
+
+  /// Moves the selected 待檢視 items into 保留； other selected states
+  /// are left untouched and stay selected.
+  Future<void> _retainSelectedItems() async {
+    final job = _detail.job;
+    if (job == null || _selectedReviewCount == 0) return;
+    final l10n = AppLocalizations.of(context);
+    if (job.state == ScrapeJobState.queued ||
+        job.state == ScrapeJobState.running ||
+        job.state == ScrapeJobState.waitingForVerification) {
+      AppSnackBar.showError(context, l10n.scrapeJobItemsRetainActive);
+      return;
+    }
+    final reviewIds = _detail.items
+        .where(
+          (item) =>
+              item.id != null &&
+              _selectedItemIds.contains(item.id) &&
+              item.state == ScrapeJobItemState.review,
+        )
+        .map((item) => item.id!)
+        .toList(growable: false);
+    setState(() => _retainingItems = true);
+    try {
+      final retained = await widget.coordinator.retainJobReviewItems(
+        job.id,
+        reviewIds,
+      );
+      if (!mounted) return;
+      setState(() {
+        _selectedItemIds.removeAll(reviewIds);
+        _retainingItems = false;
+      });
+      _reload();
+      AppSnackBar.showSuccess(context, l10n.scrapeJobItemsRetained(retained));
+    } on StateError {
+      if (!mounted) return;
+      setState(() => _retainingItems = false);
+      AppSnackBar.showError(context, l10n.scrapeJobItemsRetainActive);
+    } on Object {
+      if (!mounted) return;
+      setState(() => _retainingItems = false);
+      AppSnackBar.showError(context, l10n.scrapeJobItemsRetainFailed);
+    }
   }
 
   Future<void> _deleteSelectedItems() async {
@@ -813,6 +894,7 @@ class _ScrapeJobDetailViewState extends State<ScrapeJobDetailView> {
     final l10n = AppLocalizations.of(context);
     final reason = switch (parts.first) {
       'category_match' => l10n.scrapeCategoryMatch,
+      'category_manual_keep' => l10n.scrapeCategoryManualKeep,
       'category_unresolved' => l10n.scrapeCategoryMissingEvidence,
       'category_reuse_suspected' => l10n.scrapeCategoryReuseSuspected,
       'category_evidence_conflict' => l10n.scrapeCategoryEvidenceConflict,

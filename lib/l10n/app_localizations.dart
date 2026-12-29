@@ -226,8 +226,26 @@ abstract class AppLocalizations {
   /// No description provided for @heightCm.
   ///
   /// In zh_TW, this message translates to:
-  /// **'身高 (cm)'**
+  /// **'身高'**
   String get heightCm;
+
+  /// No description provided for @pickerYear.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'年'**
+  String get pickerYear;
+
+  /// No description provided for @pickerMonth.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'月'**
+  String get pickerMonth;
+
+  /// No description provided for @pickerDay.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'日'**
+  String get pickerDay;
 
   /// No description provided for @weightKg.
   ///
@@ -2233,6 +2251,12 @@ abstract class AppLocalizations {
   /// **'MGStage Prestige'**
   String get prefixRouteFamilyMgstagePrestige;
 
+  /// No description provided for @prefixRouteFamilyMgstagePrestigePremium.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'MGStage Prestige Premium'**
+  String get prefixRouteFamilyMgstagePrestigePremium;
+
   /// No description provided for @prefixRouteFamilyMgstageSeikyouiku.
   ///
   /// In zh_TW, this message translates to:
@@ -2581,6 +2605,30 @@ abstract class AppLocalizations {
   /// **'刪除檢查點紀錄失敗'**
   String get scrapeJobItemsDeleteFailed;
 
+  /// No description provided for @scrapeJobItemsRetain.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'保留'**
+  String get scrapeJobItemsRetain;
+
+  /// No description provided for @scrapeJobItemsRetained.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'已將 {count} 部待檢視作品放入保留。'**
+  String scrapeJobItemsRetained(int count);
+
+  /// No description provided for @scrapeJobItemsRetainActive.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'工作還在進行中，不能變更待檢視作品。請先暫停或等工作結束。'**
+  String get scrapeJobItemsRetainActive;
+
+  /// No description provided for @scrapeJobItemsRetainFailed.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'放入保留失敗'**
+  String get scrapeJobItemsRetainFailed;
+
   /// No description provided for @scrapeJobActionFailed.
   ///
   /// In zh_TW, this message translates to:
@@ -2622,6 +2670,12 @@ abstract class AppLocalizations {
   /// In zh_TW, this message translates to:
   /// **'符合所選類型'**
   String get scrapeCategoryMatch;
+
+  /// No description provided for @scrapeCategoryManualKeep.
+  ///
+  /// In zh_TW, this message translates to:
+  /// **'手動放入保留'**
+  String get scrapeCategoryManualKeep;
 
   /// No description provided for @scrapeCategoryMissingEvidence.
   ///

@@ -153,6 +153,18 @@ class WorkImagePolicy {
       _assertApproved(urls);
       return urls;
     }
+    if (family == WorkImageNormalizationFamily.mgstagePrestigePremium) {
+      final normalizedCode = '${parts.prefix}-${parts.number}';
+      final base =
+          'https://image.mgstage.com/images/prestigepremium/${parts.prefix}/${parts.number}';
+      final urls = WorkImageUrls(
+        card: Uri.parse('$base/pf_e_$normalizedCode.jpg'),
+        detail: Uri.parse('$base/pb_e_$normalizedCode.jpg'),
+        source: WorkImageSource.mgstage,
+      );
+      _assertApproved(urls);
+      return urls;
+    }
     if (family == WorkImageNormalizationFamily.mgstageSeikyouiku) {
       final tokenPrefix = '502${parts.prefix}';
       final token = '$tokenPrefix-${parts.number}';
@@ -204,6 +216,7 @@ class WorkImagePolicy {
                 'Rebecca H346 is not applicable to ${parts.prefix}.',
               ),
       WorkImageNormalizationFamily.mgstagePrestige ||
+      WorkImageNormalizationFamily.mgstagePrestigePremium ||
       WorkImageNormalizationFamily.mgstageSeikyouiku => throw StateError(
         'MGStage route must not format a DMM URL.',
       ),

@@ -6,6 +6,7 @@ enum WorkImageNormalizationFamily {
   dmmH1711,
   dmmRebeccaH346,
   mgstagePrestige,
+  mgstagePrestigePremium,
   mgstageSeikyouiku,
 }
 
@@ -19,6 +20,7 @@ const workImageDefaultProbeOrder = <WorkImageNormalizationFamily>[
   WorkImageNormalizationFamily.dmmRebeccaH346,
   WorkImageNormalizationFamily.mgstagePrestige,
   WorkImageNormalizationFamily.mgstageSeikyouiku,
+  WorkImageNormalizationFamily.mgstagePrestigePremium,
 ];
 
 /// Prefixes whose DMM digital-video token is known from the product family,
@@ -28,6 +30,9 @@ const workImageDefaultProbeOrder = <WorkImageNormalizationFamily>[
 const workImagePrefixFamilyHints = <String, WorkImageNormalizationFamily>{
   'START': WorkImageNormalizationFamily.dmmLeadingOne,
   'STARS': WorkImageNormalizationFamily.dmmLeadingOne,
+  // 300MIUM (PRESTIGE PREMIUM) canonicalizes to prefix MIUM; its covers live
+  // under images/prestigepremium/, not images/prestige/.
+  'MIUM': WorkImageNormalizationFamily.mgstagePrestigePremium,
 };
 
 String workImageNormalizationFamilyName(WorkImageNormalizationFamily family) =>

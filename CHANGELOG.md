@@ -1,5 +1,36 @@
 # Changelog
 
+## 1.8.3 - 2026-12-29
+
+- Actress edit page polish: the height label no longer shows the
+  (cm) parenthetical in any locale; the birth-date field opens the
+  year/month/day three-column wheel picker (mouse wheel steps one
+  item per notch on Windows, drag and tap-to-select still work) with
+  a chevron affordance and proper inner padding; body-field labels
+  share one column, inputs share left/right edges, category chips
+  start on the field column, the aliases value and ellipsis align
+  with the fields, sub-labels indent further from the card edge than
+  section headings, and the change/delete photo buttons are equal
+  size flush with the action buttons above.
+- Scrape-job detail long-press selection bar gains a Keep （保留）
+  action beside Delete: selected review items move to Keep with the
+  same semantics as a category recheck deciding keep (state becomes
+  succeeded, review reason cleared, review_count decremented,
+  saved_count unchanged); mixed selections only affect review items,
+  the button is disabled when no review item is selected, and
+  running jobs block it like item deletion.
+
+- Cover images no longer become scene stills: MGStage sample stills
+  (`cap_e_*`) are rejected as cover-route evidence, previously learned
+  sample-still routes are ignored, and paired jacket evidence (pf/pb,
+  ps/pl) outranks single-cover evidence. Fill-missing rescrape
+  re-downloads an existing 16:9 still sitting in a jacket slot.
+- 300MIUM covers download again: added the MGStage Prestige Premium
+  image family (`images/prestigepremium/`, MIUM prefix hint) and fixed
+  paired-route rendering when the filename carries extra digits
+  (`pb_e_300mium-…`). Definitive cover misses now report as
+  source-missing-cover instead of a generic download failure.
+
 ## 1.8.2 - 2026-12-28
 
 - Data-health drill-downs: the actress/work/stored/not-stored metrics

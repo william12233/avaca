@@ -69,7 +69,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get bodyInfo => '詳細資料';
 
   @override
-  String get heightCm => '身高 (cm)';
+  String get heightCm => '身高';
+
+  @override
+  String get pickerYear => '年';
+
+  @override
+  String get pickerMonth => '月';
+
+  @override
+  String get pickerDay => '日';
 
   @override
   String get weightKg => '體重 (kg)';
@@ -1130,6 +1139,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get prefixRouteFamilyMgstagePrestige => 'MGStage Prestige';
 
   @override
+  String get prefixRouteFamilyMgstagePrestigePremium =>
+      'MGStage Prestige Premium';
+
+  @override
   String get prefixRouteFamilyMgstageSeikyouiku => 'MGStage Seikyouiku';
 
   @override
@@ -1321,6 +1334,20 @@ class AppLocalizationsZh extends AppLocalizations {
   String get scrapeJobItemsDeleteFailed => '刪除檢查點紀錄失敗';
 
   @override
+  String get scrapeJobItemsRetain => '保留';
+
+  @override
+  String scrapeJobItemsRetained(int count) {
+    return '已將 $count 部待檢視作品放入保留。';
+  }
+
+  @override
+  String get scrapeJobItemsRetainActive => '工作還在進行中，不能變更待檢視作品。請先暫停或等工作結束。';
+
+  @override
+  String get scrapeJobItemsRetainFailed => '放入保留失敗';
+
+  @override
   String get scrapeJobActionFailed => '刮削工作操作失敗，請再試一次';
 
   @override
@@ -1340,6 +1367,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get scrapeCategoryMatch => '符合所選類型';
+
+  @override
+  String get scrapeCategoryManualKeep => '手動放入保留';
 
   @override
   String get scrapeCategoryMissingEvidence => '分類資料不足';
@@ -1989,7 +2019,16 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get bodyInfo => '详细资料';
 
   @override
-  String get heightCm => '身高 (cm)';
+  String get heightCm => '身高';
+
+  @override
+  String get pickerYear => '年';
+
+  @override
+  String get pickerMonth => '月';
+
+  @override
+  String get pickerDay => '日';
 
   @override
   String get weightKg => '体重 (kg)';
@@ -3050,6 +3089,10 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get prefixRouteFamilyMgstagePrestige => 'MGStage Prestige';
 
   @override
+  String get prefixRouteFamilyMgstagePrestigePremium =>
+      'MGStage Prestige Premium';
+
+  @override
   String get prefixRouteFamilyMgstageSeikyouiku => 'MGStage Seikyouiku';
 
   @override
@@ -3241,6 +3284,20 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get scrapeJobItemsDeleteFailed => '删除检查点记录失败';
 
   @override
+  String get scrapeJobItemsRetain => '保留';
+
+  @override
+  String scrapeJobItemsRetained(int count) {
+    return '已将 $count 部待检视作品放入保留。';
+  }
+
+  @override
+  String get scrapeJobItemsRetainActive => '工作还在进行中，不能变更待检视作品。请先暂停或等工作结束。';
+
+  @override
+  String get scrapeJobItemsRetainFailed => '放入保留失败';
+
+  @override
   String get scrapeJobActionFailed => '刮削任务操作失败，请重试';
 
   @override
@@ -3260,6 +3317,9 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get scrapeCategoryMatch => '符合所选类型';
+
+  @override
+  String get scrapeCategoryManualKeep => '手动放入保留';
 
   @override
   String get scrapeCategoryMissingEvidence => '分类资料不足';
@@ -3909,7 +3969,16 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get bodyInfo => '詳細資料';
 
   @override
-  String get heightCm => '身高 (cm)';
+  String get heightCm => '身高';
+
+  @override
+  String get pickerYear => '年';
+
+  @override
+  String get pickerMonth => '月';
+
+  @override
+  String get pickerDay => '日';
 
   @override
   String get weightKg => '體重 (kg)';
@@ -4970,6 +5039,10 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get prefixRouteFamilyMgstagePrestige => 'MGStage Prestige';
 
   @override
+  String get prefixRouteFamilyMgstagePrestigePremium =>
+      'MGStage Prestige Premium';
+
+  @override
   String get prefixRouteFamilyMgstageSeikyouiku => 'MGStage Seikyouiku';
 
   @override
@@ -5161,6 +5234,20 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get scrapeJobItemsDeleteFailed => '刪除檢查點紀錄失敗';
 
   @override
+  String get scrapeJobItemsRetain => '保留';
+
+  @override
+  String scrapeJobItemsRetained(int count) {
+    return '已將 $count 部待檢視作品放入保留。';
+  }
+
+  @override
+  String get scrapeJobItemsRetainActive => '工作還在進行中，不能變更待檢視作品。請先暫停或等工作結束。';
+
+  @override
+  String get scrapeJobItemsRetainFailed => '放入保留失敗';
+
+  @override
   String get scrapeJobActionFailed => '刮削工作操作失敗，請再試一次';
 
   @override
@@ -5180,6 +5267,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get scrapeCategoryMatch => '符合所選類型';
+
+  @override
+  String get scrapeCategoryManualKeep => '手動放入保留';
 
   @override
   String get scrapeCategoryMissingEvidence => '分類資料不足';

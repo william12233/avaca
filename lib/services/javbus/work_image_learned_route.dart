@@ -91,6 +91,20 @@ final class WorkImageLearnedRouteDescriptor {
   bool get isPairedVariant =>
       variantMode == WorkImageLearnedVariantMode.dmmPsPl ||
       variantMode == WorkImageLearnedVariantMode.mgstagePfPb;
+
+  /// MGStage sample stills (`cap_e_<n>_<code>.jpg`) are scene captures, not
+  /// jacket covers. A route learned from one before this guard existed must
+  /// never win again, or every work of the prefix gets a still as its cover.
+  bool get isSampleStillRoute {
+    if (source != WorkImageLearnedRouteSource.mgstageImages ||
+        cardPath.isEmpty) {
+      return false;
+    }
+    final firstPart = cardPath.last.parts.firstOrNull;
+    return firstPart != null &&
+        firstPart.kind == WorkImageTemplatePartKind.literal &&
+        (firstPart.value?.startsWith('cap_') ?? false);
+  }
 }
 
 final class WorkImageLearnedRouteCandidate {
@@ -138,7 +152,9 @@ final class WorkImageLearnedRouteCandidate {
     return WorkImageLearnedCandidateStatus.provisional;
   }
 
-  bool get isUsable => status != WorkImageLearnedCandidateStatus.quarantined;
+  bool get isUsable =>
+      status != WorkImageLearnedCandidateStatus.quarantined &&
+      !descriptor.isSampleStillRoute;
 
   WorkImageLearnedRouteCandidate withSuccess({
     required String workCode,
@@ -408,6 +424,8 @@ final class WorkImageEvidenceRouteParser {
     }
     final filename = segments.last.toLowerCase();
     if (!filename.endsWith('.jpg')) return null;
+    // Sample stills are not covers; never learn a cover route from them.
+    if (filename.startsWith('cap_')) return null;
     final match = RegExp(
       r'^(.*)' + RegExp.escape(prefix) + r'-(\d+)(\.jpg)$',
       caseSensitive: false,
@@ -544,10 +562,17 @@ final class WorkImageEvidenceRouteParser {
   ) {
     if (parts.isEmpty ||
         parts.first.kind != WorkImageTemplatePartKind.literal ||
-        parts.first.value != from) {
+        !(parts.first.value?.startsWith(from) ?? false)) {
       return parts;
     }
-    return [WorkImageTemplatePart.literal(to), ...parts.skip(1)];
+    // The leading literal may carry extra digits, e.g. 'pb_e_300' for
+    // 300MIUM where the canonical prefix is only MIUM.
+    return [
+      WorkImageTemplatePart.literal(
+        '$to${parts.first.value!.substring(from.length)}',
+      ),
+      ...parts.skip(1),
+    ];
   }
 
   bool _safeLiteral(String value) =>

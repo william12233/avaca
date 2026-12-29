@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/gestures.dart';
 
 import '../components/frame_image.dart';
 import 'package:flutter/material.dart';
@@ -31,6 +32,16 @@ const double _detailPickerOverlayRadius = 6.0;
 const double _detailEditableRowHeight = 40.0;
 const double _detailReadOnlyRowHeight = 28.0;
 const double _detailEditableFieldGap = 8.0;
+
+/// Card inner padding; section headings sit on this edge.
+const double _detailCardPadding = 16.0;
+
+/// Extra indent for sub-labels/content under a section heading, so
+/// 次標 sits further from the card edge than its parent heading.
+const double _detailSubIndent = 12.0;
+
+/// Gap between the shared label column and the field column.
+const double _detailLabelGap = 12.0;
 
 enum _DetailMenuAction { edit, merge, delete }
 
@@ -471,19 +482,32 @@ class _DetailViewState extends State<DetailView> {
   Widget _buildAppBarTitle() {
     if (controller.isEditing) {
       final inputRadius = BorderRadius.circular(AppShapeTokens.inputRadius);
-      return TextField(
-        key: const Key('detail-name-field'),
-        controller: nameController,
-        textAlign: TextAlign.center,
-        textAlignVertical: TextAlignVertical.center,
-        decoration: InputDecoration(
-          isDense: true,
-          contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          border: OutlineInputBorder(borderRadius: inputRadius),
-          enabledBorder: OutlineInputBorder(borderRadius: inputRadius),
-          focusedBorder: OutlineInputBorder(borderRadius: inputRadius),
+      final colorScheme = Theme.of(context).colorScheme;
+      return SizedBox(
+        height: _detailEditableRowHeight,
+        child: TextField(
+          key: const Key('detail-name-field'),
+          controller: nameController,
+          textAlign: TextAlign.center,
+          textAlignVertical: TextAlignVertical.center,
+          decoration: InputDecoration(
+            isDense: true,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+            border: OutlineInputBorder(
+              borderRadius: inputRadius,
+              borderSide: BorderSide(color: colorScheme.outline),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: inputRadius,
+              borderSide: BorderSide(color: colorScheme.outline),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: inputRadius,
+              borderSide: BorderSide(color: colorScheme.primary, width: 2),
+            ),
+          ),
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
         ),
-        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
       );
     }
 

@@ -613,6 +613,19 @@ class ScrapeJobCoordinator extends ChangeNotifier {
     return deleted;
   }
 
+  /// Manually moves selected review items into Keep from the job
+  /// detail selection bar. Same execution guard as item deletion.
+  Future<int> retainJobReviewItems(String jobId, Iterable<int> itemIds) async {
+    await initialize();
+    await _drainWrites();
+    if (_runningJobs.containsKey(jobId)) {
+      throw StateError('Job is still executing.');
+    }
+    final retained = await repository.retainReviewItems(jobId, itemIds);
+    _emitChanged();
+    return retained;
+  }
+
   Future<List<ScrapeJobEvent>> eventsFor(String jobId) =>
       repository.listEvents(jobId);
 
