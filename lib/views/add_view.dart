@@ -124,6 +124,7 @@ class _AddViewState extends State<AddView> {
               child: FrameImage.file(
                 path,
                 fit: BoxFit.cover,
+                alignment: avatarImageAlignment,
                 errorBuilder: (_, _, _) => _buildImagePlaceholder(tokens),
               ),
             ),

@@ -6,6 +6,15 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+/// Alignment for actress avatar slots (square, [BoxFit.cover]).
+///
+/// Western catalog portraits are tall upper/full-body shots (sampled
+/// Perverzija portraits are 400x518-600, face near the top), so a centered
+/// square crop cuts off the head. Anchoring to the top keeps the face.
+/// Square avatars (typical JP sources) have no overflow and are unaffected;
+/// landscape images crop horizontally, where this is still centered.
+const avatarImageAlignment = Alignment.topCenter;
+
 /// Decodes a local image at the physical resolution of its preview.
 class FrameImage extends StatelessWidget {
   FrameImage.file(
@@ -14,6 +23,7 @@ class FrameImage extends StatelessWidget {
     this.width,
     this.height,
     this.fit = BoxFit.cover,
+    this.alignment = Alignment.center,
     this.errorBuilder,
     this.frameBuilder,
     this.excludeFromSemantics = false,
@@ -25,6 +35,7 @@ class FrameImage extends StatelessWidget {
     this.width,
     this.height,
     this.fit = BoxFit.cover,
+    this.alignment = Alignment.center,
     this.errorBuilder,
     this.frameBuilder,
     this.excludeFromSemantics = false,
@@ -34,6 +45,7 @@ class FrameImage extends StatelessWidget {
   final double? width;
   final double? height;
   final BoxFit fit;
+  final Alignment alignment;
   final ImageErrorWidgetBuilder? errorBuilder;
   final ImageFrameBuilder? frameBuilder;
   final bool excludeFromSemantics;
@@ -61,6 +73,7 @@ class FrameImage extends StatelessWidget {
           width: width,
           height: height,
           fit: fit,
+          alignment: alignment,
           errorBuilder: errorBuilder,
           frameBuilder: frameBuilder,
           excludeFromSemantics: excludeFromSemantics,

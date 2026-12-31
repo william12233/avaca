@@ -599,6 +599,7 @@ class _HomeViewState extends State<HomeView> {
                       ? FrameImage.file(
                           hit.imagePath!,
                           fit: BoxFit.cover,
+                          alignment: avatarImageAlignment,
                           errorBuilder: (_, _, _) => ColoredBox(
                             color: colorScheme.surfaceContainerHighest,
                             child: Icon(

@@ -169,6 +169,7 @@ class ActressCard extends StatelessWidget {
       return FrameImage.file(
         path,
         fit: BoxFit.cover,
+        alignment: avatarImageAlignment,
         errorBuilder: (context, error, stackTrace) {
           return _buildEmptyImagePlaceholder(context);
         },

@@ -254,6 +254,7 @@ extension _DataManagementSettings on _SettingsViewState {
         width: 64,
         height: 64,
         fit: BoxFit.cover,
+        alignment: avatarImageAlignment,
         errorBuilder: (_, _, _) => const _TransferAvatarPlaceholder(),
       ),
     );
@@ -270,6 +271,7 @@ extension _DataManagementSettings on _SettingsViewState {
         width: 64,
         height: 64,
         fit: BoxFit.cover,
+        alignment: avatarImageAlignment,
         errorBuilder: (_, _, _) => const _TransferAvatarPlaceholder(),
       ),
     );

@@ -267,6 +267,7 @@ extension _DetailProfileSection on _DetailViewState {
         width: imageSize,
         height: imageSize,
         fit: BoxFit.cover,
+        alignment: avatarImageAlignment,
         errorBuilder: (_, _, _) => SizedBox.square(
           dimension: imageSize,
           child: const Icon(Icons.person, size: 80),

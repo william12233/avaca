@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.8.4 - 2026-12-31
+
+- Western actress avatars fit the actress page: catalog portraits are
+  tall upper/full-body shots (Perverzija samples are 400x518-600 with
+  the face near the top), and the square avatar slot's centered cover
+  crop cut off the head. Avatar slots (actress page, home card, search
+  thumbnail, add-page preview, data-transfer avatars) now anchor the
+  crop to the top, keeping the face. Square JP avatars have no
+  overflow and are unchanged; work cover images keep centered crop.
+
 ## 1.8.3 - 2026-12-29
 
 - Actress edit page polish: the height label no longer shows the
